@@ -133,7 +133,7 @@ In a lesson, look for the bold highlight in the Chinese sentence. You can look u
 
 On a practice card or an earlier answer, tap a Han character to look up a word. You can also select a phrase and choose **Save**, **Save with note** or **Ask** without looking it up first. **Ask** opens Tutor with the selection and its sentence. Your draft stays on the card. Saving keeps the sentence and any note in Scrapbook, with a link to the answer once there is one. The item stays there even if you skip the card. A save shows interest for future practice without requesting an exercise or changing your score.
 
-On a refresh, you can look up the words around the highlight while deciding. The highlighted expression opens for lookup after you choose either reveal. On other cards, cues and teaching text are eligible before you answer when they contain none of the expected or accepted answers. On a choice card that asks for the English meaning, the Chinese cue opens for lookup after you answer or reveal. You can then look up the displayed answer and feedback too. A lookup records an encounter and leaves your practice attempt untouched.
+On a refresh, you can look up the words around the highlight while deciding. **Ask** leaves a blank for the highlighted expression until you choose a reveal. You can then look up that expression too. On other cards, cues and teaching text are eligible before you answer when they contain none of the expected or accepted answers. On a choice card that asks for the English meaning, the Chinese cue opens for lookup after you answer or reveal. You can then look up the displayed answer and feedback too. A lookup records an encounter and leaves your practice attempt untouched.
 
 ## How a word lookup works
 

@@ -247,8 +247,10 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   // Background time would include frame throttling instead of reader latency.
   document.addEventListener('visibilitychange', () => { visibilityVersion++; });
   const controls = new Map();
-  const keyFor = view => (view.mode === 'capture' ? 'capture:' : '') +
-    (view.anchor.visitId || '') + (view.id || anchorKey(view.anchor));
+  const practiceNoteKey = ({ cardId, visit, part, start, end, quote }) =>
+    JSON.stringify(['practice', cardId, visit, part, start, end, quote]);
+  const keyFor = view => view.anchor.surface === 'practice' ? practiceNoteKey(practiceSelectionFor(view.anchor))
+    : (view.mode === 'capture' ? 'capture:' : '') + (view.id || anchorKey(view.anchor));
   const groupFor = (anchor) => sources().filter(t =>
     t.anchor.surface === anchor.surface && t.anchor.ownerId === anchor.ownerId && t.anchor.startId === anchor.startId);
   const startBlock = (anchor) => blocksOf(anchor.surface, anchor.ownerId).find(el => el.dataset.annotationBlock === anchor.startId);
@@ -550,9 +552,13 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const reading = anchor.surface === 'read';
     const practice = anchor.surface === 'practice';
     if (practice) {
-      Object.assign(anchor, practiceVisit(), { text: sourceText(startBlock(anchor)) });
-      if (!trigger?.classList.contains('an-shortcut'))
-        lookupTrigger = practiceFocus?.isConnected ? practiceFocus : startBlock(anchor).querySelector('.an-shortcut');
+      const block = startBlock(anchor);
+      Object.assign(anchor, practiceVisit(), { text: sourceText(block) });
+      if (!trigger?.classList.contains('an-shortcut')) {
+        const focused = document.activeElement;
+        const opener = focused?.closest('[data-page="practice"]') ? focused : practiceFocus;
+        lookupTrigger = opener?.isConnected ? opener : block.querySelector('.an-shortcut');
+      }
     }
     const onlyLookup = anchor.surface === 'tutor';
     const canLookup = anchor.surface !== 'chat' || (anchor.startId === anchor.endId && /\p{Script=Han}/u.test(anchor.quote));
@@ -672,6 +678,11 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     entry.pending = false;
     entry.checkingFrom = undefined;
     offer(entry.anchor, entry, trigger);
+    if (entry.whenReady && lookup === entry) {
+      const action = entry.whenReady;
+      delete entry.whenReady;
+      action();
+    }
     if (!answeredId) return;
     const presentation = lookupPresentation;
     afterLookupPaint(started, () => {
@@ -889,8 +900,15 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     }
     show(anchor, thread?.id, trigger, anchor.surface === 'chat' ? 'edit' : mode);
   }
-  compose.onclick = () => openCandidate('ask');
-  withNote.onclick = () => openCandidate('capture');
+  function chooseAction(action) {
+    // A tap can expand from one character to a word. A quick Enter on
+    // Save should keep the same word the lookup is about to show.
+    if (candidate?.surface === 'practice' && lookup?.kind === 'tap' && lookup.pending && !lookup.checkingFrom)
+      lookup.whenReady = action;
+    else action();
+  }
+  compose.onclick = () => chooseAction(() => openCandidate('ask'));
+  withNote.onclick = () => chooseAction(() => openCandidate('capture'));
   appendNote.onclick = () => show(current.anchor, current.id, current.trigger, 'capture');
   discuss.onclick = () => show(current.anchor, current.id, current.trigger, 'ask');
   function captureAction(anchor, note) {
@@ -905,8 +923,18 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     confirmation.textContent = 'Saved';
     confirmationTimer = setTimeout(() => { confirmation.textContent = ''; }, 1100);
   }
+  // Receipt recovery after a lost reply also commits the note. Leave any
+  // newer draft at this location alone.
+  function practiceNoteSaved({ selection, note }) {
+    const key = practiceNoteKey(selection);
+    if (drafts.get(key)?.trim() === note) setDraft(key, '');
+    if (!current || keyFor(current) !== key || input.value.trim() !== note) return;
+    const rect = panel.getBoundingClientRect();
+    close(true);
+    confirmSaved(rect);
+  }
   async function confirmPassageAction() {
-    if (!candidate) return;
+    if (!candidate || capture.disabled) return;
     const anchor = candidate;
     const activeLookup = lookup;
     const target = lookupTrigger || startBlock(anchor)?.parentElement;
@@ -919,7 +947,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     if (keyboard || anchor.surface === 'practice') target?.focus({ preventScroll: true });
     confirmSaved(rect);
   }
-  capture.onclick = confirmPassageAction;
+  capture.onclick = () => chooseAction(confirmPassageAction);
   dismiss.onclick = () => close(true);
   panel.onpointerenter = () => clearTimeout(hoverTimer);
   panel.onpointerleave = releasePreview;
@@ -955,15 +983,9 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     inFlight = key;
     updateButtons();
     try {
-      if (!await submit(action)) return;
+      if (!await submit(action) || action.type === 'capturePractice') return;
       setDraft(key, '');
       if (current !== view) return;
-      if (view.anchor.surface === 'practice') {
-        const rect = panel.getBoundingClientRect();
-        close(true);
-        confirmSaved(rect);
-        return;
-      }
       const id = view.id || sources().find(t => !existing.has(t.id) && anchorKey(t.anchor) === anchorKey(view.anchor))?.id;
       if (id) view.id = id;
       view.trigger = controls.get(startBlock(view.anchor))?.marker;
@@ -1041,5 +1063,5 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   function practiceOpen() {
     return candidate?.surface === 'practice' || current?.anchor.surface === 'practice';
   }
-  return { render, close, open, restore, practicePart, practiceOpen, tutorReply };
+  return { render, close, open, restore, practicePart, practiceOpen, practiceNoteSaved, tutorReply };
 }

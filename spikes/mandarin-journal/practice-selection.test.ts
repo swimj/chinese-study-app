@@ -7,6 +7,7 @@ import { contrastEncounter } from './contrast-lessons.ts';
 import { collectCuration } from './curation-pool.ts';
 import { curationView } from './curation-view.ts';
 import { actionSchema, JournalConflict, openJournal } from './journal.ts';
+import { lookupRequest } from './lookup-admission.ts';
 import { catalogue } from './practice.ts';
 import { recordOldReminder } from './test/legacy-reminders.ts';
 import { events, judgments, targets } from './record.ts';
@@ -67,7 +68,13 @@ test('one occurrence survives retry, answering and reopening, with practice cont
   const admission = withEncounterEvidence({ forms: [{ form: '车站', pinyin: '', gloss: '', example: '' }],
     sent: '车站', replies: [], explanation: '', explicit: true }, ledger, [], []);
   assert.deepEqual(admission.forms[0].encounters, { selectedInReading: false, otherIntake: false,
-    selectedInPractice: { quote: '车站', sentence } });
+    selectedInPractice: { quote: '车站', cardSentence: sentence } });
+  const lookupEvidence = (line: string) => lookupRequest({
+    form: '车站', sentence: line, documentId: 'story', count: 2, readingCount: 1, acceptedSenseId: null,
+    pinyin: 'chēzhàn', gloss: 'station', firstAt: '2026-11-10', lastAt: '2026-11-11',
+  }, ledger, []).forms[0].encounters.selectedInPractice;
+  assert.deepEqual(lookupEvidence('车站就在医院旁边。'), { quote: '车站', cardSentence: sentence });
+  assert.equal(lookupEvidence(sentence), undefined);
   const id = randomUUID();
   const result = await j.actPractice({ type: 'answer', cardId: place.cardId, id, answer: recall.answer });
   assert.equal(result.practice.result?.correct, true);
@@ -87,6 +94,9 @@ test('one occurrence survives retry, answering and reopening, with practice cont
   const more = await j.act(capture(feedback));
   assert.equal(more.saved.length, 3);
   assert.deepEqual(more.attempts, again.attempts);
+  const asked = await j.act({ id: randomUUID(), type: 'tutor', message: 'Meaning?', surface: 'practice', source: '',
+    practiceSelection: historical });
+  assert.deepEqual(asked.tutor.at(-1)?.reference, { kind: 'attempt', id, label: 'Practice', quote: '车站' });
   await j.act({ id: randomUUID(), type: 'deletePiece', kind: 'saved', pieceId: save.id });
   assert.equal((await j.act(save)).board.deletedPieces[0].pieceId, save.id);
   await assert.rejects(j.act(capture({ ...historical, cardId: 'wrong' })), JournalConflict);
@@ -130,13 +140,20 @@ test('Save and Ask verify the exact visible text, visit and safe part without ex
 });
 
 test('a refresh keeps the focus protected until reveal, including selections crossing it', async t => {
-  const { db, j } = fixture(t, demo);
+  const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.trigger !== 'ask') return demo.tutor(ctx);
+    assert.equal(ctx.source, 'Selected on a practice card: 演员\n演员____了。');
+    return { reply: 'An actor.', action: null };
+  } });
   const prompt = '演员分心了。';
   seedQueued(db, [{ ...recall, kind: 'refresh', prompt, answer: '分心', targets: ['分心'],
     refresher: { note: '分心 (fēnxīn) lose focus', callback: '在图书馆' },
     followUp: { ...recall, id: randomUUID(), source: '', targets: ['分心'] } }]);
   await start(j);
-  await j.act(capture(selection(j, prompt, '演员')));
+  const actor = selection(j, prompt, '演员');
+  const saved = await j.act(capture(actor));
+  assert.equal(saved.saved[0].practice?.sentence, prompt);
+  await j.act({ id: randomUUID(), type: 'tutor', message: 'Meaning?', surface: 'practice', source: '', practiceSelection: actor });
   for (const quote of ['分心', '员分', '心了', prompt])
     await assert.rejects(j.act(capture(selection(j, prompt, quote))), JournalConflict);
   const callback = selection(j, '在图书馆', '图书馆', 'callback');

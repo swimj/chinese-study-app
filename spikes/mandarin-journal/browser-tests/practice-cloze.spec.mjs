@@ -116,6 +116,7 @@ fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit
   await page.locator('#tutor-draft').fill('What does this mean?');
   await page.locator('#tutor-draft').press('Enter');
   await expect.poll(async () => (await read()).tutor.at(-2)?.source).toBe('Selected on a practice card: ' + piece.title + '\n' + piece.source);
+  await expect(page.locator('#thread-picker')).toBeEnabled();
   await page.locator('#tutor-back').click();
   await expect(field).toHaveValue('让人');
   await field.fill('让人觉得');

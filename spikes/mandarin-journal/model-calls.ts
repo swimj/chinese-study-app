@@ -125,7 +125,7 @@ export const modelCalls = {
       explicit: 'save intent', explanation: 'sense taught', forms: {
         form: 'candidate', pinyin: 'reading', gloss: 'meaning', example: 'usage',
         encounters: { otherIntake: 'repeat interest', otherIntakeContext: 'distinguish occasions',
-          selectedInReading: 'active selection', selectedInPractice: { quote: 'active selection', sentence: 'practice context' },
+          selectedInReading: 'active selection', selectedInPractice: { quote: 'active selection', cardSentence: 'practice context' },
           learnerChat: 'independent use', productionNeed: 'observed reach',
           lookups: { ...lookups, form: 'queried form', source: lookupSource } },
       } },

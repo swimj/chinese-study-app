@@ -14,7 +14,7 @@ export const isAdmission = (source: string) => /[:/]admit-v\d+$/.test(source);
 export type AdmissionDecision = { form: string; admit: boolean; reason: string };
 export type AdmissionInput = {
   forms: { form: string; pinyin: string; gloss: string; example: string }[];
-  /** Present for a candidate derived from Read rather than a word intake. */
+  /** Present for a candidate derived from lookups. */
   origin?: 'lookup';
   sent: string;
   context?: string;
@@ -29,7 +29,7 @@ type EncounterEvidence = {
   otherIntake: boolean;
   otherIntakeContext?: string;
   selectedInReading: boolean;
-  selectedInPractice?: { quote: string; sentence: string };
+  selectedInPractice?: { quote: string; cardSentence: string };
   /** A matching learner turn, shown so the judge can distinguish usage from quotation. */
   learnerChat?: string;
   /** Learner words a reflection notice identified as a reach for this form. */
@@ -145,15 +145,18 @@ export function withEncounterEvidence(
       // A selected single character is evidence. A character inside an arbitrary
       // passage could belong to a different word. Chat supplies its actual wording.
       const selected = (e: RecordedEvent) => e.kind === 'capture' &&
-        (e.text === form || (form.length > 1 && e.text.includes(form))) && !samePassage(e.text);
-      const selectedInReading = others.some(e => e.surface === 'read' && selected(e));
-      const practice = others.findLast(e => e.surface === 'practice' && selected(e));
+        (e.text === form || (form.length > 1 && e.text.includes(form)));
+      const selectedInReading = others.some(e => e.surface === 'read' && selected(e) && !samePassage(e.text));
+      // The selected word itself occurs in every context. Compare the card sentence
+      // to avoid counting a lookup and a save from the same line as two encounters.
+      const practice = others.findLast(e => e.surface === 'practice' && selected(e) &&
+        typeof e.context.sentence === 'string' && !samePassage(e.context.sentence));
       const chat = others.findLast(e => e.kind === 'chat' && e.text.includes(form) && e.text !== form
         && !(typeof e.context.respondingTo === 'string' && e.context.respondingTo.includes(form))
         && !samePassage(e.text));
       const encounters: EncounterEvidence = { otherIntake: !!other, selectedInReading };
       if (practice && typeof practice.context.sentence === 'string')
-        encounters.selectedInPractice = { quote: practice.text, sentence: practice.context.sentence };
+        encounters.selectedInPractice = { quote: practice.text, cardSentence: practice.context.sentence };
       if (typeof priorContext === 'string' && priorContext) encounters.otherIntakeContext = priorContext.slice(0, 300);
       const reading = lookups.filter(entry => entry.form === form);
       if (reading.length) encounters.lookups = reading;

@@ -21,7 +21,7 @@ import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
-import { practiceSelection, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './practice-selection.ts';
+import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './practice-selection.ts';
 import type { PracticeVisit } from './reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
@@ -399,7 +399,7 @@ export type TutorDelivery = {
   action: TutorAction;
 };
 type Outbox = PracticeInputs & {
-  resolveSelection: (selection: PracticeSelection) => PracticePlace;
+  resolveSelection: (selection: PracticeSelection) => { place: PracticePlace; card: QueuedCard; attemptId?: string };
   tutorDelivery?: TutorDelivery;
   practiceRequest?: PracticeRequest;
   lookupPractice: NonNullable<TurnContext['lookupPractice']>;
@@ -1370,7 +1370,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const message = pick.comparisonRecall
     ? 'The learner recognized this expression among choices. Ask for it from memory in a fresh situation. Use a Mandarin sentence with one ____ for the expression, a short English hint and a full translation, even for a standalone word.'
     : pick.savedExpression
-    ? 'Invite open writing on the supplied teaching intention. Give a concrete reason to use the expression and a natural example in the reference answer. Accept other natural ways to express the same idea.'
+    ? (pick.savedExpression.documentId ? '' : 'The learner selected the expression on a practice card. The encounter is the displayed card text. ') +
+      'Invite open writing on the supplied teaching intention. Give a concrete reason to use the expression and a natural example in the reference answer. Accept other natural ways to express the same idea.'
     : pick.externalNoteId
     ? 'Invite open writing about the broader difficulty in this exchange. Give the learner a clear reason to speak.'
     : purposeMessage(pick.purpose, forms);
@@ -3103,7 +3104,7 @@ async function mutate(
     }
     case 'capturePractice': {
       const { quote, text } = a.selection;
-      const place = outbox.resolveSelection(a.selection);
+      const { place } = outbox.resolveSelection(a.selection);
       const existing = s.saved.find(({ id, practice, source }) =>
         practice && !deletedPiece(s.board, 'saved', id) && source === text &&
         practice.visitId === place.visitId && practice.cardId === place.cardId &&
@@ -3223,18 +3224,21 @@ async function mutate(
         clarification = { text: origin.text, question: question.text, previousReply: origin === original ? undefined : original.text };
         question.captureResolved = true;
       }
-      const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
-      const subject = a.practiceSelection
-        ? 'Selected on a practice card: ' + a.practiceSelection.quote + '\n' + outbox.resolveSelection(a.practiceSelection).sentence
-        : anchor?.source ?? origin?.source ?? a.source;
+      let anchor: { source: string; reference?: Reference } | undefined = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
+      if (a.practiceSelection) {
+        const { place, card, attemptId } = outbox.resolveSelection(a.practiceSelection);
+        const { quote } = a.practiceSelection;
+        const source = practiceSubject(quote, place.sentence, card);
+        anchor = { source, reference: attemptId ? { kind: 'attempt', id: attemptId, label: 'Practice', quote } : undefined };
+      }
       const ctx: TurnContext = {
-        ...context(s, 'ask', a.message, a.surface, subject),
+        ...context(s, 'ask', a.message, a.surface, anchor?.source ?? origin?.source ?? a.source),
         ...await conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
         captureFollowUp: clarification, lookupPractice: outbox.lookupPractice,
       };
       const response = await consult(backend, 'ask', ctx, onChatText);
       outbox.events.push({
-        id: a.id, at: now, kind: 'ask', surface: a.surface, ref: a.referenceId, text: a.message,
+        id: a.id, at: now, kind: 'ask', surface: a.surface, ref: a.referenceId ?? anchor?.reference?.id, text: a.message,
         context: { attachmentId: a.attachmentId, respondingTo: ctx.source.slice(0, 600) || undefined, tutorSaid: response.reply },
       });
       s.tutor.push(
@@ -4985,7 +4989,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
             (eligible && !eligible.includes(part)))
           throw new JournalConflict('This selection is unavailable on this practice card.');
         const visitId = attempt ? attempt.practiceVisitId ?? attempt.id : p.session?.id ?? card.id;
-        return resolvePracticeText(selection, card, attempt, visitId, cardView(s).answerReading(card, answered));
+        const place = resolvePracticeText(selection, card, attempt, visitId, cardView(s).answerReading(card, answered));
+        return { place, card, attemptId: attempt?.id };
       },
       lookupPractice: () => consistentRead(db, () => {
         const { s } = read('practice');

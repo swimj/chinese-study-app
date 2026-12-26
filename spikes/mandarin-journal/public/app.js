@@ -1625,7 +1625,7 @@ function renderExercise(card, result, attempt, continueLabel) {
       send.title = 'Send with Ctrl+Enter or ⌘+Enter';
       field.onkeydown = (e) => {
         if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey ||
-            e.repeat || e.isComposing || e.keyCode === 229 || send.disabled) return;
+            e.repeat || e.isComposing || e.keyCode === 229 || send.disabled || annotations.practiceOpen()) return;
         e.preventDefault();
         form.requestSubmit(send);
       };
@@ -2140,6 +2140,7 @@ async function runAction(action) {
     persist();
     if (practiceOnly) renderPractice();
     else renderState();
+    if (action.type === 'capturePractice' && action.note) annotations.practiceNoteSaved(action);
     if (page === 'practice' && !get('active-practice').hidden) {
       if (action.type === 'withdrawAdmission') queueMicrotask(() => get('undo-removal').focus());
       if (action.type === 'undoAdmissionWithdrawal')

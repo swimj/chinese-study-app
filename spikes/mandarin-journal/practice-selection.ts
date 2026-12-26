@@ -97,3 +97,13 @@ export function resolvePracticeText(selection: PracticeSelection, card: QueuedCa
   const last = segments.containing(end - 1)!;
   return { cardId, part, start, end, visitId, sentence: text.slice(first.index, last.index + last.segment.length).trim() };
 }
+
+export function practiceSubject(quote: string, sentence: string, card: QueuedCard) {
+  // The refresh sentence is visible, but the highlighted expression is still
+  // off limits for lookup. Keep it out of Tutor's subject until a reveal.
+  if (card.kind === 'refresh' && !card.refreshChoice) {
+    for (const { start, end } of refreshTargetRanges(sentence, card.answer).reverse())
+      sentence = sentence.slice(0, start) + '____' + sentence.slice(end);
+  }
+  return 'Selected on a practice card: ' + quote + '\n' + sentence;
+}
