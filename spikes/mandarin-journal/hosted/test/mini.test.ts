@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -12,20 +12,40 @@ import { image } from './fixture.ts';
 
 const command = 'hosted/recovery/mini.py';
 
+test('Mini names missing tools before contacting Railway', () => {
+  const socket = process.env.JOURNAL_TEST_SOCKET!;
+  assert.match(socket, /^\/tmp\/journal\.[a-zA-Z0-9]{8}$/);
+  const bin = join(socket, 'tools');
+  mkdirSync(bin);
+  const locate = (name: string) => execFileSync('sh', ['-c', 'command -v "$1"', 'test', name], { encoding: 'utf8' }).trim();
+  const missing = (message: RegExp) => {
+    const result = spawnSync(locate('python3'), [command, 'save'], { env: { HOME: bin, PATH: bin }, encoding: 'utf8' });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+  };
+  missing(/pg_restore on PATH/);
+  symlinkSync(locate('pg_restore'), join(bin, 'pg_restore'));
+  missing(/Railway CLI.*PATH/);
+  writeFileSync(join(bin, 'railway'), '#!/usr/bin/env node\n', { mode: 0o700 });
+  missing(/node.*PATH/);
+});
+
 test('Mini copies survive transfer failures and restore a closed, isolated snapshot', async t => {
   const { name, admin, migrator } = await database(t);
   const socket = process.env.JOURNAL_TEST_SOCKET!;
   const home = join(socket, 'mini');
   mkdirSync(home, { mode: 0o700 });
   const root = join(home, '.mandarin-journal-copies');
-  const env = { PATH: home + ':' + process.env.PATH, HOME: home };
+  const env = { PATH: home + ':' + process.env.PATH, HOME: home, RAILWAY_TOKEN: 'SECRET-token',
+    RAILWAY_PROJECT_ID: 'SECRET-shell', RAILWAY_ENVIRONMENT_ID: 'SECRET-shell', JOURNAL_DB_PASSWORD: 'SECRET-password' };
   const run = (args: string[], fault = '') => {
+    writeFileSync(join(home, 'fault'), fault);
     // Limit actual writes to the local file during the transfer.
     const [program, ...prefix] = fault === 'full'
       ? ['bash', '-c', 'ulimit -f 64 && exec python3 "$@"', 'test']
       : ['python3'];
     const result = spawnSync(program, [...prefix, command, ...args], {
-      env: { ...env, FAULT: fault }, encoding: 'utf8',
+      env, encoding: 'utf8',
     });
     assert.doesNotMatch(result.stdout + result.stderr, /SECRET/);
     return result;
@@ -33,11 +53,34 @@ test('Mini copies survive transfer failures and restore a closed, isolated snaps
   // Run the production remote script, redirecting only the socket and database.
   writeFileSync(join(home, 'railway'), `#!/usr/bin/env bash
 set -eo pipefail
-[[ "$*" == 'ssh -s postgres -- bash -s' ]]
 echo SECRET >&2
+FAULT=$(cat "$HOME/fault")
+[[ "$FAULT" != tool-* ]] || { touch "$HOME/railway-ran"; exit 1; }
+[[ "$*" != *SECRET* && -z "$RAILWAY_TOKEN" && -z "$JOURNAL_DB_PASSWORD" ]]
+if env | grep -qE 'SECRET-(password|domain|shell)'; then exit 1; fi
+target=SECRET-caller
+if [[ . -ef "$HOME/.config/mandarin-journal" ]]; then target=SECRET-private; fi
+if [[ "$1" != ssh ]]; then
+  [[ -z "$RAILWAY_PROJECT_ID" && -z "$RAILWAY_ENVIRONMENT_ID" ]]
+  case "$*" in
+    'environment list --json')
+      [[ "$FAULT" != unlinked ]] || exit 1
+      linked=true
+      [[ "$FAULT" != no-environment ]] || linked=false
+      [[ "$FAULT" != environment ]] || target=SECRET-other
+      printf '{"environments":[{"id":"%s-env","isLinked":%s}]}' "$target" "$linked" ;;
+    'status --json')
+      [[ "$FAULT" != project ]] || target=SECRET-other
+      printf '{"id":"%s-project"}' "$target" ;;
+    *) exit 1 ;;
+  esac
+  exit 0
+fi
+touch "$HOME/ssh-ran"
+[[ "$*" == 'ssh -s postgres -- bash -s' ]]
+[[ "$RAILWAY_PROJECT_ID" == "$target-project" && "$RAILWAY_ENVIRONMENT_ID" == "$target-env" ]]
 remote() { sed 's|/var/run/postgresql|${socket}|;s/PGDATABASE=journal/PGDATABASE=${name}/' | bash -s; }
 case "$FAULT" in
-  tool-*) touch "$HOME/railway-ran"; exit 1 ;;
   denied) exit 255 ;;
   empty) cat >/dev/null ;;
   disconnect) remote; exit 1 ;;
@@ -70,7 +113,15 @@ esac
     assert.equal(statSync(root).mode & 0o777, 0o700);
     assert.equal(statSync(join(file, '..')).mode & 0o777, 0o700);
   };
-  save();
+  save(); // No settings. Use the caller's link.
+  const folder = join(home, '.config/mandarin-journal');
+  const settingsFile = join(folder, 'railway.json');
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const idsOnly = { projectId: 'SECRET-private-project', environmentId: 'SECRET-private-env' };
+  writeFileSync(settingsFile, JSON.stringify(idsOnly), { mode: 0o600 });
+  save(); // A different link, with no migrator password.
+  const settings = JSON.stringify({ ...idsOnly, domain: 'SECRET-domain', migratorPassword: 'SECRET-password' });
+  writeFileSync(settingsFile, settings);
   const unrelated = join(root, 'unrelated.dump');
   writeFileSync(unrelated, 'keep');
   for (let i = 0; i < 5; i++) save();
@@ -93,11 +144,38 @@ esac
     assert.deepEqual(snapshot(), before, fault);
   };
 
+  const ssh = join(home, 'ssh-ran');
+  unlinkSync(ssh);
+  const wrong = /Wrong linked Railway.*~\/\.config\/mandarin-journal/;
+  failure('project', wrong);
+  failure('environment', wrong);
+  failure('unlinked', /railway link in ~\/\.config\/mandarin-journal/);
+  failure('no-environment', /railway link in ~\/\.config\/mandarin-journal/);
+  chmodSync(folder, 0o755);
+  failure('public-folder', /private.*0700/);
+  chmodSync(folder, 0o700);
+  for (const mode of [0o644, 0]) {
+    chmodSync(settingsFile, mode);
+    failure('permissions', /owner-only.*0600/);
+  }
+  unlinkSync(settingsFile);
+  symlinkSync('missing', settingsFile);
+  failure('dangling', /owner-only/);
+  unlinkSync(settingsFile);
+  failure('unlinked', /railway link in the current directory/);
+  for (const invalid of ['{SECRET', 'null', JSON.stringify({ ...idsOnly, projectId: 1 }), '{}',
+    settings.replace('}', ',"volumeSizeMB":NaN}')]) {
+    writeFileSync(settingsFile, invalid, { mode: 0o600 });
+    failure('invalid', /railway.json.*projectId.*environmentId/);
+  }
+  writeFileSync(settingsFile, settings);
+  assert.ok(!existsSync(ssh));
+
   const restore = join(home, 'pg_restore');
   writeFileSync(restore, `#!/usr/bin/env bash
 echo SECRET >&2
 if [[ "$1" == --version ]]; then
-  [[ "$FAULT" != tool-broken ]] || exit 1
+  [[ "$(cat "$HOME/fault")" != tool-broken ]] || exit 1
   echo 'pg_restore (PostgreSQL) 17.7'
   exit 0
 fi
@@ -123,6 +201,7 @@ exit 1
   failure('full', /Mini.*free disk space.*permissions/);
 
   // Hold the dump after snapshot acquisition and commit a multi-row change.
+  writeFileSync(join(home, 'fault'), '');
   const locker = await admin.connect();
   await locker.query('begin; lock table public.future in access exclusive mode');
   const child = spawn('python3', [command, 'save'], { env });

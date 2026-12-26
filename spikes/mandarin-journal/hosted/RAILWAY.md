@@ -49,7 +49,7 @@ learners that this is a beta and their data could be lost. Keep the
 owner's account non-synthetic in either profile.
 
 Use `bootstrap` only to create the initial database. For manual provisioning,
-create the same private file as in [the update guide](UPDATE.md#one-time-setup-for-an-existing-deployment).
+create the same private file as in [the Mini setup](MINI.md#link-one-directory).
 Set `export JOURNAL_RAILWAY_TARGET="$HOME/.config/mandarin-journal/railway.json"`
 in that terminal so [the graph](../.railway/target.ts) reads the file.
 Keep all local values out of Git.
@@ -301,5 +301,4 @@ after enabling. To turn calls off stop all workers and suspend web intake. Keep 
 accounts disabled before restarting in demo mode. Removing credentials
 while a real account is enabled makes the worker fail closed.
 
-For later releases, follow the [one-time setup](UPDATE.md), then run
-`npm run update:hosted` from `spikes/mandarin-journal`.
+For later releases, follow the [backup and update steps](UPDATE.md).

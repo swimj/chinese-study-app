@@ -2,6 +2,7 @@
 import datetime
 import fcntl
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -14,6 +15,8 @@ import sys
 import tempfile
 
 ROOT = Path.home() / ".mandarin-journal-copies"
+SETTINGS = Path.home() / ".config/mandarin-journal/railway.json"
+ENV = {key: os.environ[key] for key in ("HOME", "PATH", "SSH_AUTH_SOCK") if key in os.environ}
 KEEP = 5
 COPY = re.compile(r"[0-9]{8}T[0-9]{12}Z-[a-f0-9]{12}")
 QUIET = dict(stdout=sp.DEVNULL, stderr=sp.DEVNULL)
@@ -50,7 +53,7 @@ def require(condition, message):
 def check_tool(name):
     error = f"Put PostgreSQL 17 {name} on PATH."
     try:
-        version = sp.check_output([name, "--version"], stderr=sp.DEVNULL)
+        version = sp.check_output([name, "--version"], stderr=sp.DEVNULL, env=ENV)
     except (OSError, sp.SubprocessError):
         sys.exit(error)
     require(b" 17." in version, error)
@@ -58,7 +61,7 @@ def check_tool(name):
 
 def read_archive(path, error):
     try:
-        result = sp.run(["pg_restore", "--exit-on-error", "-f", os.devnull, path], **QUIET)
+        result = sp.run(["pg_restore", "--exit-on-error", "-f", os.devnull, path], env=ENV, **QUIET)
     except OSError:
         sys.exit("Could not run pg_restore. Check the PostgreSQL 17 installation.")
     require(result.returncode == 0, error)
@@ -116,11 +119,65 @@ def prune():
             folder.rmdir()
 
 
-def transfer(out):
+def invalid_constant(_):
+    # Python otherwise accepts NaN and Infinity, unlike the updater's JSON.parse.
+    raise ValueError
+
+
+def configured_target():
+    # Only an absent file permits using the caller's link. Don't follow a
+    # dangling symlink or treat a failed read as a missing configuration.
+    error = "Check ~/.config/mandarin-journal/railway.json for read access and valid JSON with projectId and environmentId."
+    try:
+        try:
+            file = SETTINGS.lstat()
+        except FileNotFoundError:
+            return None
+        folder = SETTINGS.parent.lstat()
+        require(folder.st_mode == stat.S_IFDIR | 0o700 and folder.st_uid == os.getuid()
+                and file.st_mode == stat.S_IFREG | 0o600 and file.st_uid == folder.st_uid and file.st_nlink == 1,
+                "Use a private ~/.config/mandarin-journal (0700) and one owner-only regular railway.json (0600).")
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"), parse_constant=invalid_constant)
+        target = settings["projectId"], settings["environmentId"]
+        require(all(isinstance(value, str) and value.strip() for value in target), error)
+        return target
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        sys.exit(error)
+
+
+def railway_target():
+    expected = configured_target()
+    directory = SETTINGS.parent if expected else Path.cwd()
+    where = "~/.config/mandarin-journal" if expected else "the current directory"
+    error = f"Cannot verify the Railway link. Check railway login and run railway link in {where}."
+    env = {**ENV, "RAILWAY_NO_AUTO_UPDATE": "1"}
+
+    # Check the directory link without any shell token or target overrides.
+    def query(*args):
+        result = sp.run(["railway", *args, "--json"], cwd=directory, env=env, stdin=sp.DEVNULL,
+                        stdout=sp.PIPE, stderr=sp.DEVNULL, timeout=120)
+        if result.returncode == 127:
+            sys.exit("Check Node (node) and the Railway CLI on PATH.")
+        require(result.returncode == 0, error)
+        return json.loads(result.stdout)
+
+    try:
+        environments = query("environment", "list")["environments"]
+        environment, = [e["id"] for e in environments if e["isLinked"] is True]
+        project = query("status")["id"]
+        require(all(isinstance(value, str) and value.strip() for value in (project, environment)), error)
+    except (OSError, sp.SubprocessError, ValueError, TypeError, KeyError, RecursionError):
+        sys.exit(error)
+    require(expected is None or expected == (project, environment),
+            f"Wrong linked Railway project or environment. Check railway link in {where}.")
+    return directory, {**env, "RAILWAY_PROJECT_ID": project, "RAILWAY_ENVIRONMENT_ID": environment}
+
+
+def transfer(out, directory, env):
     # Write on the Mini ourselves so a full disk can't look like an SSH failure.
     try:
         ssh = sp.Popen(["railway", "ssh", "-s", "postgres", "--", "bash", "-s"],
-                       stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL)
+                       cwd=directory, env=env, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL)
     except OSError:
         sys.exit("Could not start Railway. Check the Railway CLI on PATH.")
     with ssh:
@@ -134,7 +191,8 @@ def transfer(out):
 
 
 def save():
-    require(shutil.which("railway"), "Install the Railway CLI and check the project link.")
+    require(shutil.which("railway"), "Put the Railway CLI (railway) on PATH.")
+    directory, env = railway_target()
     ROOT.mkdir(mode=0o700, exist_ok=True)
     private(ROOT, stat.S_IFDIR | 0o700)
     fd = os.open(ROOT / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
@@ -148,7 +206,7 @@ def save():
         with tempfile.TemporaryDirectory(dir=ROOT, prefix=".partial-") as tmp:
             path = Path(tmp) / "journal.dump"
             with path.open("x+b") as out:
-                transfer(out)
+                transfer(out, directory, env)
                 # A clean SSH exit alone doesn't establish that the dump ran.
                 received = out.seek(0, os.SEEK_END)
                 require(received, "No dump received. Check Railway SSH and database access.")

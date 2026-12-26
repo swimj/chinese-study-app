@@ -1,32 +1,25 @@
 # Save the hosted Journal on the Mini
 
-The owner uses the hosted Journal daily. It contains private data and
-has no backup yet. **Run the first save before the next update that
-changes the database.** Repeat before every database-changing update.
-Saving is read-only on Railway. Web and worker can stay up.
-
-Verify a successful hosted save before beta invitations. Tell early users
-this is a beta and their data could be lost.
+[Set up the Mini once](MINI.md) and follow the [backup and update steps](UPDATE.md#after-a-merge)
+before database changes. Saving is read-only on Railway. Web and worker
+can stay up. Verify a successful hosted save before beta invitations.
+Tell early users this is a beta and their data could be lost.
 
 ## Save
 
-Use a private terminal in the Railway-linked `spikes/mandarin-journal`
-directory with the usual Python 3 and Railway login. Confirm the intended
-project and environment. Turn on FileVault and keep the home folder out of
-sync services. Put PostgreSQL 17 tools with gzip support on PATH (`pg_restore`
-for save, plus `psql`, `initdb`, `pg_ctl` and `createdb` for local recovery).
-The minor version can differ from the server's. Both commands first check
-that `pg_restore` can read an entire gzip-compressed sample offline.
-With Homebrew, install `postgresql@17` and add
-`export PATH="$(brew --prefix postgresql@17)/bin:$PATH"` to the shell profile.
+With `~/.config/mandarin-journal/railway.json` present, save checks that
+directory's Railway link against the same project and environment as
+update. It ignores the checkout's link and needs no migrator password.
+If the file is absent, save uses the current directory's link. Check that
+link first. Run this from `spikes/mandarin-journal` or use the script's
+full path from another directory.
 
 ```sh
 python3 hosted/recovery/mini.py save
 ```
 
-On the first real run and every update, require exit zero and **Saved and
-checked** with a new UTC path and byte count. Stop the update on failure.
-Follow the command's advice before retrying.
+Expect **Saved and checked** with a new UTC path and byte count. Both
+save and load first check that `pg_restore` can read a gzip sample offline.
 
 Save runs PostgreSQL 17 `pg_dump` as the administrator over the database
 service's local socket. It compares the remote SHA-256 with the file on the Mini and
