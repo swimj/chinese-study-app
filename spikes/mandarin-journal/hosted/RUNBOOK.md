@@ -186,6 +186,62 @@ Use the Journal's Sign out button for a shared browser. Revoking in Clerk
 alone may leave an issued token valid until expiry. Disable the Journal
 binding to cut access immediately.
 
+## Connect ChatGPT from the Mini
+
+Keep the existing ChatGPT plugin and OpenAI tunnel. Leave the local Journal
+stopped. Run just **one** client for this tunnel. A second client, including
+one started by `npm run start:live`, could send notes to the wrong journal.
+
+1. After the release and its migration, use the matching checkout in
+   `spikes/mandarin-journal` on the Mini with `npm ci` complete. If needed,
+   [save the existing tunnel ID and runtime key](../RUNBOOK.md#connect-the-live-journal-if-justin-chooses)
+   with `npm run journal:configure-tunnel`. Skip the local startup steps.
+2. In a private terminal open the [operator database tunnel](#create-or-suspend-an-account).
+   Set `DEST` to the verified, enabled Journal UUID from the import. Create a connection
+   and keep its ID for revocation. The next line is the **only** display of
+   the token. Keep it out of commands, logs and chat.
+
+   ```sh
+   node --env-file=/etc/journal/migrator.env hosted/operator.ts connection create "$DEST" save_learning_moment
+   npm run journal:tutor-tunnel -- --configure-hosted
+   ```
+
+   At the hidden prompts enter the exact HTTPS origin used for `JOURNAL_ORIGIN`
+   (no trailing slash), then paste the token. Clear the clipboard and close
+   the database tunnel. The adapter reads the owner-only file
+   `~/.config/mandarin-journal/tutor-hosted.credentials` (under
+   `XDG_CONFIG_HOME` when set).
+3. Start the standalone tunnel and leave it running. Repeat this command
+   after restarting the Mini.
+
+   ```sh
+   npm run journal:tutor-tunnel -- --hosted
+   ```
+
+**Check the first note.** In a fresh ChatGPT web or iPhone chat with the
+plugin selected, ask “What does 散场 mean after a movie? Please save this
+to my Mandarin Journal.” After the ✅ receipt, refresh the hosted Journal
+and open **Scrapbook**. Look for one **External tutor · ChatGPT** note with
+your wording. Review can follow later. If review fails, use **Retry note
+review** on the note. If ChatGPT cannot confirm a save within 45 seconds,
+check Scrapbook again after service resumes before retrying. A queued save
+can finish after a lost reply. There is no local fallback or sync.
+
+**Turn it off.** Ctrl-C stops the client. To cut off the token, reopen the
+operator database tunnel, list connections, set `CONNECTION` to the chosen ID
+and revoke it. Other connections and browser sign-in stay active.
+Close the database tunnel when finished.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection list "$DEST"
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection revoke "$DEST" "$CONNECTION"
+```
+
+**Replace a token.** Stop the client, create a new connection, repeat
+`--configure-hosted` and restart with `--hosted`. Check a note, then revoke
+the old ID. If the old token may have leaked, revoke it first. Close the
+database tunnel after administration.
+
 ## Operate the worker
 
 The worker owns all model calls and reading downloads. Both services require

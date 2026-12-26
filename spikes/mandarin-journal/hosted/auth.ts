@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { jwtVerify } from 'jose';
 import type { Pool } from 'pg';
+import { connectionTokenPattern, tokenHash } from '../connection-token.ts';
+import { resolveConnection, type Operation } from './storage/connections.ts';
 import type { browserConfig } from './config.ts';
 import { AccessDenied, verifiedRequest, type Identity } from './storage/transaction.ts';
 
@@ -26,4 +28,22 @@ export async function authenticate(pool: Pool, config: ReturnType<typeof browser
   const view = createHash('sha256')
     .update(JSON.stringify([config.issuer, sub, sid, binding.learnerId, binding.generation])).digest('base64url');
   return { view, sid, scope: verifiedRequest(binding) };
+}
+
+// Limit failed database lookups for this small intake independently of
+// browser traffic. Don't trust client-supplied forwarding addresses or keep
+// attacker-controlled keys. Reserve before awaiting SQL, refund on success.
+const burst = 30;
+let remaining = burst, last = performance.now();
+export async function authenticateConnection(pool: Pool, operation: Operation, authorization?: string[]) {
+  const token = authorization?.length === 1 && authorization[0].startsWith('Bearer ') && authorization[0].slice(7);
+  if (!token || !connectionTokenPattern.test(token)) throw new InvalidToken();
+  const now = performance.now();
+  remaining = Math.min(burst, remaining + (now - last) / 1000);
+  last = now;
+  if (remaining < 1) throw new InvalidToken();
+  remaining--;
+  const access = await resolveConnection(pool, tokenHash(token), operation);
+  remaining = Math.min(burst, remaining + 1);
+  return access;
 }

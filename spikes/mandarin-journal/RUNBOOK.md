@@ -2,7 +2,7 @@
 
 How to keep one real journal growing across updates while agents work on
 branches. The Mac mini can serve the live journal locally and to authorized
-devices on its tailnet. Deploying to Fly will need its own guide.
+devices on its tailnet. For hosted study see the [Railway Journal](hosted/README.md).
 
 ## Where journals live
 
@@ -258,6 +258,10 @@ size of each top-level value, excluding its key and surrounding punctuation.
 A regular start leaves wire logging off.
 
 ## Bring a learning moment from ChatGPT
+
+**After moving to hosted study**, [connect the Mini to the hosted Journal](hosted/RUNBOOK.md#connect-chatgpt-from-the-mini).
+Leave the local server and its paired tunnel stopped. The steps below are
+for a local destination.
 
 The Mac mini’s tunnel client launches the journal’s MCP server over stdio.
 Its single tool, `save_learning_moment`, writes to the running journal on

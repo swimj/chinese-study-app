@@ -6,7 +6,9 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { Socket } from 'node:net';
 import { assetFor, operatorOnly } from '../assets.ts';
 import { journalResponse } from '../http-response.ts';
-import { authenticate, InvalidToken } from './auth.ts';
+import type { PoolClient } from 'pg';
+import { learningMomentPath, learningMomentRequest } from '../external-learning-moment.ts';
+import { authenticate, authenticateConnection, InvalidToken } from './auth.ts';
 import { browserConfig, start, webAddress } from './config.ts';
 import { requireSession, signOut } from './storage/sessions.ts';
 import { AccessDenied, scoped, type RequestScope } from './storage/transaction.ts';
@@ -29,9 +31,20 @@ type Mail = {
   draft: string; status: number | null; response_headers: Record<string, string | number>; response: Buffer;
 };
 
-async function deliver(scope: RequestScope, sid: string, key: string, stream: boolean, req: IncomingMessage, res: ServerResponse) {
-  // Session revocation stops reads of provisional deltas as well as final
-  // delivery. It cannot detach or retarget the accepted request.
+type Access = { scope: RequestScope; check(db: PoolClient): Promise<void> };
+
+async function enqueue(req: IncomingMessage, res: ServerResponse, { scope, check }: Access,
+                       headers: Record<string, string>, payload: Buffer, stream = false) {
+  const key = randomUUID();
+  await scoped(pool, scope, async (db, id) => {
+    await check(db);
+    await db.query(`insert into journal.requests (learner_id,id,method,path,headers,payload)
+      values ($1,$2,$3,$4,$5,$6)`, [id, key, req.method, req.url, headers, payload]);
+    await db.query("select pg_notify('journal_request', $1)", [id]);
+  });
+
+  // Revocation blocks delivery (including provisional deltas). Already
+  // accepted work still runs for its original owner.
   if (stream) {
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
@@ -45,7 +58,7 @@ async function deliver(scope: RequestScope, sid: string, key: string, stream: bo
     const timer = setTimeout(wake, 1000);
     try {
       const mail = await scoped(pool, scope, async (db, id) => {
-        await requireSession(db, sid);
+        await check(db);
         const result = await db.query<Mail>(`select status,draft,response_headers,response from journal.requests
           where learner_id=$1 and id=$2`, [id, key]);
         const row = result.rows[0];
@@ -93,6 +106,24 @@ function permitted(method: string | undefined, path: string) {
     '/api/dev-notes','/api/dev-notes/screenshots'].includes(path);
 }
 
+function parseJson(payload: Buffer): unknown {
+  try {
+    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload));
+    // PostgreSQL text cannot represent NUL.
+    if (!JSON.stringify(value).includes('\\u0000')) return value;
+  } catch { /* Invalid JSON or encoding. */ }
+}
+
+async function readBody(req: IncomingMessage, limit: number) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    if ((size += chunk.length) > limit) { req.resume(); return; }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, size);
+}
+
 async function route(req: IncomingMessage, res: ServerResponse) {
   const send = (status: number, data: string | Buffer = '', type = 'text/plain') => {
     if (status === 200 && type.startsWith('text/') && type !== 'text/plain') {
@@ -108,12 +139,36 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.end(data);
   };
   const url = req.url ?? '', path = url.split('?')[0];
+  const intake = req.method === 'POST' && url === learningMomentPath && req.headers.origin === undefined;
   const probe = address.host === '::' && req.method === 'GET' && url === '/health' &&
     req.headers.host === 'healthcheck.railway.app';
   if (req.headersDistinct.host?.length !== 1 ||
       (!probe && req.headers.host !== new URL(config.origin).host) ||
-      ((req.method === 'POST' || req.headers.origin !== undefined) && req.headers.origin !== config.origin)) return send(403);
+      (!intake && (req.method === 'POST' || req.headers.origin !== undefined) && req.headers.origin !== config.origin)) return send(403);
   const length = Number(req.headers['content-length'] ?? 0);
+  if (intake) {
+    // No browser fallback and no caller-selected headers, query or scope.
+    try {
+      const access = await authenticateConnection(pool, 'save_learning_moment', req.headersDistinct.authorization);
+      if (['x-journal-session', 'x-journal-view', 'x-learner-id', 'x-journal-learner'].some(name => name in req.headers))
+        return send(400);
+      if (req.headersDistinct['content-type']?.length !== 1 ||
+          req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415);
+      const limit = 64 * 1024;
+      if (length > limit) return send(413);
+      const payload = await readBody(req, limit);
+      if (!payload) return send(413);
+      const moment = learningMomentRequest.safeParse(parseJson(payload));
+      // Escaped lone surrogates survive JSON.parse but cannot be written
+      // to PostgreSQL text. Reject them before the request becomes durable.
+      if (!moment.success || Object.values(moment.data).flat().some(value =>
+        typeof value === 'string' && /[\uD800-\uDFFF]/u.test(value))) return send(400);
+      return await enqueue(req, res, access, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify(moment.data)));
+    } catch (error) {
+      if (error instanceof AccessDenied || error instanceof InvalidToken) return send(401);
+      throw error;
+    }
+  }
   if (length > maxBody) return send(413);
   if ((req.method !== 'POST' || path === '/api/sign-out') &&
       (req.headers['transfer-encoding'] || length > 0)) return send(400);
@@ -158,12 +213,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (Buffer.isBuffer(result.body)) return send(200,result.body,'image/jpeg');
     return journalResponse(req,res,performance.now()).json(result.status,result.body);
   }
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    if ((size += chunk.length) > maxBody) { req.resume(); return send(413); }
-    chunks.push(chunk);
-  }
+  const payload = await readBody(req, maxBody);
+  if (!payload) return send(413);
   // Persist only the fields consumed by the common handler. No credentials,
   // client-supplied scope, forwarding headers or session tokens enter jobs.
   const headers: Record<string, string> = {};
@@ -173,27 +224,18 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (headers['x-journal-request'] !== undefined &&
       !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(headers['x-journal-request'])) return send(400);
-  const payload = Buffer.concat(chunks, size);
   let stream = false;
   if (headers['content-type']?.split(';')[0] === 'application/json') {
-    let input;
-    try { input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload)); }
-    catch { return send(400); }
-    if (input && typeof input === 'object' && ('learnerId' in input || 'learner_id' in input || 'operator' in input))
-      return send(400);
-    // PostgreSQL text cannot represent NUL. Reject it before accepting work.
-    if (JSON.stringify(input).includes('\\u0000')) return send(400);
-    stream = url === '/api/action' && !!headers.accept?.split(',').some(t => t.trim() === 'application/x-ndjson') &&
-      (input?.type === 'chat' || (input?.type === 'tutor' && !input.wordReplyTo && !input.captureQuestionId));
+    const input = parseJson(payload);
+    if (input === undefined) return send(400);
+    if (input && typeof input === 'object') {
+      if ('learnerId' in input || 'learner_id' in input || 'operator' in input) return send(400);
+      const action = input as Record<string, unknown>;
+      stream = url === '/api/action' && !!headers.accept?.split(',').some(t => t.trim() === 'application/x-ndjson') &&
+        (action.type === 'chat' || (action.type === 'tutor' && !action.wordReplyTo && !action.captureQuestionId));
+    }
   }
-  const key = randomUUID();
-  await scoped(pool, scope, async (db, id) => {
-    await requireSession(db, sid);
-    await db.query(`insert into journal.requests (learner_id,id,method,path,headers,payload)
-      values ($1,$2,$3,$4,$5,$6)`, [id, key, req.method, url, headers, payload]);
-    await db.query("select pg_notify('journal_request', $1)", [id]);
-  });
-  await deliver(scope, sid, key, stream, req, res);
+  await enqueue(req, res, { scope, check: db => requireSession(db, sid) }, headers, payload, stream);
 }
 
 const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, connectionsCheckingInterval: 1000 }, (req, res) => {

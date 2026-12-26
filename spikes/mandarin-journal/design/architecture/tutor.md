@@ -126,12 +126,15 @@ The first delivery attempt runs immediately. If it fails, the worker scans pendi
 
 ## From ChatGPT to an External tutor note
 
-ChatGPT can call the single MCP tool `save_learning_moment` with a title, the learner's quote, difficulty, relevant forms, save intent and any feedback already given. The configured tunnel runs a local stdio adapter. That adapter validates the fields, supplies a fresh request UUID and sends them to the journal's loopback HTTP route. After the journal confirms the ID, the adapter returns the save receipt for ChatGPT to display. At that point the note is durable and its review may still be pending. [Tunnel launcher](../../start-tutor-tunnel.zsh) · [MCP adapter](../../tutor-mcp.ts) · [Capture payload](../../external-learning-moment.ts)
+ChatGPT can call the single MCP tool `save_learning_moment` with a title, the learner's quote, difficulty, relevant forms, save intent and any feedback already given. The configured tunnel runs a local stdio adapter. That adapter validates the fields, supplies a fresh request UUID and sends them either to the local journal over direct loopback or to the [hosted Journal](../../hosted/RUNBOOK.md#connect-chatgpt-from-the-mini) over HTTPS with a connection token. It refuses redirects. After the journal confirms the ID, the adapter returns the save receipt for ChatGPT to display. At that point the note is durable and its review may still be pending. [Tunnel launcher](../../start-tutor-tunnel.zsh) · [MCP adapter](../../tutor-mcp.ts) · [Capture payload](../../external-learning-moment.ts)
 
 ```mermaid
 flowchart TD
     G["ChatGPT · save_learning_moment"] --> T["start-tutor-tunnel.zsh<br/>tunnel-client → tutor-mcp.ts (stdio)"]
-    T --> H["server.ts<br/>POST /api/tutor-mcp/moments"]
+    T -->|Direct loopback| H["application.ts<br/>POST /api/tutor-mcp/moments"]
+    T -->|HTTPS| S["hosted/web.ts · verify connection"]
+    S --> Q["Durable request for one learner"]
+    Q -->|Worker| H
     H --> N["journal.ts · externalLearningMoment<br/>journal.body.saved + events + receipts"]
     N --> W["journal.ts · triageExternalNotes<br/>situations/external-triage.ts"]
     W --> R["external-triage.ts · routeExternalMoment<br/>words, corrections or open-writing material"]

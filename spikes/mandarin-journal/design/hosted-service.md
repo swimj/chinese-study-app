@@ -107,12 +107,23 @@ sidecar, and compares the result before committing. A matching retry
 only verifies. Enablement ends the comparison window. Review the
 [exclusion list](../hosted/IMPORT.md#what-the-inventory-covers) before a
 switch. Automatic Wikimedia pictures are excluded. Learner screenshots
-and previously imported notes remain. New extension and ChatGPT intake
-are local only. No local stored format change is required.
+and previously imported notes remain. Extension import stays local.
+No local stored format change is required.
 
 ## Ownership and delivery
 
-1. The web process verifies a short-lived Clerk token and resolves an
+For [ChatGPT saves](../hosted/RUNBOOK.md#connect-chatgpt-from-the-mini),
+the Mini sends a bearer token to exactly `POST /api/tutor-mcp/moments`
+without a browser origin. Web accepts at most 64 KiB and checks the strict
+[capture schema](../external-learning-moment.ts) before queueing. The
+[operator](../hosted/operator.ts) issues 32 random bytes per connection.
+Only the SHA-256 digest reaches PostgreSQL. The
+[resolver](../hosted/storage/migrations/005_connections.sql) matches the
+digest and the operation selected by web to one enabled learner. Web cannot
+list the connections. A per-process budget limits failed lookups to a burst
+of 30, replenishing one per second. Only connection intake shares that limit.
+
+1. For browser requests web verifies a short-lived Clerk token and resolves an
    existing issuer and subject binding. It checks the session, access
    generation and browser view. There is no signup path that creates a
    journal. A transaction sets the learner locally, locks the account and
@@ -122,8 +133,11 @@ are local only. No local stored format change is required.
 2. For commands, PostgreSQL commits a request before web waits for the
    result or starts streaming. Request IDs, fields and attachments come
    from the caller. Account selection always comes from the binding.
-   Only selected headers enter the queue. Notifications wake the worker.
-   A one-second scan covers missed notifications and scheduled work.
+   For a connection, web rechecks the binding under lock in this transaction
+   and on each reply check. Only the validated note and JSON content type
+   accompany the route. Browser jobs retain selected headers. Notifications
+   wake the worker. A one-second scan covers missed notifications and
+   scheduled work.
 3. A worker claims the learner under lock with a renewable four-second
    lease. A short pooled transaction loads the initial records. Every
    commit checks the account generation and claim token. A replacement
@@ -144,14 +158,17 @@ are local only. No local stored format change is required.
    action replays through its original receipt.
 5. A reply is deliverable only after its associated changes commit.
    Deltas are provisional. The final response carries the authoritative
-   state. Web checks the session at delivery, deletes collected replies
+   state. Web verifies the session or connection, deletes collected replies
    and allows cleanup of abandoned replies after five minutes at idle. The action
-   receipts last beyond delivery. The client retries with the same action
-   ID. Repeated uploads use content IDs. A deliberate new lookup carries
+   receipts last beyond delivery. A retry with the same action ID reuses
+   its receipt. A fresh ChatGPT tool call gets a new ID and the usual
+   [similarity check](architecture/tutor.md#from-chatgpt-to-an-external-tutor-note).
+   Repeated uploads use content IDs. A deliberate new lookup carries
    a fresh ID. Accepted URL previews use the exact reviewed snapshot.
    Idle cleanup removes day-old previews when the queue is clear.
 6. Signing out revokes the session in PostgreSQL and closes the browser
-   view across tabs. Requests already accepted still run for their owner.
+   view across tabs. Revoking a connection blocks new requests and replies
+   through that credential independently. Accepted work still runs for its owner.
    Disabling an account increments its generation, fences old workers and
    pauses work until re-enabled. Re-enable only after verifying ownership.
    The [browser boundary](../public/sign-in.js) uses a fresh document per

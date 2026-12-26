@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const learningMomentPath = '/api/tutor-mcp/moments';
+
 export const learningMomentFields = {
   title: z.string().trim().min(1).max(120).describe('A short title for this moment.'),
   forms: z.array(z.string().trim().min(1).max(200)).max(16).describe('The Mandarin words, phrases or constructions involved. Use [] if no specific form applies.'),
