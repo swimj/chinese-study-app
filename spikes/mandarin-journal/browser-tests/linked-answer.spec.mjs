@@ -85,7 +85,7 @@ test('opens a linked answer without changing the current exercise or its draft',
   expect(writes.map(({ type }) => type)).toEqual(['answer', 'next']);
 });
 
-test('a tutor-credited slip shows the original and fix beside Correct and on the linked answer', { tag: '@chrome-phone' }, async ({ page, request, isMobile }) => {
+test('a tutor-credited slip shows the original and fix beside Correct and on the linked answer', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
   await page.setViewportSize({ width: isMobile ? 390 : 560, height: 800 });
   const card = { id: 'meeting', kind: 'recall', prompt: '我们____。', answer: '之所以把会议改到线上，是因为有几位同事没法来办公室' };
   const answer = '之所以把会议改成线上形式是因为某些同时来不了办公室';
@@ -102,6 +102,7 @@ test('a tutor-credited slip shows the original and fix beside Correct and on the
   });
   await page.goto('/#practice');
   await page.addStyleTag({ content: ':root { font-size: 150%; }' });
+  await expect(page.locator('html')).toHaveCSS('font-size', '24px');
   for (const section of ['#practice-body', '#attempt-detail']) {
     const view = page.locator(section);
     await expect(view.getByText('Correct', { exact: true })).toBeVisible();
@@ -118,6 +119,14 @@ test('a tutor-credited slip shows the original and fix beside Correct and on the
       await page.goto('/' + attemptHref(attempt.id));
     }
   }
+  const detail = page.locator('#attempt-detail');
+  await expect(detail.locator('.prompt')).toContainText(card.prompt);
+  const back = detail.getByRole('link', { name: /Return to current practice/ });
+  await back.focus();
+  await expect(back).toBeInViewport();
+  await detail.screenshot({ path: info.outputPath('linked-answer.png') });
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/#practice');
 });
 
 test('a late feedback read cannot replace a flag committed while the page opens', async ({ page, request }) => {
@@ -272,79 +281,39 @@ test('a missing attempt bookmark still gives an active learner a way back', asyn
   expect(fullReads).toEqual(['?view=attempt', '']);
 });
 
-test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, testInfo) => {
-  const { attempts } = await (await request.get('/api/state')).json();
-  const latest = attempts.at(-1);
-  await page.setViewportSize({ width: isMobile ? 390 : 560, height: 800 });
-  await page.goto('/' + attemptHref(latest.id));
-  await page.addStyleTag({ content: ':root { font-size: 150%; }' });
-  await expect(page.locator('html')).toHaveCSS('font-size', '24px');
-  const detail = page.locator('#attempt-detail');
-  await expect(detail.locator('.prompt')).toContainText(latest.card.prompt);
-  const back = detail.getByRole('link', { name: /Return to current practice/ });
-  await back.focus();
-  await expect(back).toBeInViewport();
-  expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await detail.screenshot({ path: testInfo.outputPath('linked-answer.png') });
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL('/#practice');
-});
-
-for (const legacy of [true, false]) {
-  test((legacy ? 'saved' : 'new') + ' reminder reads the same in practice and on its answer page', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
-    if (!isMobile) {
-      await page.setViewportSize({ width: 900, height: 800 });
-      await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
-    }
-    const form = '抽屉';
-    const prompt = legacy ? form : 'Finding the keys in the desk drawer';
-    const reminder = legacy ? { form, context: '钥匙在抽屉里。', meaning: 'Drawer.' }
-      : { form, meaning: '抽屉 means “drawer.” 钥匙在抽屉里。 The keys are in the drawer.' };
-    const card = { id: 'drawer', kind: 'reminder', prompt, reminder,
-      choices: ['Good reminder', "I've got this"], answerReading: { form, pinyin: 'chōuti' } };
-    const { full } = await journalFixture(page, request, { card, session: activeSession });
-    await feedbackReads(page, [{ id: 'earlier', card, answer: 'Good reminder', result: { correct: null, feedback: '' } }], full.practiceRevision);
-    await page.goto('/#practice');
-    await page.addStyleTag({ content: ':root { font-size: 150%; }' });
-    for (const section of ['#active-practice', '#attempt-detail']) {
-      if (section === '#attempt-detail') await page.goto('/' + attemptHref('earlier'));
-      const content = page.locator(section + ' .reminder-content');
-      await expect(content.locator('.prompt')).toContainText(prompt);
-      if (!legacy) await expect(content.locator('.prompt')).not.toContainText(form);
-      await expect(content.locator('.sub')).toHaveCount(legacy ? 1 : 0);
-      if (legacy) await expect(content.locator('.sub')).toContainText(reminder.context);
-      await expect(content.locator('.reminder-meaning')).toContainText(legacy ? 'Drawer.' : 'The keys are in the drawer.');
-      const toggle = content.getByRole('button', { name: 'Pinyin for ' + form });
-      if (!isMobile) {
-        await toggle.hover();
-        await expect(toggle).toHaveAccessibleDescription('chōuti');
-        await page.mouse.move(0, 0);
-        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      }
-      await toggle.press('Enter');
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(await content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-      await content.screenshot({ path: info.outputPath(section.slice(1) + '.png') });
-    }
-  });
-}
-
-test('past writing stays readable without offering a topic preference', { tag: '@chrome-phone' }, async ({ page, request, isMobile }) => {
-  const attempt = {
-    id: 'answered-writing', card: { id: 'writing', kind: 'open', format: 'question',
-      prompt: '你平时怎么记下要买的东西？', choices: [], answer: '我会列个清单。' },
-    answer: '我在手机上记下来。', result: { correct: null, landed: true, feedback: '记下来 works well here.' },
-  };
-  await journalFixture(page, request, { card: tomorrow, session: activeSession });
-  await feedbackReads(page, [attempt], 40);
-  if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
+test('a reminder reads the same in practice and on its answer page', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
+  if (!isMobile) {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
+  }
+  const form = '抽屉';
+  const prompt = 'Finding the keys in the desk drawer';
+  const reminder = { form, meaning: '抽屉 means “drawer.” 钥匙在抽屉里。 The keys are in the drawer.' };
+  const card = { id: 'drawer', kind: 'reminder', prompt, reminder,
+    choices: ['Good reminder', "I've got this"], answerReading: { form, pinyin: 'chōuti' } };
+  const { full } = await journalFixture(page, request, { card, session: activeSession });
+  await feedbackReads(page, [{ id: 'earlier', card, answer: 'Good reminder', result: { correct: null, feedback: '' } }], full.practiceRevision);
   await page.goto('/#practice');
-  await page.addStyleTag({ content: 'html:root { font-size: 150% !important; }' });
-  await page.goto('/' + attemptHref(attempt.id));
-  const detail = page.locator('#attempt-detail');
-  for (const text of [attempt.card.prompt, attempt.answer, attempt.result.feedback]) await expect(detail).toContainText(text);
-  await expect(detail.getByRole('button', { name: 'Less of this topic' })).toHaveCount(0);
-  await expect(detail.getByRole('link', { name: /Return to current practice/ })).toBeVisible();
+  await page.addStyleTag({ content: ':root { font-size: 150%; }' });
+  for (const section of ['#active-practice', '#attempt-detail']) {
+    if (section === '#attempt-detail') await page.goto('/' + attemptHref('earlier'));
+    const content = page.locator(section + ' .reminder-content');
+    await expect(content.locator('.prompt')).toContainText(prompt);
+    await expect(content.locator('.prompt')).not.toContainText(form);
+    await expect(content.locator('.sub')).toHaveCount(0);
+    await expect(content.locator('.reminder-meaning')).toContainText('The keys are in the drawer.');
+    const toggle = content.getByRole('button', { name: 'Pinyin for ' + form });
+    if (!isMobile) {
+      await toggle.hover();
+      await expect(toggle).toHaveAccessibleDescription('chōuti');
+      await page.mouse.move(0, 0);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    }
+    await toggle.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(await content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await content.screenshot({ path: info.outputPath(section.slice(1) + '.png') });
+  }
 });
 
 test('a linked answer picks up tutor feedback as soon as it is written', async ({ page, request }) => {

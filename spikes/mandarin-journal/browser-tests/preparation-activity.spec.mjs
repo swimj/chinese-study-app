@@ -123,37 +123,3 @@ test('reopening keeps the run result while display and answer receipts change', 
   await page.getByLabel('Time zone').selectOption('Asia/Tokyo');
   await expect(since.locator('time')).toHaveText([/Asia\/Tokyo/, /Asia\/Tokyo/, /Asia\/Tokyo/]);
 });
-
-test('older, interrupted, withdrawn and failed preparations explain gaps above the timeline', async ({ page, fixtureURL }) => {
-  // Reproduce partial historical responses without racing a live retry.
-  let failed = false;
-  await page.route('**/api/operator/activity/*', async route => {
-    const trace = await (await route.fetch()).json();
-    if (failed) trace.preparation = { failure: 'Comparison unavailable', cards: [], others: [] };
-    else {
-      const [first, second] = trace.preparation.cards;
-      Object.assign(first, { status: 'invalidated', detail: 'Withdrawn form' });
-      first.attempts[0].uncertain = true;
-      const retry = second.attempts.pop();
-      trace.spans.find(s => s.id === retry.jobId).outcome = 'interrupted';
-      Object.assign(second, { status: 'selected', result: 'incomplete', exercises: [], unmatched: [retry.jobId] });
-    }
-    await route.fulfill({ json: trace });
-  });
-  await page.goto(fixtureURL + '/operator/activity');
-  await page.getByRole('button', { name: /Scheduled reviews/ }).click();
-  const story = page.locator('.preparation');
-  await expect(story).toContainText('1 of 2 ready');
-  await expect(story).toContainText('uncertain match by order');
-  await expect(story).toContainText('Withdrawn form');
-  await expect(story).toContainText('windowsill.');
-  await expect(story).toContainText('Writer job interrupted');
-  await expect(page.locator('.action-trace')).toContainText('Interrupted ·');
-  await expect(story).toContainText('No retry result recorded');
-  failed = true;
-  await page.getByRole('button', { name: /Curate practice/ }).first().click();
-  await expect(story).toContainText('Comparison failed');
-  await expect(page.locator('.action-trace')).toContainText('Failed after');
-  await expect(story).toContainText('Comparison unavailable');
-  await expect(page.getByText('Show call details')).toBeVisible();
-});

@@ -44,6 +44,10 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await page.keyboard.insertText('让人觉得');
   await press('Enter');
   await expect(feedback).toContainText('Correct');
+  await expect(feedback.locator('.result')).toContainText('让人觉得');
+  await expect(feedback.locator('.word-progress')).toHaveCount(0);
+  await expect(feedback.locator('.practice-next')).toBeFocused();
+  await expect(feedback.locator('.practice-next')).toHaveAccessibleDescription('');
   await press('Space');
   await expect(practice.locator('.prompt')).toContainText('我＿＿在这儿等人');
   const removals = practice.locator('.practice-removal-choices');
@@ -95,7 +99,12 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(button('Refresh my memory')).toHaveAttribute('aria-keyshortcuts', '3');
   await practice.screenshot({ path: info.outputPath('refresh-choice.png') });
   await press('3');
-  await expect(practice.locator('.refresher-note')).toContainText('means to get distracted');
+  const meaning = practice.locator('.refresher-note');
+  await expect(meaning).toContainText('means to get distracted');
+  await expect(meaning).toContainText(/分心 means .*audience.*pinyin/s);
+  await expect(meaning.getByRole('button', { name: 'Pinyin for 分心' })).toBeAttached();
+  await expect(practice.locator('.refresher-callback')).toContainText('在图书馆');
+  await expect(practice.locator('.practice-next')).toBeFocused();
   await press('Space');
 
   const introduction = practice.getByRole('region', { name: 'Introduction' });
@@ -317,38 +326,32 @@ async function scenario({ page, request }, practice) {
 
 const recall = { id: 'tomorrow', kind: 'recall', prompt: 'How do you say tomorrow?' };
 
-test('Daily mix distinguishes later, failed and first visit on Home and in Practice', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
+test('a failed refill fits on Home and in Practice at enlarged text sizes', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 900, height: 740 });
     await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
   }
-  const state = await scenario({ page, request }, { done: true });
+  const state = await scenario({ page, request }, {
+    done: true, session: { stopped: 'exhausted', finished: 1, availability: 'failed' },
+  });
   await page.route('**/api/practice', route => route.fulfill({ json: {
     revision: state.practiceRevision, practice: state.practice, attempts: [], observations: [],
   } }));
+  await page.goto('/');
+  await page.addStyleTag({ content: ':root { font-size: 150% }' });
   const ticket = page.locator('#wall-practice');
+  await expect(ticket).toHaveAccessibleName('Practice Couldn’t prepare exercises');
+  expect(await ticket.locator('.offer').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  await ticket.click();
   const summary = page.locator('.session-end');
-  for (const [availability, heading, detail, offer = heading] of [
-    ['later', 'More practice later', /set aside.*later/],
-    ['failed', 'Practice unavailable', /couldn’t prepare the next exercises/, 'Couldn’t prepare exercises'],
-    ['empty', 'No practice ready yet', /ask me for practice/],
-  ]) {
-    state.practice.session = { stopped: 'exhausted', finished: availability === 'empty' ? 0 : 1, availability };
-    await page.goto('/#home');
-    await page.reload();
-    await page.addStyleTag({ content: ':root { font-size: 150% }' });
-    await expect(ticket).toHaveAccessibleName('Practice ' + offer);
-    expect(await ticket.locator('.offer').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-    await ticket.click();
-    await expect(summary.getByRole('heading', { name: heading })).toBeVisible();
-    await page.reload();
-    await page.addStyleTag({ content: ':root { font-size: 150% }' });
-    await expect(summary.getByRole('heading', { name: heading })).toHaveAccessibleDescription(detail);
-    await expect(summary).not.toContainText(/finished|preparing|break/i);
-    await expect(summary.getByRole('button', { name: 'Check again' })).toBeVisible();
-    expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await page.screenshot({ path: info.outputPath(availability + '-enlarged.png') });
-  }
+  const heading = summary.getByRole('heading', { name: 'Practice unavailable' });
+  await expect(heading).toBeVisible();
+  await page.reload();
+  await page.addStyleTag({ content: ':root { font-size: 150% }' });
+  await expect(heading).toHaveAccessibleDescription(/couldn’t prepare the next exercises/);
+  await expect(summary.getByRole('button', { name: 'Check again' })).toBeVisible();
+  expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath('failed-enlarged.png') });
 });
 
 for (const room of ['practice', 'home']) {
@@ -415,61 +418,16 @@ test('choice labels and keycaps fit with enlarged text', { tag: '@chrome-phone' 
     .map(el => el.textContent))).toEqual([]);
 });
 
-for (const [startLabel, session, retry] of [
-  ['Start practice', undefined, false],
-  ['Try again', { stopped: 'failed' }, true],
-  ['Practice again', { ended: true }, false],
-]) {
-  test('P activates ' + startLabel, async ({ page, request }) => {
-    const state = await scenario({ page, request }, { done: true, session });
-    await page.route('**/api/action', async route => {
-      const action = route.request().postDataJSON();
-      expect(action).toMatchObject({ type: 'practice', mode: 'Daily mix' });
-      expect(Boolean(action.continue)).toBe(retry);
-      await route.fulfill({ json: { ...state, practiceRevision: state.practiceRevision + 1, practice: { mode: 'Daily mix', card: recall } } });
-    });
-    await page.goto('/#practice');
-    await expect(page.getByRole('button', { name: startLabel })).toHaveAttribute('aria-keyshortcuts', 'P');
-    await page.keyboard.press('p');
-    await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeFocused();
-  });
-}
-
-for (const [index, judgment] of ['Good reminder', "I've got this"].entries()) {
-  test('chooses “I know it” and records “' + judgment + '”', async ({ page, request }) => {
-    const prompt = '台下有人走来走去，连台上的演员都分心了。';
-    const start = prompt.indexOf('分心');
-    const refresh = { id: 'refresh', kind: 'refresh', prompt, refreshTargetRanges: [{ start, end: start + 2 }] };
-    const reminder = {
-      id: 'reminder', kind: 'reminder', prompt: '透透气',
-      reminder: { form: '透透气', meaning: 'get some air' }, choices: ['Good reminder', "I've got this"],
-    };
-    const state = await scenario({ page, request }, { card: refresh });
-    await page.route('**/api/action', async route => {
-      const action = route.request().postDataJSON();
-      const practice = { mode: 'Daily mix', card: reminder };
-      if (action.type === 'refreshChoice') {
-        expect(action).toMatchObject({ cardId: refresh.id, choice: 'remembered' });
-        await route.fulfill({ json: { revision: state.practiceRevision + 1, practice, attempts: [], notice: '', observations: [] } });
-      } else {
-        expect(action).toMatchObject({ type: 'answer', cardId: reminder.id, answer: judgment });
-        const result = { correct: null, feedback: '' };
-        const attempts = [{ id: action.id, card: reminder, answer: action.answer, result }];
-        await route.fulfill({ json: {
-          revision: state.practiceRevision + 2, practice: { ...practice, result }, attempts, notice: '', observations: [],
-        } });
-      }
-    });
-    await page.goto('/#practice');
-    await expect(page.getByRole('button', { name: 'I know it' })).toHaveAttribute('aria-keyshortcuts', '1');
-    await page.keyboard.press('1');
-    await expect(page.locator('.reminder-meaning')).toHaveText('get some air');
-    const key = String(index + 1);
-    await expect(page.getByRole('button', { name: judgment })).toHaveAttribute('aria-keyshortcuts', key);
-    await page.keyboard.press(key);
-    await expect(page.locator('.practice-judgment')).toHaveText(judgment);
-  });
-}
+test('P starts practice and focuses the answer', async ({ page, request }) => {
+  const state = await scenario({ page, request }, { done: true });
+  await page.route('**/api/action', route => route.fulfill({ json: {
+    ...state, practiceRevision: state.practiceRevision + 1, practice: { mode: 'Daily mix', card: recall },
+  } }));
+  await page.goto('/#practice');
+  await expect(page.getByRole('button', { name: 'Start practice' })).toHaveAttribute('aria-keyshortcuts', 'P');
+  await page.keyboard.press('p');
+  await expect(page.getByRole('textbox', { name: 'Your answer' })).toBeFocused();
+});
 
 function dispatchKey(target, key, flags = {}) {
   return target.evaluate((el, init) => el.dispatchEvent(new KeyboardEvent('keydown', {

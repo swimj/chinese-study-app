@@ -19,7 +19,7 @@ test('each open tutor question carries its own reply target and resolved questio
   assert.equal(replyTarget(state, capture), undefined);
 });
 
-function openComposer(ui = {}, canSubmit = () => true) {
+function openComposer(ui = {}, canSubmit = () => true, guide) {
   const { document } = new Window({ url: 'http://localhost/' });
   const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
   document.body.innerHTML = html.slice(html.indexOf('<section class="capture"'), html.indexOf('</section>', html.indexOf('<section class="capture"'))) + '</section>';
@@ -27,11 +27,11 @@ function openComposer(ui = {}, canSubmit = () => true) {
   const actions = [];
   const form = get('word-form');
   form.requestSubmit = () => form.onsubmit({ preventDefault() {} });
-  const capture = createCapture({ get, ui, canSubmit, persist() {}, submit: action => actions.push(action) });
+  const capture = createCapture({ get, ui, canSubmit, guide, persist() {}, submit: action => actions.push(action) });
   if (!get('stash-choices').hidden) get('stash-anything').click();
   function type(id, value) {
     get(id).value = value;
-    form.oninput({ target: get(id) });
+    get(id).dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
   }
   function key(id, key, extra = {}) {
     get(id).focus();
@@ -141,4 +141,66 @@ test('a restored screenshot can be resent without an optional note', () => {
   slip.key('word-text', 'Enter');
   assert.deepEqual(slip.actions, [{ type: 'capture', captureKind: 'anything', text: '', attachmentId }]);
   assert.equal(ui.wordAttachmentId, undefined);
+});
+
+function phraseGuide(text) {
+  const reply = Promise.withResolvers();
+  const composer = openComposer({ stashKind: 'phrase', wordDraft: text }, () => true, () => reply.promise);
+  composer.send();
+  const choice = label => [...composer.get('stash-actions').children].find(el => el.textContent === label);
+  async function suggest(result) {
+    reply.resolve(result);
+    await reply.promise;
+  }
+  return { ...composer, choice, suggest };
+}
+
+test('a tailored suggestion sends the displayed question about the original phrase', async () => {
+  const text = '你可真行';
+  const question = 'What does 可 add here?';
+  const { get, actions, suggest } = phraseGuide(text);
+  await suggest({ actions: ['explain', 'tone'], suggestion: question });
+  const button = get('stash-suggestion');
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, question);
+  button.click();
+  assert.deepEqual(actions, [{ type: 'capture', captureKind: 'phrase', text, captureIntent: 'custom', question }]);
+});
+
+test('checking understanding keeps the interpretation through Back and sends it with the sentence', async () => {
+  const text = '我昨天有去超市';
+  const { get, choice, actions, type, send, suggest } = phraseGuide(text);
+  await suggest({ actions: ['wording', 'understanding'] });
+  assert.ok(choice('Check my wording'));
+  choice('Check my understanding').click();
+  assert.equal(get('stash-confirm').textContent, 'Show meaning');
+  const response = 'I did go yesterday';
+  type('stash-response', response);
+  get('stash-back').click();
+  choice('Check my understanding').click();
+  assert.equal(get('stash-response').value, response);
+  send();
+  assert.deepEqual(actions, [{ type: 'capture', captureKind: 'phrase', text, captureIntent: 'understanding', response }]);
+});
+
+test('a late guide cannot interrupt a switch to free input or overwrite its draft', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { get, choice, actions, type, send, suggest } = phraseGuide('我昨天有去超市');
+  t.mock.timers.tick(250);
+  assert.ok(choice('Check my wording'));
+  assert.equal(get('stash-aside').hidden, false);
+  t.mock.timers.tick(950);
+  assert.equal(get('stash-aside').querySelector('.stash-dash').hidden, false);
+  choice('Something else…').click();
+  assert.equal(get('stash-confirm').hidden, true);
+  type('stash-response', 'Why 有?');
+  get('stash-free').click();
+  await suggest({ actions: ['tone', 'explain'], suggestion: 'Why use 有?' });
+  const text = '我昨天有去超市\nWhy 有?';
+  assert.equal(get('stash-guide').hidden, true);
+  assert.equal(get('stash-suggestion').hidden, true);
+  assert.equal(get('word-text').value, text);
+  send();
+  send();
+  assert.deepEqual(actions, [{ type: 'capture', captureKind: 'anything', text }]);
 });

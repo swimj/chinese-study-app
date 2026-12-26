@@ -31,81 +31,21 @@ test('five equal choices, a resumable word draft and an explicit save', async ({
   const field = page.locator('#word-text');
   await expect(field).toBeFocused();
   await expect(page.locator('#capture-submit')).toBeHidden();
-  await field.fill('竟然');
+  await field.fill('透透气');
   await page.locator('#stash-context').click();
   await page.locator('#word-context').fill('on the train');
   await page.locator('#stash-back').click();
   await expect(choices.first()).toBeVisible();
   await page.locator('#stash-word').press('Enter');
-  await expect(field).toHaveValue('竟然');
+  await expect(field).toHaveValue('透透气');
   const saved = await submit(page, page.locator('#capture-submit'));
-  expect(saved.action).toMatchObject({ captureKind: 'word', context: 'on the train', text: '竟然' });
+  expect(saved.action).toMatchObject({ captureKind: 'word', context: 'on the train', text: '透透气' });
   expect(saved.result.kind).toBe('word');
-});
-
-test('a line can go straight to the Scrapbook without opening a conversation', async ({ page }) => {
-  await page.locator('#stash-phrase').click();
-  await page.locator('#word-text').fill('你可真行');
-  const saved = await submit(page, page.locator('#stash-keep'));
-  expect(saved.result.kind).toBe('kept');
-  await expect(page.locator('#tutor')).toBeHidden();
-  await page.locator('#stash-receipt a').click();
-  await expect(page.getByText('你可真行', { exact: true }).first()).toBeVisible();
-});
-
-test('a tailored question can be asked in one tap', async ({ page }, info) => {
-  await page.locator('#stash-phrase').click();
-  await page.locator('#word-text').fill('你可真行');
-  await page.locator('#capture-submit').click();
-  const suggestion = page.locator('#stash-suggestion');
-  await expect(suggestion).toHaveText('What does 可 add here?');
-  await page.locator('.capture').evaluate(element => element.scrollIntoView({ block: 'center' }));
-  await page.screenshot({ path: info.outputPath('phrase.png') });
-  const sent = await submit(page, suggestion);
-  expect(sent.action).toMatchObject({ captureIntent: 'custom', question: 'What does 可 add here?' });
-  expect(sent.result.kind).toBe('tutor');
-});
-
-test('a sentence invites an interpretation before showing the answer', async ({ page }) => {
-  await page.locator('#stash-phrase').click();
-  await page.locator('#word-text').fill('我昨天有去超市');
-  await page.locator('#capture-submit').click();
-  await expect(page.getByText('Check my wording')).toBeVisible();
-  await page.getByText('Check my understanding').click();
-  await expect(page.locator('#stash-confirm')).toHaveText('Show meaning');
-  await page.locator('#stash-response').fill('I did go yesterday');
-  await page.locator('#stash-back').click();
-  await page.getByText('Check my understanding').click();
-  await expect(page.locator('#stash-response')).toHaveValue('I did go yesterday');
-  const sent = await submit(page, page.locator('#stash-confirm'));
-  expect(sent.action).toMatchObject({ captureIntent: 'understanding', response: 'I did go yesterday' });
-});
-
-test('slow suggestions leave the buttons alone and cannot interrupt free input', async ({ page }) => {
-  let release;
-  const waiting = new Promise(resolve => { release = resolve; });
-  await page.route('**/api/capture-guide', async route => {
-    await waiting;
-    await route.fulfill({ json: { actions: ['tone', 'explain'], suggestion: 'Why use 有?' } });
-  });
-  await page.locator('#stash-phrase').click();
-  await page.locator('#word-text').fill('我昨天有去超市');
-  await page.locator('#capture-submit').click();
-  await expect(page.getByText('Check my wording')).toBeVisible();
-  await expect(page.locator('.stash-dash')).toBeVisible();
-  await page.getByText('Something else…').click();
-  await expect(page.locator('#stash-confirm')).toBeHidden();
-  await page.locator('#stash-response').fill('Why 有?');
-  await page.locator('#stash-free').click();
-  const late = page.waitForResponse('**/api/capture-guide');
-  release();
-  await late;
-  await expect(page.locator('#stash-guide')).toBeHidden();
-  await expect(page.locator('#word-text')).toHaveValue('我昨天有去超市\nWhy 有?');
-  await page.locator('#word-next').click();
-  const free = await submit(page, page.locator('#capture-submit'));
-  expect(free.action.captureKind).toBe('anything');
-  expect(free.action.captureIntent).toBeUndefined();
+  const preview = page.locator('#tutor-preview');
+  await expect(preview).toContainText('透透气');
+  await expect(preview).not.toContainText('Looking into');
+  await preview.press('Enter');
+  await expect(page.locator('#tutor-history .selected-exchange')).toContainText('透透气');
 });
 
 test('point at a photo and reopen the original from the Scrapbook', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {

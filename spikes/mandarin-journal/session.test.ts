@@ -546,6 +546,8 @@ for (const [choice, outcome] of [
       assert.equal(attempt.answer, choice);
       assert.equal(attempt.checkOutcome, undefined);
       assert.equal(attempt.card.id, opening.id);
+      assert.equal(attempt.card.prompt, opening.prompt);
+      assert.deepEqual(attempt.card.refreshTargetRanges, opening.refreshTargetRanges);
       checkWriting(box.path, action.id, promptVersions.refresh, written);
       assert.equal(attempt.card.followUp, undefined);
       assert.equal(attempt.result.correct, null);

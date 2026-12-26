@@ -108,6 +108,12 @@ jobs:
           count=0
           if test -s "$RUNNER_TEMP/browser.json"; then
             count=$(jq '.stats | .expected + .unexpected + .flaky' "$RUNNER_TEMP/browser.json")
+            echo "Browser tests by duration (ms)"
+            jq -r '
+              [.. | objects | .specs[]? as $spec | $spec.tests[] |
+                [(.results | map(.duration) | add), .projectName, $spec.file, $spec.title]]
+              | sort_by(.[0]) | reverse[] | @tsv
+            ' "$RUNNER_TEMP/browser.json"
           fi
           summary=$(printf '%d tests in %dm %02ds against a %d-minute target' "$count" "$((elapsed / 60))" "$((elapsed % 60))" "$BUDGET_MINUTES")
           guide="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/spikes/mandarin-journal/README.md#where-journal-tests-belong"

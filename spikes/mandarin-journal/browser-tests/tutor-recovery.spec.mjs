@@ -114,11 +114,15 @@ test('a slow first token and a long stream with progress are healthy', async ({ 
   await page.waitForFunction(() => window.held);
   await page.clock.fastForward(65_000);
   const prefix = await page.evaluate(() => { window.held.preview(); return window.held.prefix; });
+  expect(prefix.trim().length).toBeGreaterThan(0);
   await expect(page.locator('#tutor-turn [data-preview]')).toHaveText(prefix);
+  await expect(page.locator('#tutor-history')).not.toContainText(question);
   await page.clock.fastForward(65_000);
   await expect(retry(page)).toBeHidden();
-  await page.evaluate(() => window.held.finish());
+  const reply = await page.evaluate(() => { window.held.finish(); return window.held.reply; });
   await expect(page.locator('#tutor-history')).toContainText(question);
+  await expect(page.locator('#tutor-history')).toContainText(reply);
+  await expect(page.locator('#tutor-turn')).toBeHidden();
 });
 
 test('a lost answer receipt retries the same submission', async ({ page, fixtureURL }) => {

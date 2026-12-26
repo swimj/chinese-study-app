@@ -94,20 +94,6 @@ test('the same sentence stays beside the tutor while asking about it', async ({ 
   await page.screenshot({ path: info.outputPath('reader-reserved.png') });
 });
 
-test('a background word explanation previews its final reply', async ({ page, fixtureURL }) => {
-  await home(page, fixtureURL);
-  await page.locator('#stash-anything').click();
-  const field = page.locator('#word-text');
-  await field.fill('透透气');
-  await field.press('Enter');
-  await page.locator('#word-context').press('Enter');
-  const preview = page.locator('#tutor-preview');
-  await expect(preview).toContainText('透透气');
-  await expect(preview).not.toContainText('Looking into');
-  await preview.press('Enter');
-  await expect(page.locator('#tutor-history .selected-exchange')).toContainText('透透气');
-});
-
 test('a direct question about tone can be picked up from the seal', async ({ page, fixtureURL }) => {
   await home(page, fixtureURL);
   await page.locator('#stash-phrase').click();

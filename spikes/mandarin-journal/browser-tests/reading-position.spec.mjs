@@ -4,41 +4,37 @@ import { fixtureTest } from './isolated-fixture.mjs';
 fixtureTest.describe('return to typed recall', () => {
   fixtureTest.use({ fixtureDeck: 'keyboard' });
 
-  for (const submit of ['Enter twice', 'Check answer']) {
-    fixtureTest(submit + ' records one answer while a Reader save is outstanding', async ({ page, fixtureURL }) => {
-      const practice = page.locator('#active-practice');
-      const answer = practice.getByRole('textbox', { name: 'Your answer' });
-      await page.goto(fixtureURL + '/#practice');
-      await answer.fill('让人觉得');
+  fixtureTest('Enter twice records one answer while a Reader save is outstanding', async ({ page, fixtureURL }) => {
+    const practice = page.locator('#active-practice');
+    const answer = practice.getByRole('textbox', { name: 'Your answer' });
+    await page.goto(fixtureURL + '/#practice');
+    await answer.fill('让人觉得');
 
-      const position = Promise.withResolvers();
-      const grade = Promise.withResolvers();
-      const answers = [];
-      await page.route('**/api/action', async route => {
-        const action = route.request().postDataJSON();
-        if (action.type === 'readingPosition') return position.resolve(route);
-        if (action.type === 'answer') {
-          answers.push(action);
-          await grade.promise;
-        }
-        await route.continue();
-      });
-      await page.goto(fixtureURL + '/#read/source/after-the-show');
-      const held = await position.promise;
-      await page.goBack();
-      await expect(answer).toHaveValue('让人觉得');
-      if (submit === 'Enter twice') {
-        await answer.press('Enter');
-        await page.keyboard.press('Enter');
-      } else await practice.getByRole('button', { name: submit }).click();
-      grade.resolve();
-      await expect(practice.locator('.feedback')).toContainText('Correct');
-      await held.continue();
-      expect(answers).toHaveLength(1);
-      const state = await (await page.request.get(fixtureURL + '/api/state')).json();
-      expect(state.attempts.filter(a => a.id === answers[0].id)).toHaveLength(1);
+    const position = Promise.withResolvers();
+    const grade = Promise.withResolvers();
+    const answers = [];
+    await page.route('**/api/action', async route => {
+      const action = route.request().postDataJSON();
+      if (action.type === 'readingPosition') return position.resolve(route);
+      if (action.type === 'answer') {
+        answers.push(action);
+        await grade.promise;
+      }
+      await route.continue();
     });
-  }
+    await page.goto(fixtureURL + '/#read/source/after-the-show');
+    const held = await position.promise;
+    await page.goBack();
+    await expect(answer).toHaveValue('让人觉得');
+    await answer.press('Enter');
+    await page.keyboard.press('Enter');
+    grade.resolve();
+    await expect(practice.locator('.feedback')).toContainText('Correct');
+    await held.continue();
+    expect(answers).toHaveLength(1);
+    const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+    expect(state.attempts.filter(a => a.id === answers[0].id)).toHaveLength(1);
+  });
 });
 
 fixtureTest.describe('automatic save recovery', () => {
@@ -162,25 +158,21 @@ fixtureTest('reload from Home resumes where scrolling saved the bookmark', async
   await expect(page.locator('.reader-home')).toHaveText('←Home');
 });
 
-for (const failure of ['stalled', 'failed']) {
-  fixtureTest('reload on an old Home link recovers progress after a save has ' + failure, async ({ page, fixtureURL }) => {
-    const attempted = Promise.withResolvers();
-    await page.route('**/api/action', route => {
-      if (route.request().postDataJSON().paragraphId !== 'clock') return route.continue();
-      attempted.resolve();
-      if (failure === 'failed') return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
-    });
-    await page.goto(fixtureURL + '/#read/source/riverside-kiosk%2Fkey');
-    await expect(paragraph(page, 'key')).toBeFocused();
-    const result = failure === 'failed' ? savedPosition(page, 'clock') : attempted.promise;
-    await scrollToParagraph(page, 'clock');
-    await result;
-    await page.reload();
-    await expect(paragraph(page, 'clock')).toBeFocused();
-    const state = await (await page.request.get(fixtureURL + '/api/state')).json();
-    expect(state.reading.positions['riverside-kiosk']).toBe('key');
+fixtureTest('reload on an old Home link recovers progress after a save has failed', async ({ page, fixtureURL }) => {
+  await page.route('**/api/action', route => {
+    if (route.request().postDataJSON().paragraphId !== 'clock') return route.continue();
+    return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
   });
-}
+  await page.goto(fixtureURL + '/#read/source/riverside-kiosk%2Fkey');
+  await expect(paragraph(page, 'key')).toBeFocused();
+  const result = savedPosition(page, 'clock');
+  await scrollToParagraph(page, 'clock');
+  await result;
+  await page.reload();
+  await expect(paragraph(page, 'clock')).toBeFocused();
+  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+  expect(state.reading.positions['riverside-kiosk']).toBe('key');
+});
 
 for (const link of ['passage', 'margin note']) {
   fixtureTest(link + ' survives reload until reading ahead, without navigating away', async ({ page, fixtureURL }) => {

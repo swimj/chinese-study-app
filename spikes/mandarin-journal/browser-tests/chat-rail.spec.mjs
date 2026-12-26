@@ -23,20 +23,28 @@ function waitForClose(page) {
     && res.request().postDataJSON().type === 'closeQuickChat');
 }
 
-async function closeBeforeReceipt(page, chat, button) {
+async function closeBeforeReceipt(page, chat, button, { failFirst = false } = {}) {
+  let first;
   const held = Promise.withResolvers();
   const started = Promise.withResolvers();
   await page.route('**/api/action', async route => {
     const action = route.request().postDataJSON();
     if (action.type === 'closeQuickChat') {
+      if (failFirst && !first) {
+        first = action;
+        return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
+      }
       started.resolve(action);
       await held.promise;
     }
     await route.continue();
   });
   try {
-    await button.click();
-    expect(await started.promise).toMatchObject({ threadId: chat.id });
+    if (failFirst) await button.press('Enter');
+    else await button.click();
+    const action = await started.promise;
+    expect(action).toMatchObject({ threadId: chat.id });
+    if (failFirst) expect(action).toEqual(first);
     expect(await chat.panel.count()).toBe(0);
     expect(await chat.tab.count()).toBe(0);
     await expect(page.locator('#new-quick-chat')).toBeFocused();
@@ -274,8 +282,10 @@ test('phone tabs open a full screen and return to the room, including picking a 
   await expect(chat.panel).toContainText('麻雀');
 });
 
-test('closing an unsent chat deletes it even when there is a draft', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }) => {
+test('closing an unsent chat retries with the original ID and deletes the draft', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 850, height: 760 });
   await page.goto(fixtureURL + '/#chat');
+  await page.addStyleTag({ content: ':root { font-size: 125%; }' });
   // A minimized chat must keep its place on the bar even if creation needs a retry.
   const failCreate = async route => {
     if (route.request().postDataJSON().type === 'newThread') await route.abort();
@@ -291,8 +301,10 @@ test('closing an unsent chat deletes it even when there is a draft', { tag: '@ch
   const endpoint = fixtureURL + '/api/threads/' + chat.id;
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(200);
   await chat.draft.fill(birds);
+  await expect(chat.panel.getByRole('link', { name: 'Open in Talk' })).toBeVisible();
   const title = await chat.panel.getByRole('heading').textContent();
-  await closeBeforeReceipt(page, chat, chat.panel.getByRole('button', { name: 'Close ' + title, exact: true }));
+  const close = chat.panel.getByRole('button', { name: 'Close ' + title, exact: true });
+  await closeBeforeReceipt(page, chat, close, { failFirst: true });
   await expect(chat.panel).toBeHidden();
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(404);
 
@@ -513,36 +525,31 @@ test('overflow promotes an older chat and its next send still checks the last tu
   await expect.poll(async () => (await request.get(fixtureURL + '/api/threads/' + empty.id)).status()).toBe(404);
 });
 
-async function holdStreamReceipt(page, type) {
+async function holdChatReceipt(page) {
   // The offline tutor is fast. Hold its real final receipt while forwarding
   // the provisional text to the production stream reader.
-  await page.evaluate(type => {
+  await page.evaluate(() => {
     const fetch = window.fetch.bind(window);
     window.fetch = async (input, options) => {
       const response = await fetch(input, options);
-      if (!String(input).endsWith('/api/action') || JSON.parse(options.body).type !== type
+      if (!String(input).endsWith('/api/action') || JSON.parse(options.body).type !== 'chat'
         || !response.headers.get('content-type')?.startsWith('application/x-ndjson')) return response;
       const lines = (await response.text()).trimEnd().split('\n');
-      const receipt = lines.pop();
-      window.streamPreview = lines.map(line => JSON.parse(line).text).join('');
+      lines.pop(); // Leave the stream open until reload.
       const encoder = new TextEncoder();
       return new Response(new ReadableStream({
         start(controller) {
           for (const line of lines) controller.enqueue(encoder.encode(line + '\n'));
-          window.finishTurn = () => {
-            controller.enqueue(encoder.encode(receipt + '\n'));
-            controller.close();
-          };
         },
       }), { headers: response.headers });
     };
-  }, type);
+  });
 }
 
 test('closing during a streamed reply survives a reload before its receipt', async ({ page, fixtureURL, request }) => {
   await page.goto(fixtureURL + '/#chat');
   const chat = await newChat(page);
-  await holdStreamReceipt(page, 'chat');
+  await holdChatReceipt(page);
   await send(chat.draft, birds);
   await expect(chat.panel).toContainText('麻雀');
   await expect(chat.panel.getByRole('log')).not.toContainText('麻雀');
@@ -561,59 +568,6 @@ test('closing during a streamed reply survives a reload before its receipt', asy
   await page.locator('#thread-picker').selectOption(chat.id);
   await expect(page.locator('#chat-history')).toContainText('麻雀');
   await expect(page.locator('#chat-draft')).toHaveValue('');
-});
-
-test('a failed close retries quietly with its original ID', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }) => {
-  if (!isMobile) await page.setViewportSize({ width: 850, height: 760 });
-  await page.goto(fixtureURL + '/#chat');
-  await page.addStyleTag({ content: ':root { font-size: 125%; }' });
-  const chat = await newChat(page);
-  await expect(chat.panel.getByRole('link', { name: 'Open in Talk' })).toBeVisible();
-  let first;
-  const retry = Promise.withResolvers();
-  const held = Promise.withResolvers();
-  await page.route('**/api/action', async route => {
-    const action = route.request().postDataJSON();
-    if (action.type === 'closeQuickChat') {
-      if (!first) {
-        first = action;
-        return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
-      }
-      retry.resolve(action);
-      await held.promise;
-    }
-    await route.continue();
-  });
-  await chat.panel.getByRole('button', { name: 'Close Untitled chat' }).press('Enter');
-  const retried = await retry.promise;
-  const closed = waitForClose(page);
-  try {
-    expect(retried).toEqual(first);
-    expect(await chat.panel.count()).toBe(0);
-    expect(await chat.tab.count()).toBe(0);
-    await expect(page.locator('#new-quick-chat')).toBeFocused();
-  } finally {
-    held.resolve();
-  }
-  expect((await closed).ok()).toBe(true);
-});
-
-test('a streamed tutor reply is readable before the committed turn arrives', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL + '/#chat');
-  await holdStreamReceipt(page, 'tutor');
-  await page.locator('#tutor-toggle').click();
-  const message = '我该怎么说？';
-  await send(page.locator('#tutor-draft'), message);
-  await expect.poll(() => page.evaluate(() => typeof window.finishTurn)).toBe('function');
-  const preview = page.locator('#tutor-turn [data-preview]');
-  const streamed = await page.evaluate(() => window.streamPreview);
-  expect(streamed.trim().length).toBeGreaterThan(0);
-  await expect(preview).toHaveText(streamed);
-  await expect(page.locator('#tutor-history')).not.toContainText(message);
-  await page.evaluate(() => window.finishTurn());
-  await expect(page.locator('#tutor-history')).toContainText(message);
-  await expect(page.locator('#tutor-history')).toContainText(streamed);
-  await expect(page.locator('#tutor-turn')).toBeHidden();
 });
 
 test('a newer turn in the same conversation refreshes its window and preserves both drafts', async ({ page, fixtureURL, request, isMobile }) => {

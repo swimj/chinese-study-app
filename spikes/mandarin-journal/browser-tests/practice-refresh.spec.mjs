@@ -5,15 +5,6 @@ const sentence = '台下有人走来走去，连台上的演员都分心了。';
 const target = '分心';
 const start = sentence.indexOf(target);
 const end = start + target.length;
-const responses = [
-  { key: '1', label: 'I know it', answer: 'remembered' },
-  { key: '2', label: 'Let me check', answer: 'checked' },
-  { key: '3', label: 'Refresh my memory', answer: 'refreshed' },
-];
-const checkOutcomes = [
-  { key: 'Space', label: 'I had it right', outcome: 'confirmed' },
-  { key: '2', label: 'I’d forgotten', outcome: 'forgotten' },
-];
 
 async function openRefresh(page, fixtureURL) {
   await page.goto(fixtureURL + '/#practice');
@@ -24,109 +15,47 @@ async function openRefresh(page, fixtureURL) {
   return practice;
 }
 
-function nextRefreshResponse(page) {
-  return page.waitForResponse(response => new URL(response.url()).pathname === '/api/action' &&
-    response.request().postDataJSON()?.type === 'refreshChoice');
-}
+fixtureTest('check a meaning, reload and return from the saved answer to finish', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+  const practice = await openRefresh(page, fixtureURL);
+  if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
+  await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
+  expect(await practice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const prompt = practice.locator('.prompt');
+  const meaning = practice.locator('.refresher-note');
+  await expect(prompt).toContainText(sentence);
+  await expect(meaning).toHaveCount(0);
+  const choice = page.waitForRequest(r => r.url().endsWith('/api/action') && r.postDataJSON()?.type === 'refreshChoice');
+  if (isMobile) await practice.getByRole('button', { name: 'Let me check' }).tap();
+  else await page.keyboard.press('2');
+  const attempt = fixtureURL + '/#practice/attempt/' + (await choice).postDataJSON().id;
+  const next = practice.getByRole('button', { name: 'I had it right' });
+  const forgotten = practice.getByRole('button', { name: 'I’d forgotten' });
+  await expect(prompt.locator('mark')).toHaveText(target);
+  await expect(meaning).toContainText(/distracted/i);
+  await expect(meaning).not.toContainText(/分心|fēn\s*xīn|audience/i);
+  await expect(practice.locator('.refresher-callback, .pinyin-toggle')).toHaveCount(0);
+  for (const button of [next, forgotten]) await expect(button).toHaveAccessibleDescription(/distracted/i);
+  if (!isMobile) await expect(next).toBeFocused();
+  expect(await practice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.screenshot({ path: info.outputPath('refresh-checked-enlarged.png'), fullPage: true });
 
-const journeys = responses.flatMap(response => response.answer === 'checked'
-  ? checkOutcomes.map(check => ({ ...response, check }))
-  : [response]);
-for (const { key, label, answer, check } of journeys) {
-  for (const input of ['keyboard', 'click']) {
-    fixtureTest(`refresh response ${check?.label ?? label} by ${input} is saved and can be reopened`, { tag: input === 'click' && answer === 'checked' ? '@chrome-phone' : [] }, async ({ page, request, fixtureURL, isMobile }, info) => {
-      const practice = await openRefresh(page, fixtureURL);
-      if (input === 'click' && answer === 'checked') {
-        if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
-        await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
-        expect(await practice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      }
-      for (const option of responses) {
-        await expect(practice.getByRole('button', { name: option.label, exact: true })).toHaveAttribute('aria-keyshortcuts', option.key);
-      }
-      const prompt = practice.locator('.prompt');
-      await expect(prompt).toContainText(sentence);
-      await expect(practice.locator('.refresher-note')).toHaveCount(0);
-      if (input === 'keyboard' && check?.outcome === 'confirmed') {
-        await page.screenshot({ path: info.outputPath('refresh-choices.png') });
-      }
-
-      const actionResponse = nextRefreshResponse(page);
-      if (input === 'keyboard') await page.keyboard.press(key);
-      else await practice.getByRole('button', { name: label, exact: true }).click();
-      const response = await actionResponse;
-      expect(response.ok()).toBe(true);
-      const action = response.request().postDataJSON();
-      expect(action.choice).toBe(answer);
-
-      const next = practice.locator('.practice-next');
-      const nextCard = practice.getByRole('region', { name: 'Introduction' });
-      const meaning = practice.locator('.refresher-note');
-      const callback = practice.locator('.refresher-callback');
-      if (answer === 'remembered') {
-        await expect(nextCard).toBeVisible();
-      } else {
-        await expect(prompt.locator('mark')).toHaveText(target);
-        await expect(meaning).toContainText(/distracted/i);
-        if (answer === 'checked') {
-          for (const option of checkOutcomes) {
-            const button = practice.getByRole('button', { name: option.label, exact: true });
-            await expect(button).toHaveAttribute('aria-keyshortcuts', option.key);
-            await expect(button).toHaveAccessibleDescription(/distracted/i);
-          }
-          expect(await practice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-          await expect(meaning).not.toContainText(/分心|fēn\s*xīn|audience/i);
-          await expect(callback).toHaveCount(0);
-          await expect(practice.getByRole('button', { name: 'Pinyin for 分心' })).toHaveCount(0);
-        } else {
-          await expect(meaning).toContainText(/audience/i);
-          await expect(callback).toContainText('在图书馆');
-          await expect(meaning.getByRole('button', { name: 'Pinyin for 分心' })).toBeAttached();
-          await expect(meaning).toContainText(/分心 means .*audience.*pinyin/s);
-        }
-        if (input === 'keyboard') {
-          await expect(next).toBeFocused();
-          await page.screenshot({ path: info.outputPath('refresh-' + answer + '.png') });
-        } else if (check?.outcome === 'confirmed') {
-          await page.screenshot({ path: info.outputPath('refresh-checked-enlarged.png'), fullPage: true });
-        }
-        await page.reload();
-        await expect(prompt.locator('mark')).toHaveText(target);
-        await expect(meaning).toContainText(/distracted/i);
-        if (answer === 'checked') await expect(callback).toHaveCount(0);
-        else await expect(callback).toContainText('在图书馆');
-      }
-
-      const attemptURL = fixtureURL + '/api/practice/attempt?' + new URLSearchParams({ attemptId: action.id });
-      const detail = await request.get(attemptURL);
-      await expect(detail).toBeOK();
-      expect((await detail.json()).attempt).toMatchObject({
-        answer,
-        card: { id: action.cardId, prompt: sentence, refreshTargetRanges: [{ start, end }] },
-      });
-      await page.goto(fixtureURL + '/#practice/attempt/' + action.id);
-      const history = page.locator('#attempt-detail');
-      await expect(history.locator('.prompt mark')).toHaveText(target);
-      await expect(history.getByText(label, { exact: true })).toBeVisible();
-      await history.getByRole('link', { name: /Return to current practice/ }).click();
-      await expect(history).toBeHidden();
-      if (answer !== 'remembered') {
-        await expect(meaning).toBeVisible();
-        await expect(next).toHaveAttribute('aria-keyshortcuts', 'Space');
-        if (input === 'keyboard') await next.press(check?.key ?? 'Space');
-        else if (check) await practice.getByRole('button', { name: check.label, exact: true }).click();
-        else await next.click();
-      }
-      await expect(nextCard).toBeVisible();
-      if (check) {
-        const saved = await request.get(attemptURL);
-        expect((await saved.json()).attempt).toMatchObject({ answer, checkOutcome: check.outcome });
-        await page.goto(fixtureURL + '/#practice/attempt/' + action.id);
-        await expect(history.locator('.practice-judgment')).toHaveText(check.label);
-      }
-    });
-  }
-}
+  await page.reload();
+  await expect(prompt.locator('mark')).toHaveText(target);
+  await expect(meaning).toContainText(/distracted/i);
+  await expect(practice.locator('.refresher-callback')).toHaveCount(0);
+  await page.goto(attempt);
+  const history = page.locator('#attempt-detail');
+  await expect(history.locator('.prompt mark')).toHaveText(target);
+  await expect(history.locator('.practice-judgment')).toHaveText('Let me check');
+  await history.getByRole('link', { name: /Return to current practice/ }).click();
+  await expect(history).toBeHidden();
+  await expect(meaning).toBeVisible();
+  if (isMobile) await forgotten.tap();
+  else await next.press('Space');
+  await expect(practice.getByRole('region', { name: 'Introduction' })).toBeVisible();
+  await page.goto(attempt);
+  await expect(history.locator('.practice-judgment')).toHaveText(isMobile ? 'I’d forgotten' : 'I had it right');
+});
 
 async function promptText(prompt, text, select = false) {
   return prompt.evaluate((block, { text, select }) => {

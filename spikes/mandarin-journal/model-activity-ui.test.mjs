@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Window } from 'happy-dom';
+import { preparationStory } from './public/preparation-story.js';
 import { actionSpend, activityClock, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout, traceStatus } from './public/model-activity.js';
 
 test('activity times use the local date and the zone offset at each instant', () => {
@@ -94,6 +96,30 @@ test('a comparison can fail or select nothing, and partial history cannot establ
   for (const preparation of [null, { legacyComparison: true, cards: [] }, { single: true, cards: [{ result: 'ready' }] }]) {
     assert.equal(comparison(preparation), 'Result unknown · 700 ms through latest recorded event');
   }
+});
+
+test('preparation explains missing retries, withdrawals and failed comparisons', () => {
+  const { document } = new Window();
+  const render = preparation => preparationStory(preparation, [{ row: { id: 'retry', outcome: 'interrupted' } }], {
+    node(tag, text = '') {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      return el;
+    },
+    outcome: row => row.outcome,
+  });
+  const story = render({ others: [], cards: [
+    { result: 'ready', status: 'invalidated', detail: 'Withdrawn form', unmatched: [],
+      attempts: [{ outcome: 'ready', uncertain: true }], exercises: [{ prompt: 'From memory: windowsill.', servings: [] }] },
+    { result: 'incomplete', attempts: [{ outcome: 'rejected' }], exercises: [], unmatched: ['retry'] },
+  ] });
+  assert.match(story.querySelector('h3').textContent, /1 of 2 ready/);
+  for (const text of ['uncertain match by order', 'Withdrawn form', 'windowsill.', 'Writer job interrupted', 'No retry result recorded']) {
+    assert.ok(story.textContent.includes(text), text);
+  }
+  const failed = render({ failure: 'Comparison unavailable', cards: [], others: [] });
+  assert.equal(failed.querySelector('h3').textContent, 'Comparison failed');
+  assert.ok(failed.textContent.includes('Comparison unavailable'));
 });
 
 test('pending and interrupted recall checks remain visible after an answer', () => {
