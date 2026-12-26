@@ -17,6 +17,8 @@ ROOT = Path.home() / ".mandarin-journal-copies"
 KEEP = 5
 COPY = re.compile(r"[0-9]{8}T[0-9]{12}Z-[a-f0-9]{12}")
 QUIET = dict(stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+RAILWAY_ERROR = "Railway SSH or remote dump failed. Check login, project link and database access."
+TRANSFER_ERROR = "Incomplete or altered transfer. Check the connection and retry the save."
 
 # A named pipe avoids storing another journal on Railway. Send a fixed-length
 # trailer only after pg_dump, tee and the independent reader have all succeeded.
@@ -45,12 +47,32 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-def tools(*names):
-    for name in names:
-        error = f"Put PostgreSQL 17 {name} on PATH."
-        require(shutil.which(name), error)
+def check_tool(name):
+    error = f"Put PostgreSQL 17 {name} on PATH."
+    try:
         version = sp.check_output([name, "--version"], stderr=sp.DEVNULL)
-        require(b" 17." in version, error)
+    except (OSError, sp.SubprocessError):
+        sys.exit(error)
+    require(b" 17." in version, error)
+
+
+def read_archive(path, error):
+    try:
+        result = sp.run(["pg_restore", "--exit-on-error", "-f", os.devnull, path], **QUIET)
+    except OSError:
+        sys.exit("Could not run pg_restore. Check the PostgreSQL 17 installation.")
+    require(result.returncode == 0, error)
+
+
+def check_restore():
+    check_tool("pg_restore")
+    # A table of contents alone can be read even without gzip support.
+    # Regenerate in recovery/ against an empty disposable PostgreSQL 17 database:
+    # psql -X -c 'CREATE TABLE probe(i int); INSERT INTO probe VALUES (1);'
+    # pg_dump -Fc -Z gzip -a -t public.probe > gzip.dump
+    probe = Path(__file__).with_name("gzip.dump")
+    require(os.access(probe, os.R_OK), "Missing or unreadable gzip sample. Check the recovery checkout.")
+    read_archive(probe, "pg_restore cannot read gzip. Put a gzip-enabled PostgreSQL 17 build on PATH.")
 
 
 def private(path, mode):
@@ -94,6 +116,23 @@ def prune():
             folder.rmdir()
 
 
+def transfer(out):
+    # Write on the Mini ourselves so a full disk can't look like an SSH failure.
+    try:
+        ssh = sp.Popen(["railway", "ssh", "-s", "postgres", "--", "bash", "-s"],
+                       stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL)
+    except OSError:
+        sys.exit("Could not start Railway. Check the Railway CLI on PATH.")
+    with ssh:
+        try:
+            with ssh.stdin:
+                ssh.stdin.write(DUMP)
+        except BrokenPipeError:
+            sys.exit(RAILWAY_ERROR)
+        shutil.copyfileobj(ssh.stdout, out)
+        require(ssh.wait() == 0, RAILWAY_ERROR)
+
+
 def save():
     require(shutil.which("railway"), "Install the Railway CLI and check the project link.")
     ROOT.mkdir(mode=0o700, exist_ok=True)
@@ -109,19 +148,21 @@ def save():
         with tempfile.TemporaryDirectory(dir=ROOT, prefix=".partial-") as tmp:
             path = Path(tmp) / "journal.dump"
             with path.open("x+b") as out:
-                sp.run(["railway", "ssh", "-s", "postgres", "--", "bash", "-s"],
-                       input=DUMP, stdout=out, stderr=sp.DEVNULL, check=True)
+                transfer(out)
+                # A clean SSH exit alone doesn't establish that the dump ran.
+                received = out.seek(0, os.SEEK_END)
+                require(received, "No dump received. Check Railway SSH and database access.")
                 # sha256sum reads stdin and ends its output with "  -\n".
-                size = out.seek(0, os.SEEK_END) - 68
-                require(size > 0, "Save failed. Missing dump or checksum.")
+                size = received - 68
+                require(size > 0, TRANSFER_ERROR)
                 out.seek(size)
                 trailer = out.read()
                 out.truncate(size)
                 os.fsync(out.fileno())
                 sha = checksum(out)
-                require(trailer == (sha + "  -\n").encode(), "Save failed. Stream checksum mismatch.")
+                require(trailer == (sha + "  -\n").encode(), TRANSFER_ERROR)
                 inode = os.fstat(out.fileno()).st_ino
-            sp.run(["pg_restore", "--exit-on-error", "-f", os.devnull, path], check=True, **QUIET)
+            read_archive(path, "pg_restore could not read the new copy. Check the PostgreSQL 17 tools and retry.")
             with (Path(tmp) / "receipt").open("x") as receipt:
                 receipt.write(f"{sha} {inode}")
                 receipt.flush()
@@ -161,7 +202,7 @@ create role journal_worker login;
 
 
 def load(path, socket):
-    tools("psql")
+    check_tool("psql")
     require(socket.is_absolute(), "Specify the private local socket directory.")
     private(socket, stat.S_IFDIR | 0o700)
     private(path.parent, stat.S_IFDIR | 0o700)
@@ -193,7 +234,7 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
-        tools("pg_restore")
+        check_restore()
         if sys.argv[1:] == ["save"]:
             save()
         elif len(sys.argv) == 4 and sys.argv[1] == "load":
@@ -205,4 +246,4 @@ if __name__ == "__main__":
     except (OSError, sp.SubprocessError):
         if sys.argv[1:2] == ["load"]:
             sys.exit("Load failed. Check the copy, free space and empty socket-only cluster without Journal roles.")
-        sys.exit("Save failed. Check Railway SSH, PostgreSQL tools, permissions and disk space.")
+        sys.exit("Could not save on the Mini. Check free disk space and folder permissions.")
