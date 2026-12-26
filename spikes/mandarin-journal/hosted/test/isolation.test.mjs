@@ -23,6 +23,10 @@ test('only an invited account and the pinned session can open a view, including 
   const a = await hostedJournal(t);
   const b = await a.account('B');
   assert.ok(a.operator && !b.operator);
+  const invite = await a.request('/?__clerk_ticket=fixture-ticket', { headers: { authorization: '' } });
+  assert.equal(invite.status, 200);
+  assert.equal(invite.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(await invite.text(), /src="\/sign-in.js"/);
   for (const [token, expected] of [
     ['', 401], ['broken', 401], [await a.token('Unknown'), 403],
     [await a.token('A', 1, { v: 1 }), 401], [await a.token('A', 1, { sts: 'pending' }), 401],

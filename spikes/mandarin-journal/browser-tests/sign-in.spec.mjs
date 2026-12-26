@@ -12,6 +12,13 @@ const clerk = `
     load: async () => {}, addListener: () => {},
     session: who && { id: 'session-' + who, getToken: async () => 'token-' + who },
     signOut: async () => localStorage.removeItem('fixture-user'),
+    mountSignUp: (host, options) => {
+      if (new URLSearchParams(location.search).get('__clerk_ticket') !== 'fixture-ticket') throw new Error();
+      const button = document.createElement('button');
+      button.textContent = 'Accept invitation';
+      button.onclick = () => { localStorage.setItem('fixture-user', 'Bo'); location.replace(options.forceRedirectUrl); };
+      host.append(button);
+    },
     mountSignIn: host => {
       for (const name of ['Ada', 'Bo']) {
         const button = document.createElement('button');
@@ -25,7 +32,7 @@ const clerk = `
 
 // Exercise the browser boundary against the existing offline Journal fixture.
 // The PostgreSQL scenarios exercise actual server authorization separately.
-async function signIn(page, fixtureURL) {
+async function mockAccess(page, fixtureURL) {
   const failures = [];
   const context = page.context();
   await context.route('**/*', async route => {
@@ -61,6 +68,11 @@ async function signIn(page, fixtureURL) {
     }
     return route.continue();
   });
+  return failures;
+}
+
+async function signIn(page, fixtureURL) {
+  const failures = await mockAccess(page, fixtureURL);
   await page.goto(fixtureURL);
   await page.getByRole('button', { name: 'Sign in Ada' }).click();
   await expect(page.locator('#new-quick-chat')).toBeEnabled();
@@ -91,11 +103,33 @@ test('reload goes straight to the journal unless access needs attention', async 
   await page.route('**/api/view', route => route.fulfill({ status: 403 }), { times: 1 });
   await page.reload();
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
-  await expect(page.locator('#gate')).toContainText('Access changed');
+  await expect(page.locator('#gate')).toContainText('This account doesn’t have journal access');
   await expect(opening).toHaveCount(0);
   await expect(page.locator('#exit')).toBeVisible();
   await page.getByRole('button', { name: 'Reload' }).press('Enter');
   await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  expect(failures).toEqual([]);
+});
+
+test('an invitation opens signup in the Journal and access still requires an enabled account', async ({ page, fixtureURL }) => {
+  const failures = await mockAccess(page, fixtureURL);
+  const invite = fixtureURL + '/?__clerk_ticket=fixture-ticket&__clerk_status=sign_up&redirect_url=https://other.invalid';
+  await page.route('**/api/view', route => route.fulfill({ status: 403 }));
+  await page.goto(invite);
+  await expect(page.getByRole('heading', { name: 'Mandarin journal' })).toBeVisible();
+  await page.getByRole('button', { name: 'Accept invitation' }).press('Enter');
+  await expect(page).toHaveURL(fixtureURL + '/');
+  await expect(page.locator('#gate')).toContainText('Contact the person who invited you');
+  await expect(page.locator('.journal')).toHaveCount(0);
+
+  await page.unroute('**/api/view');
+  await page.locator('#reload').click();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  await page.goto(invite);
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  await expect(page).toHaveURL(fixtureURL + '/');
+  await page.locator('#exit').click();
+  await expect(page.getByRole('button', { name: 'Sign in Bo' })).toBeVisible();
   expect(failures).toEqual([]);
 });
 

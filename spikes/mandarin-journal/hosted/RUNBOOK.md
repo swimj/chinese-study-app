@@ -98,10 +98,35 @@ openssl pkey -pubin -in clerk.pem -outform DER | openssl dgst -sha256
 
 Before inviting beta learners, verify a successful [hosted save](RECOVERY.md)
 and tell them this is a beta and their data could be lost.
-Send the Clerk invitation through its dashboard. After acceptance verify
-the Clerk user ID and the learner's IANA time zone. Neither an email address
-nor Clerk signup alone grants journal access. The separate account binding
-is required. Keep the resulting Journal UUID and its mapping private.
+
+Send the email from an operator checkout after deploying the Journal.
+[Clerk Dashboard invitations](https://clerk.com/docs/guides/users/inviting)
+open Clerk's Account Portal by default. The repository's
+[invitation command](../../../scripts/invite-hosted-learner.ts) sets the
+destination on each new invitation so the recipient completes signup on
+the Journal site.
+
+In a private terminal, prepare a mode 0600 file outside Git at
+`/etc/journal/invite.env`. Include only the Journal instance's
+`CLERK_SECRET_KEY`, `CLERK_AUTHORIZED_PARTY` set to the exact HTTPS
+`JOURNAL_ORIGIN` and one `HOSTED_INVITE_EMAIL`. Keep the key off Railway
+and the address out of shell history. From the repository root run
+
+```sh
+npm ci
+env -i PATH="$PATH" HOME="$HOME" node --env-file=/etc/journal/invite.env \
+  --import tsx scripts/invite-hosted-learner.ts --email-env=HOSTED_INVITE_EMAIL
+```
+
+An existing email keeps its original destination. If a Dashboard invitation
+is pending, revoke it in Clerk before sending a replacement. If the recipient
+already signed up, skip the email step and have them sign in at the Journal
+origin after you enable access.
+
+After acceptance verify the Clerk user ID and the learner's IANA time zone.
+The Journal asks the learner to contact you until you bind and enable the
+account. They can then reload. Keep the resulting Journal UUID and its
+mapping private.
 
 Use the [private operator tunnel](RAILWAY.md#owner-checklist-for-a-new-project)
 and a mode 0600 `/etc/journal/migrator.env` outside Git. Include the same
