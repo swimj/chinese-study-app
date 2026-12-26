@@ -20,7 +20,7 @@ export type TextLookupSource = z.infer<typeof textSource>;
 const gesture = { kind: z.enum(['tap', 'selection']), start: offset, end: offset };
 const readingRequest = z.strictObject({ documentId: identifier, blockId: identifier, endBlockId: identifier.optional(), ...gesture });
 // Used only to attribute the gesture. Keep it out of the recorded source and model input.
-const practiceVisit = z.union([z.strictObject({ sessionId: identifier }), z.strictObject({ attemptId: identifier })]);
+export const practiceVisit = z.union([z.strictObject({ sessionId: identifier }), z.strictObject({ attemptId: identifier })]);
 export type PracticeVisit = z.infer<typeof practiceVisit>;
 const textRequest = z.strictObject({ source: textSource, practiceVisit: practiceVisit.optional(), text: z.string().min(1), ...gesture });
 export const lookupRequest = z.union([readingRequest, textRequest]);

@@ -105,7 +105,7 @@ function recordRevision(db: Store, pass: string, members: Candidate[], group: Gr
   const forms = JSON.stringify(group.pair ?? [...new Set(ordered.flatMap(c => c.forms))]);
   const objectives = JSON.stringify(group.objectives);
   const evidence = JSON.stringify(ordered.map(c => ({
-    key: c.key, identity: identity(c), target: c.target, admission: c.admission, readingSaves: c.readingSaves, lookups: c.lookups,
+    key: c.key, identity: identity(c), target: c.target, admission: c.admission, readingSaves: c.readingSaves, practiceSaves: c.practiceSaves, lookups: c.lookups,
     material: c.material && hash(c.material.source),
     events: c.events.map(seq => snapshot.eventIds[seq]), context: c.lookupCardEvents?.map(seq => snapshot.eventIds[seq]),
     judgments: snapshot.input.evidence.filter(e => c.events.includes(e.seq)).flatMap(e => e.judgmentIds),

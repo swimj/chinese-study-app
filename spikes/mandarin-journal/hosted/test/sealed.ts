@@ -62,6 +62,10 @@ export async function sealedJournal(release = 'seed', { pending = true, marker =
   const unexpected = async (): Promise<never> => { throw new Error('Unexpected model call'); };
   const journal = openJournal(path, { mode: 'demo', tutor: unexpected, friend: unexpected });
   try {
+    const { id: attemptId, card } = week.attempts.find(a => a.card.prompt.startsWith('水壶'))!;
+    await journal.act({ id: randomUUID(), type: 'capturePractice', note: 'kitchen words', selection: {
+      cardId: card.id, visit: { attemptId }, part: 'prompt', text: card.prompt, start: 0, end: 2, quote: '水壶',
+    } });
     await journal.act({ id: visible, type: 'capture', text, attachmentId, captureKind: 'photo', captureIntent: 'keep' });
     await journal.act({ id: hidden, type: 'capture', text: '', attachmentId, captureKind: 'photo', captureIntent: 'keep' });
     await journal.act({ id: deletion, type: 'deletePiece', kind: 'saved', pieceId: hidden });

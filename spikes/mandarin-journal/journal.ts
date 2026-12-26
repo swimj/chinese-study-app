@@ -21,6 +21,7 @@ import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
+import { practiceSelection, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './practice-selection.ts';
 import type { PracticeVisit } from './reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
@@ -155,6 +156,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     source,
     sourceLabel: text.optional(),
     referenceId: text.optional(),
+    practiceSelection: practiceSelection.optional(),
     wordReplyTo: z.object({ intakeId: id, requestId: id }).optional(),
     captureQuestionId: id.optional(),
     expectedLastTurnId: text.nullable().optional(),
@@ -191,6 +193,10 @@ export const actionSchema = z.discriminatedUnion('type', [
   // Keep the legacy flag in the fingerprint when an older tab retries a bookmark.
   z.object({ id, type: z.literal('readingPosition'), documentId: text, paragraphId: text,
     bookmarkOnly: z.literal(true).optional(), setBookmark: z.literal(true).optional() }),
+  z.object({
+    id, type: z.literal('capturePractice'), selection: practiceSelection,
+    note: z.string().trim().min(1).max(1600).optional(),
+  }),
   z.object({
     id, type: z.literal('captureReading'), anchor: anchorSchema.extend({ surface: z.literal('read') }),
     note: z.string().trim().min(1).max(1600).optional(),
@@ -283,6 +289,8 @@ type Reflection = {
 };
 /** flagged: when the learner marked the exercise as bad; it then counts for nothing. */
 type Attempt = {
+  /** Identifies this showing even when another session reuses the card ID. */
+  practiceVisitId?: string;
   id: string; card: QueuedCard; answer: string; result: Result; flagged?: string;
   /** Local attempt evidence only. Keep out of events and all tutor inputs. */
   translationOpened?: boolean;
@@ -391,6 +399,7 @@ export type TutorDelivery = {
   action: TutorAction;
 };
 type Outbox = PracticeInputs & {
+  resolveSelection: (selection: PracticeSelection) => PracticePlace;
   tutorDelivery?: TutorDelivery;
   practiceRequest?: PracticeRequest;
   lookupPractice: NonNullable<TurnContext['lookupPractice']>;
@@ -404,6 +413,7 @@ type Outbox = PracticeInputs & {
   judge: (eventId: string, input: AdmissionInput) => Promise<JudgmentRecord>;
 };
 type Item = {
+  practice?: PracticePlace;
   triage?: NoteTriage; savedAt?: string; word?: WordContent; id: string; kind: string;
   title: string; detail: string; source: string; reference?: Reference;
   attachmentId?: string; focus?: CaptureFocus;
@@ -538,28 +548,6 @@ function teachingView(card: QueuedCard) {
     });
     return { ...beat, parts };
   });
-}
-
-function refreshView(card: QueuedCard): {
-  refreshTargetRanges: ReturnType<typeof refreshTargetRanges>;
-  refreshChoice?: QueuedCard['refreshChoice'];
-  refresher?: QueuedCard['refresher'];
-  refreshMeaning?: string;
-} | undefined {
-  if (card.kind !== 'refresh') return;
-  const ranges = refreshTargetRanges(card.prompt, card.answer);
-  const view = { refreshTargetRanges: ranges, refreshChoice: card.refreshChoice };
-  if (!card.refresher || !card.refreshChoice) return view;
-  const note = refreshNote(card.answer, card.refresher.note)?.note ?? card.refresher.note;
-  if (card.refreshChoice === 'checked') {
-    // Cards without a recorded gloss still carry the tutor's meaning at the start of the prepared note.
-    const gloss = card.refreshSource?.gloss?.trim() || new Intl.Segmenter('en', { granularity: 'sentence' })
-      .segment(note).containing(0)?.segment.trim() || note;
-    return { ...view, refreshMeaning: gloss };
-  }
-  if (card.refreshChoice === 'refreshed')
-    return { ...view, refresher: { note, callback: card.refresher.callback } };
-  return view;
 }
 
 function practiceCardView(s: State, readingFor?: (form: string, targeted: boolean) => string | undefined) {
@@ -886,7 +874,7 @@ type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** key is the session identity. Only encounter can become card text. */
 type PracticeSource = {
   replacement?: { followUpTo: string; sourceAnswerId?: string; retryOf?: string };
-  passage?: boolean; savedExpression?: QueuedCard['readingOrigin'];
+  passage?: boolean; savedExpression?: { form: string; documentId?: string };
   key: string; encounter?: string; externalNoteId?: string; difficulty?: string; purpose: TutorPurpose;
   contrastLesson?: Omit<NonNullable<TurnContext['contrastLesson']>, 'previousPrompts'>;
   target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[];
@@ -1427,7 +1415,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     card.everydayQuestion = true;
     card.source = '';
   } else if (pick.externalNoteId || wordNoteId) card.externalNoteId = pick.externalNoteId ?? wordNoteId;
-  if (pick.savedExpression) card.readingOrigin = pick.savedExpression;
+  if (pick.savedExpression?.documentId)
+    card.readingOrigin = { form: pick.savedExpression.form, documentId: pick.savedExpression.documentId };
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
   if (sense) card.readingSense = sense;
@@ -1438,13 +1427,12 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
 function writingMaterial(plan: Selection) {
   if (plan.forms.length <= 1 && plan.group.objectives.includes('production')) {
     for (const member of plan.members) {
-      const source = member.readingSaves?.find(save => save.source)?.source;
-      if (!source) continue;
-      // The collector keys this member by the exact selection (anchor.quote),
-      // even if the selection runs past the end of the saved sentence.
+      const reading = member.readingSaves?.find(save => save.source)?.source;
+      const sentence = reading?.sentence ?? member.practiceSaves?.[0]?.sentence;
+      if (!sentence) continue;
       const [form] = member.forms;
-      if (!form || member.forms.length !== 1) throw new Error('Expected one expression for a reading save');
-      return { source: source.sentence, savedExpression: { form, documentId: source.documentId } };
+      if (!form || member.forms.length !== 1) throw new Error('Expected one expression for a saved selection');
+      return { source: sentence, savedExpression: { form, documentId: reading?.documentId } };
     }
   }
   return plan.members.find(c => c.material)?.material;
@@ -2340,6 +2328,7 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeO
   previous?: PracticeWork & SkipItem, callback: WrittenCallback | null = null, priorSessionId?: string) {
   const { card, result } = attempt;
   if (!priorSessionId) s.practice.result = result;
+  attempt.practiceVisitId = priorSessionId ?? s.practice.session?.id ?? card.id;
   outbox.attemptChanges.append(attempt);
   const event = answerEvent(attempt, at);
   event.context = { ...event.context, sessionId: priorSessionId ?? s.practice.session?.id };
@@ -2984,11 +2973,11 @@ function matchesPaste(doc: ReadingState['imports'][number], pasted: ReturnType<t
     !legacyImportWarning(doc);
 }
 
-function refreshAttempt(id: string, card: QueuedCard): Attempt {
+function refreshAttempt(id: string, card: QueuedCard, practiceVisitId: string): Attempt {
   // Keep the learner's response with the sentence they saw. The reserved cloze belongs to the session.
   const { followUp, ...opening } = card;
   if (!opening.refreshChoice) throw new Error('Missing refresh choice');
-  return { id, card: opening, answer: opening.refreshChoice, result: { correct: null, feedback: '' } };
+  return { id, practiceVisitId, card: opening, answer: opening.refreshChoice, result: { correct: null, feedback: '' } };
 }
 
 function completePracticeCard(s: State, at: string) {
@@ -3112,6 +3101,26 @@ async function mutate(
       }
       return { documentId };
     }
+    case 'capturePractice': {
+      const { quote, text } = a.selection;
+      const place = outbox.resolveSelection(a.selection);
+      const existing = s.saved.find(({ id, practice, source }) =>
+        practice && !deletedPiece(s.board, 'saved', id) && source === text &&
+        practice.visitId === place.visitId && practice.cardId === place.cardId &&
+        practice.part === place.part && practice.start === place.start && practice.end === place.end);
+      if (existing) {
+        if (a.note) {
+          existing.detail = [existing.detail, a.note].filter(Boolean).join('\n');
+          logActivity(s, 'Added a note to ' + quote, 'Practice');
+        }
+        return;
+      }
+      s.saved.push({ id: a.id, kind: 'Practice', title: quote, detail: a.note ?? '', source: text, savedAt: now, practice: place });
+      outbox.events.push({ id: a.id, at: now, kind: 'capture', surface: 'practice', ref: a.id, text: quote,
+        context: { sentence: place.sentence } });
+      logActivity(s, 'Saved from practice · ' + quote, 'Practice');
+      return;
+    }
     case 'captureReading': {
       const { anchor } = a;
       resolveAnchor(s, anchor);
@@ -3178,7 +3187,8 @@ async function mutate(
       return;
     }
     case 'tutor': {
-      if ([a.referenceId, a.captureQuestionId, a.wordReplyTo].filter(Boolean).length > 1)
+      if (a.practiceSelection && a.surface !== 'practice') throw new JournalConflict('Select a word in practice.');
+      if ([a.referenceId, a.captureQuestionId, a.wordReplyTo, a.practiceSelection].filter(Boolean).length > 1)
         throw new JournalConflict('Choose one item to reply to.');
       if (a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (s.tutor.at(-1)?.id ?? null))
         throw new JournalConflict('The Tutor conversation has a new turn. Read it before sending.');
@@ -3214,8 +3224,11 @@ async function mutate(
         question.captureResolved = true;
       }
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
+      const subject = a.practiceSelection
+        ? 'Selected on a practice card: ' + a.practiceSelection.quote + '\n' + outbox.resolveSelection(a.practiceSelection).sentence
+        : anchor?.source ?? origin?.source ?? a.source;
       const ctx: TurnContext = {
-        ...context(s, 'ask', a.message, a.surface, anchor?.source ?? origin?.source ?? a.source),
+        ...context(s, 'ask', a.message, a.surface, subject),
         ...await conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
         captureFollowUp: clarification, lookupPractice: outbox.lookupPractice,
       };
@@ -3412,7 +3425,7 @@ async function mutate(
         if (!p.session || !c.refresher || !c.followUp) throw new Error('Incomplete refresh card in session');
         c.refreshChoice = a.choice;
         putAsideCards(s, new Set(expressionForms(c)));
-        outbox.attemptChanges.append(refreshAttempt(a.id, c));
+        outbox.attemptChanges.append(refreshAttempt(a.id, c, p.session.id));
         outbox.events.push({
           id: a.id, at: now, kind: 'refresh', surface: 'practice', ref: c.id, text: a.choice, targets: c.targets,
           context: {
@@ -3433,7 +3446,7 @@ async function mutate(
             outbox.attemptChanges.edited.push(attempt);
           } else {
             // Early sessions kept the choice only on the card.
-            outbox.attemptChanges.append({ ...refreshAttempt(a.id, c), checkOutcome });
+            outbox.attemptChanges.append({ ...refreshAttempt(a.id, c, p.session?.id ?? c.id), checkOutcome });
           }
         }
         completePracticeCard(s, now);
@@ -4959,15 +4972,35 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
+      resolveSelection(selection) {
+        const { visit, cardId, part } = selection;
+        const p = s.practice;
+        const historical = visit && 'attemptId' in visit;
+        const attempt = historical ? s.attempts.find(a => a.id === visit.attemptId)
+          : p.result || currentCard(p)?.refreshChoice ? s.attempts.findLast(a => a.card.id === cardId) : undefined;
+        const card = historical ? attempt?.card : currentCard(p);
+        const answered = historical || !!p.result;
+        const eligible = card && practiceLookupParts(card, answered);
+        if (!card || card.id !== cardId || (!historical && visit?.sessionId !== p.session?.id) ||
+            (eligible && !eligible.includes(part)))
+          throw new JournalConflict('This selection is unavailable on this practice card.');
+        const visitId = attempt ? attempt.practiceVisitId ?? attempt.id : p.session?.id ?? card.id;
+        return resolvePracticeText(selection, card, attempt, visitId, cardView(s).answerReading(card, answered));
+      },
       lookupPractice: () => consistentRead(db, () => {
         const { s } = read('practice');
-        const describe = (card: QueuedCard) => ({
+        // Even the names of queued exercises and requests can identify the
+        // solution. Keep the counts available while the learner is answering.
+        const redact = a.type === 'tutor' && a.practiceSelection && currentCard(s.practice) && !s.practice.result;
+        const hidden = 'Details hidden while answering';
+        const describe = (card: QueuedCard) => redact ? { title: hidden, prompt: '' } : {
           title: card.curation?.forms.join(' / ') || card.title || cardEncounter(card) || card.prompt, ...cueContext(card),
-        });
+        };
+        const requests = awaitingPreparation(db);
         return {
           pending: [...s.pending, ...waitingExercises(db)].map(describe),
           active: s.practice.cards.slice(s.practice.index + Number(!!s.practice.result)).map(describe),
-          requests: awaitingPreparation(db),
+          requests: redact ? requests.map(() => ({ title: hidden, detail: '' })) : requests,
         };
       }),
       readAttachment: id => fetchAttachment(path, id),
@@ -5052,7 +5085,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (outbox.events.length) notices.wake();
     if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length ||
         a.type === 'practice' && formerlyShown && formerlyShown !== currentCard(s.practice)?.id ||
-        ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
+        ['readingPosition','captureReading','capturePractice','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
     if (outbox.practiceRequest) void curation.wake('request');
     // Check again may claim ready work, but an unchanged stop is not a new session end.

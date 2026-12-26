@@ -30,7 +30,7 @@ export type NewEvent = {
   surface: string;
   /** The piece, thread, card or original answer the event concerns. */
   ref?: string;
-  /** The learner's words, verbatim. */
+  /** The learner’s words, or the exact selection for a capture. */
   text: string;
   /** What the learner was responding to: a prompt, a quoted passage, the partner's last line. */
   context?: Record<string, unknown>;

@@ -71,7 +71,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   contrastFeedback: 'Respond to contrast lesson',
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',
   newThread: 'Start conversation', selectThread: 'Open conversation', closeQuickChat: 'Close quick chat', importReading: 'Import reading',
-  importPdf: 'Import PDF', captureReading: 'Save passage',
+  importPdf: 'Import PDF', captureReading: 'Save passage', capturePractice: 'Save from practice',
   annotate: 'Annotate reading', annotationPost: 'Post margin note',
   addWord: 'Add word',
   timeZone: 'Set learning time zone', flagExercise: 'Flag practice exercise',

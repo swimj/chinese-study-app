@@ -23,7 +23,7 @@ a session or a form.
 
 The [collector](../curation-pool.ts) reconstructs the active candidates from
 existing history at a single cutoff. It includes targets, admissions even
-without practice, deliberate reading selections even without lookups, asks,
+without practice, selections saved from readings or practice even without lookups, asks,
 lookup senses, External tutor notes, noticed corrections and learner lines.
 While open writing is paused, material whose only use would be an open
 prompt remains available as evidence. The tutor leaves it out of the plan.
@@ -65,7 +65,10 @@ replies, private judgments and practice outcomes. Teaching IDs identify
 delivered excerpts the tutor can cite. A correction includes the learner's
 line, the wording at issue and the suggested change.
 A lookup from feedback on a card can cite that card for context without
-inheriting its grade. Flagged attempts lose their weight. The tutor sees
+inheriting its grade. A practice save supplies the chosen expression, its
+sentence and any learner note in `practiceSaves`. The sentence comes from the
+displayed card. Only the answer record establishes what the learner wrote.
+Flagged attempts lose their weight. The tutor sees
 excluded spellings. The snapshot retains the reason for each exclusion.
 The previous decision, intention, date and rationale travel with a returning
 candidate. When the journal deferred an unsupported selection, each returning
@@ -82,7 +85,7 @@ a cloze for 心得 gives no evidence that the learner struggles with 心得
 or wants to drop it. Skips supply no grades, teaching or candidate
 history. Feedback’s **Skip for today** stays out of this list.
 
-In `curate-v17`, the [tutor](../curation-report.ts) sees open candidates,
+In `curate-v18`, the [tutor](../curation-report.ts) sees open candidates,
 their cited evidence and any explicit requests. A returning candidate’s
 `mistake` identifies the reason and, when recorded, the event. Attempt totals,
 the prepared inventory and the full history stay private. The tutor returns
@@ -190,7 +193,10 @@ expression or reproduces the whole surrounding sentence. The sample answer
 uses the expression. A learner can express the idea another way.
 [Comparison cases](../../../docs/evaluation/trials/2026-12-19-writing-origin/README.md)
 
-The journal keeps the selected form and document ID together in the card’s
+A practice save can supply the expression and sentence for the same writing
+task. Only a selection from a reading has a document to link back to.
+
+For a reading save, the journal keeps the selected form and document ID together in the card’s
 optional `readingOrigin`. The practice card and its linked answer show a
 link to the note when that ID is in the Reader’s document list. An unavailable reading leaves a
 plain note. Older cards without this record keep their original wording,
