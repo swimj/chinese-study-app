@@ -4,7 +4,7 @@ import { fixtureTest } from './isolated-fixture.mjs';
 fixtureTest.use({ fixtureDeck: 'saved-lesson' });
 const sentence = '每条反馈都有人跟进，才能形成闭环。';
 
-fixtureTest('the lesson reveals its target immediately and its reading on demand', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('the lesson reveals its target immediately and its reading on demand', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   await page.goto(fixtureURL + '/#practice');
   const intro = page.getByRole('region', { name: 'Introduction' });
   const advance = intro.getByRole('button', { name: 'Continue' });
@@ -93,7 +93,7 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
   await page.screenshot({ path: info.outputPath('lesson-enlarged.png') });
 });
 
-fixtureTest('tap, keyboard and selection lookups use only the original Chinese sentence', async ({ page, fixtureURL, isMobile }) => {
+fixtureTest('tap, keyboard and selection lookups use only the original Chinese sentence', { tag: '@webkit-phone' }, async ({ page, fixtureURL, isMobile }) => {
   await page.goto(fixtureURL + '/#practice');
   const intro = page.getByRole('region', { name: 'Introduction' });
   await intro.getByRole('button', { name: 'Continue' }).click();
@@ -148,7 +148,7 @@ fixtureTest('tap, keyboard and selection lookups use only the original Chinese s
   await lookup(() => toolbar.getByRole('button', { name: 'Look up', exact: true }).click(), 'selection', start - 1, start + 4);
 });
 
-fixtureTest('reading groups wrap, reserve space and stay out of copied Chinese', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('reading groups wrap, reserve space and stay out of copied Chinese', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   await page.goto(fixtureURL + '/#practice');
   const intro = page.getByRole('region', { name: 'Introduction' });
   await intro.getByRole('button', { name: 'Continue' }).click();
@@ -239,7 +239,7 @@ fixtureTest('reading groups wrap, reserve space and stay out of copied Chinese',
   }
 });
 
-fixtureTest('lesson characters share a line when their word fits, with or without pinyin', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('lesson characters share a line when their word fits, with or without pinyin', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   await page.goto(fixtureURL + '/#practice');
   const intro = page.getByRole('region', { name: 'Introduction' });
   // Include both a narrow comma and a full-width stop. The last reading

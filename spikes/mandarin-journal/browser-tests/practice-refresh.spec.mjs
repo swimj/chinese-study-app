@@ -34,7 +34,7 @@ const journeys = responses.flatMap(response => response.answer === 'checked'
   : [response]);
 for (const { key, label, answer, check } of journeys) {
   for (const input of ['keyboard', 'click']) {
-    fixtureTest(`refresh response ${check?.label ?? label} by ${input} is saved and can be reopened`, async ({ page, request, fixtureURL, isMobile }, info) => {
+    fixtureTest(`refresh response ${check?.label ?? label} by ${input} is saved and can be reopened`, { tag: input === 'click' && answer === 'checked' ? '@chrome-phone' : [] }, async ({ page, request, fixtureURL, isMobile }, info) => {
       const practice = await openRefresh(page, fixtureURL);
       if (input === 'click' && answer === 'checked') {
         if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
@@ -152,7 +152,7 @@ async function promptText(prompt, text, select = false) {
   }, { text, select });
 }
 
-fixtureTest('the refresh sentence allows other lookups while protecting its target until help is open', async ({ page, request, fixtureURL, isMobile }, info) => {
+fixtureTest('the refresh sentence allows other lookups while protecting its target until help is open', { tag: '@webkit-phone' }, async ({ page, request, fixtureURL, isMobile }, info) => {
   const practice = await openRefresh(page, fixtureURL);
   const prompt = practice.locator('.prompt');
   const mark = prompt.locator('mark');

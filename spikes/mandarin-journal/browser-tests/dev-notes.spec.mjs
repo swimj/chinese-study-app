@@ -42,7 +42,7 @@ test('the default journal has no shortcut, bubble or renderer', async ({ page, f
 test.describe('developer mode', () => {
   test.use({ fixtureDeck: 'keyboard', devNotes: true });
 
-  test('save and cancel preserve a practice answer and its focus', async ({ page, request, fixtureURL, isMobile }, info) => {
+  test('save and cancel preserve a practice answer and its focus', { tag: '@chrome-phone' }, async ({ page, request, fixtureURL, isMobile }, info) => {
     // The note describes the rendered snapshot. Reporting the browser's
     // time zone can advance the server revision after that initial read.
     const loaded = page.waitForResponse(fixtureURL + '/api/state');

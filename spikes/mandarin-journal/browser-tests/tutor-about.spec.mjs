@@ -55,7 +55,7 @@ async function sendPair(page, selected, room) {
 
 const home = { surface: 'home', source: 'Journal' };
 
-test('reading a preview leaves later questions under Journal, including the saved turn', async ({ page, fixtureURL, isMobile }) => {
+test('reading a preview leaves later questions under Journal, including the saved turn', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }) => {
   await preview(page, fixtureURL);
   const indoors = await send(page, 'Does it work indoors?');
   expect(indoors).toMatchObject(home);
@@ -126,7 +126,7 @@ test('Ask attaches the attempt once, then only the current prompt', async ({ pag
     source: [prompt, attempt.answer, attempt.result.feedback].join('\n') }, { surface: 'practice', source: prompt });
 });
 
-test('A linked answer describes the included answer after × and sends that attempt', async ({ page, fixtureURL, isMobile }, info) => {
+test('A linked answer describes the included answer after × and sends that attempt', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   if (!isMobile) await page.setViewportSize({ width: 800, height: 820 });
   await page.goto(fixtureURL + '/#practice');
   await page.addStyleTag({ content: ':root { font-size: 125% }' });

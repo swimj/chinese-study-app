@@ -85,7 +85,7 @@ test('opens a linked answer without changing the current exercise or its draft',
   expect(writes.map(({ type }) => type)).toEqual(['answer', 'next']);
 });
 
-test('a tutor-credited slip shows the original and fix beside Correct and on the linked answer', async ({ page, request, isMobile }) => {
+test('a tutor-credited slip shows the original and fix beside Correct and on the linked answer', { tag: '@chrome-phone' }, async ({ page, request, isMobile }) => {
   await page.setViewportSize({ width: isMobile ? 390 : 560, height: 800 });
   const card = { id: 'meeting', kind: 'recall', prompt: '我们____。', answer: '之所以把会议改到线上，是因为有几位同事没法来办公室' };
   const answer = '之所以把会议改成线上形式是因为某些同时来不了办公室';
@@ -272,10 +272,10 @@ test('a missing attempt bookmark still gives an active learner a way back', asyn
   expect(fullReads).toEqual(['?view=attempt', '']);
 });
 
-test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes', async ({ page, request }, testInfo) => {
+test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes', { tag: '@chrome-phone' }, async ({ page, request }, testInfo) => {
   const { attempts } = await (await request.get('/api/state')).json();
   const latest = attempts.at(-1);
-  await page.setViewportSize({ width: testInfo.project.name === 'webkit-phone' ? 390 : 560, height: 800 });
+  await page.setViewportSize({ width: testInfo.project.name.endsWith('-phone') ? 390 : 560, height: 800 });
   await page.goto('/' + attemptHref(latest.id));
   await page.addStyleTag({ content: ':root { font-size: 150%; }' });
   await expect(page.locator('html')).toHaveCSS('font-size', '24px');
@@ -291,7 +291,7 @@ test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes
 });
 
 for (const legacy of [true, false]) {
-  test((legacy ? 'saved' : 'new') + ' reminder reads the same in practice and on its answer page', async ({ page, request, isMobile }, info) => {
+  test((legacy ? 'saved' : 'new') + ' reminder reads the same in practice and on its answer page', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
     if (!isMobile) {
       await page.setViewportSize({ width: 900, height: 800 });
       await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
@@ -329,7 +329,7 @@ for (const legacy of [true, false]) {
   });
 }
 
-test('past writing stays readable without offering a topic preference', async ({ page, request, isMobile }) => {
+test('past writing stays readable without offering a topic preference', { tag: '@chrome-phone' }, async ({ page, request, isMobile }) => {
   const attempt = {
     id: 'answered-writing', card: { id: 'writing', kind: 'open', format: 'question',
       prompt: '你平时怎么记下要买的东西？', choices: [], answer: '我会列个清单。' },
@@ -367,7 +367,7 @@ test('a linked answer picks up tutor feedback as soon as it is written', async (
   await expect(detail.getByRole('link', { name: /Older|Newer/ })).toHaveCount(0);
 });
 
-test('original tutor note preserves the lesson, draft, translation and feedback', async ({ page, request, isMobile }, info) => {
+test('original tutor note preserves the lesson, draft, translation and feedback', { tag: '@webkit-phone' }, async ({ page, request, isMobile }, info) => {
   const note = { id: 'outside', kind: 'Note', title: 'Changing plans', source: 'External tutor · ChatGPT',
     detail: '“明天再去。”\n\n' + 'A sentence about changing our plans.\n'.repeat(50) + 'End.',
     triage: { status: 'done', words: [], corrections: [], reason: 'Review only' } };
@@ -442,7 +442,7 @@ test('original tutor note preserves the lesson, draft, translation and feedback'
   await expect(opener).toHaveCount(0);
 });
 
-test('feedback keeps the sentence together and preserves tap offsets after the answer', async ({ page, request, isMobile }) => {
+test('feedback keeps the sentence together and preserves tap offsets after the answer', { tag: '@webkit-phone' }, async ({ page, request, isMobile }) => {
   const card = { ...tomorrow, answerReading: { form: '明天', pinyin: 'míngtiān' } };
   const text = 'Use 明天 for tomorrow and 今天 for today.';
   const result = { correct: false, feedback: text };

@@ -82,7 +82,7 @@ async function signIn(page, fixtureURL) {
 
 test.use({ devNotes: true });
 
-test('reload goes straight to the journal unless access needs attention', async ({ page, fixtureURL, isMobile }) => {
+test('reload goes straight to the journal unless access needs attention', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }) => {
   if (!isMobile) await page.setViewportSize({ width: 480, height: 720 });
   const failures = await signIn(page, fixtureURL);
   const pending = Promise.withResolvers();
@@ -334,7 +334,7 @@ test('a thumbnail and its new-tab original both require the current session', as
   expect(failures).toEqual([]);
 });
 
-test('the operator can save a developer note and open both private reports', async ({ page, fixtureURL, request, isMobile }) => {
+test('the operator can save a developer note and open both private reports', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }) => {
   const failures = await signIn(page, fixtureURL);
   if (!isMobile) {
     await page.locator('#dev-note-bubble').click();

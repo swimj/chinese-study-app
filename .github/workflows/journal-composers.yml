@@ -35,12 +35,48 @@ jobs:
       - run: npm run test:scenarios
       - name: Repeat with fresh journals
         run: npm run test:scenarios
-  composers:
+  changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      screens: ${{ steps.diff.outputs.screens }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      - id: diff
+        if: github.event_name == 'pull_request'
+        # Compare the PR merge to its base. A rename out of the suite still counts.
+        run: |
+          if git diff --quiet --no-renames HEAD^1 HEAD -- \
+            'spikes/mandarin-journal' 'scripts/lib/cc-cedict.ts' 'scripts/lib/canonical-words.ts' \
+            'src/lib/align-vocabulary-pinyin.ts' 'src/lib/pinyin-syllable.js' \
+            '.github/workflows/journal-composers.yml' \
+            ':(exclude)spikes/mandarin-journal/*.md' ':(exclude)spikes/mandarin-journal/design' \
+            ':(exclude)spikes/mandarin-journal/hosted/recovery' ':(exclude)spikes/mandarin-journal/hosted/update' \
+            ':(exclude)spikes/mandarin-journal/hosted/test' ':(exclude)spikes/mandarin-journal/scenarios' \
+            ':(exclude,glob)spikes/mandarin-journal/*.test.*'; then
+            echo 'screens=false' >> "$GITHUB_OUTPUT"
+          else
+            test "$?" = 1
+            echo 'screens=true' >> "$GITHUB_OUTPUT"
+          fi
+  composers:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.screens == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: spikes/mandarin-journal
     steps:
+      - name: Start job timer
+        run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
+        working-directory: .
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -48,8 +84,10 @@ jobs:
           cache: npm
           cache-dependency-path: spikes/mandarin-journal/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps firefox webkit
-      - run: npm run test:browser
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:browser -- --reporter=dot,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -57,3 +95,24 @@ jobs:
           path: spikes/mandarin-journal/.local/browser-results
           include-hidden-files: true
           retention-days: 7
+
+      - name: Report browser budget
+        if: always()
+        working-directory: .
+        env:
+          # Follow README.md#where-journal-tests-belong. Trim overlapping coverage
+          # first and explain essential overruns in the PR before splitting suites.
+          BUDGET_MINUTES: 5
+        run: |
+          elapsed=$(( $(date +%s) - STARTED ))
+          count=0
+          if test -s "$RUNNER_TEMP/browser.json"; then
+            count=$(jq '.stats | .expected + .unexpected + .flaky' "$RUNNER_TEMP/browser.json")
+          fi
+          summary=$(printf '%d tests in %dm %02ds against a %d-minute target' "$count" "$((elapsed / 60))" "$((elapsed % 60))" "$BUDGET_MINUTES")
+          guide="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/spikes/mandarin-journal/README.md#where-journal-tests-belong"
+          echo "### Browser job — $summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Where Journal tests belong]($guide)" >> "$GITHUB_STEP_SUMMARY"
+          if (( elapsed > BUDGET_MINUTES * 60 )); then
+            echo "::warning title=Journal browser budget::$summary. Merge, move or delete redundant checks first. Explain essential overruns in the PR before splitting suites. See $guide"
+          fi

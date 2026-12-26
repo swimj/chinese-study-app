@@ -2,8 +2,8 @@ import { expect } from '@playwright/test';
 import { fixtureTest } from './isolated-fixture.mjs';
 
 fixtureTest.use({ fixtureDeck: 'keyboard' });
-fixtureTest('translation is optional, preserves the draft and follows the attempt', async ({ page, fixtureURL }, info) => {
-  const phone = info.project.name === 'webkit-phone';
+fixtureTest('translation is optional, preserves the draft and follows the attempt', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
+  const phone = info.project.name.endsWith('-phone');
   const practice = page.locator('#active-practice');
   const answer = practice.getByRole('textbox', { name: 'Your answer' });
   const toggle = practice.locator('[aria-keyshortcuts="T"]');

@@ -3,7 +3,6 @@ import { fixtureTest as test } from './isolated-fixture.mjs';
 
 // Use the same deck for both controls. Report timings without a machine-dependent pass threshold.
 test.use({ fixtureDeck: 'practice-history' });
-test.skip(({ browserName }) => browserName !== 'chromium', 'Network emulation uses Chrome DevTools.');
 
 for (const link of ['local', 'slow']) for (let run = 1; run <= 3; run++) {
   test(`practice card response and redraw, ${link} ${run}`, async ({ page, fixtureURL }) => {

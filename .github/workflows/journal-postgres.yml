@@ -15,6 +15,25 @@ on:
 permissions:
   contents: read
 jobs:
+  node:
+    name: Journal Node tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: spikes/mandarin-journal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: spikes/mandarin-journal/package-lock.json
+      - run: npm ci
+      # Exercise the dictionary integrations and tutor tunnel tests on Linux too.
+      - run: python3 language-assets/tools/fetch_release.py v1
+      - run: command -v zsh || (sudo apt-get update && sudo apt-get install -y zsh)
+      - run: npm test
   isolation:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -63,7 +82,7 @@ jobs:
     uses: ./.github/workflows/journal-composers.yml
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [isolation, journal-browser]
+    needs: [node, isolation, journal-browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:

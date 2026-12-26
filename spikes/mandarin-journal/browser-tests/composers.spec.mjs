@@ -167,7 +167,7 @@ test('a long reply label stays compact and dismissing the target keeps the draft
   await expect(draft).toHaveValue(threeLines);
 });
 
-test('the floating tutor fits above a phone keyboard with a long source and draft', async ({ page }, info) => {
+test('the floating tutor fits above a phone keyboard with a long source and draft', { tag: '@webkit-phone' }, async ({ page }, info) => {
   await page.setViewportSize({ width: 375, height: 760 });
   await page.addInitScript(() => {
     sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({

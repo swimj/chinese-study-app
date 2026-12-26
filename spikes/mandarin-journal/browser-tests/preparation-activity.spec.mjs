@@ -3,7 +3,7 @@ import { fixtureTest as test } from './isolated-fixture.mjs';
 
 test.use({ fixtureDeck: 'preparation' });
 
-test('a scheduled pair opens in place, with a rejected draft, protected answers and the original calls', async ({ page, fixtureURL }, info) => {
+test('a scheduled pair opens in place, with a rejected draft, protected answers and the original calls', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
   const requests = [];
   page.on('request', r => {
     if (r.url().includes('/api/')) requests.push([r.method(), new URL(r.url()).pathname]);

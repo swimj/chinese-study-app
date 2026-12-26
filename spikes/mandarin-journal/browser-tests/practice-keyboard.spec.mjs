@@ -2,10 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fixtureTest } from './isolated-fixture.mjs';
 
 function pressTab(page, backward = false) {
-  // macOS WebKit uses Option-Tab to include links and buttons in keyboard navigation.
-  const macWebKit = process.platform === 'darwin' && page.context().browser().browserType().name() === 'webkit';
-  const key = backward ? 'Shift+Tab' : 'Tab';
-  return page.keyboard.press(macWebKit ? 'Alt+' + key : key);
+  return page.keyboard.press(backward ? 'Shift+Tab' : 'Tab');
 }
 
 async function tabTo(page, target) {
@@ -155,7 +152,7 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
 fixtureTest.describe('lesson recall', () => {
   fixtureTest.use({ fixtureDeck: 'correction-lesson' });
 
-  fixtureTest('steps through the comparison, wraps up and resumes the recall on reload', async ({ page, fixtureURL, isMobile }, info) => {
+  fixtureTest('steps through the comparison, wraps up and resumes the recall on reload', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
     await page.goto(fixtureURL);
     await page.locator('#wall-practice').click();
     const practice = page.locator('#active-practice');
@@ -320,7 +317,7 @@ async function scenario({ page, request }, practice) {
 
 const recall = { id: 'tomorrow', kind: 'recall', prompt: 'How do you say tomorrow?' };
 
-test('Daily mix distinguishes later, failed and first visit on Home and in Practice', async ({ page, request, isMobile }, info) => {
+test('Daily mix distinguishes later, failed and first visit on Home and in Practice', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 900, height: 740 });
     await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
@@ -389,7 +386,7 @@ for (const room of ['practice', 'home']) {
   });
 }
 
-test('choice labels and keycaps fit with enlarged text', async ({ page, request, isMobile }, info) => {
+test('choice labels and keycaps fit with enlarged text', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, info) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 900, height: 740 });
     await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
@@ -579,7 +576,7 @@ test('shortcuts wait while the next card is being prepared', async ({ page, requ
   expect(actions).toEqual([]);
 });
 
-fixtureTest('S skips unanswered cards through the compact action and leaves the miss intact', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('S skips unanswered cards through the compact action and leaves the miss intact', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   await page.goto(fixtureURL + '/#practice');
   const practice = page.locator('#active-practice');
   const skip = practice.getByRole('button', { name: 'Skip exercise', exact: true });

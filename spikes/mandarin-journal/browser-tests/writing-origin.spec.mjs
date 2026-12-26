@@ -3,7 +3,7 @@ import { fixtureTest } from './isolated-fixture.mjs';
 
 fixtureTest.use({ fixtureDeck: 'saved-expression' });
 
-fixtureTest('reading origin follows saved writing through a Reader visit and both feedback views', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('reading origin follows saved writing through a Reader visit and both feedback views', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 940, height: 800 });
     await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));

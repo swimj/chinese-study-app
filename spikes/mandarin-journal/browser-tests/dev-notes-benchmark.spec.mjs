@@ -6,7 +6,6 @@ import { fixtureTest as test } from './isolated-fixture.mjs';
 // Record timings without imposing a machine-dependent pass threshold.
 test.use({ fixtureDeck: 'keyboard', devNotes: true, viewport: { width: 1440, height: 900 } });
 test('developer note screenshot timings', async ({ page, browser, fixtureURL }, info) => {
-  test.skip(info.project.name !== 'chrome');
   test.setTimeout(90_000);
   await page.goto(fixtureURL);
   await expect(page.locator('.home-header')).toBeVisible();

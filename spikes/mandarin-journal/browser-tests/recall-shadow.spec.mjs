@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Model activity shows the newly confident binary band at enlarged text sizes', async ({ page, request }, info) => {
+test('Model activity shows the newly confident binary band at enlarged text sizes', { tag: '@chrome-phone' }, async ({ page, request }, info) => {
   const report = await (await request.get('/api/operator/activity?hours=1')).json();
   const usage = { calls: 1, errors: 0, pending: 0, interrupted: 0, knownUsd: 0.00001, unpriced: 0,
     latency: { count: 1, median: 130, p90: 130 } };
@@ -11,7 +11,7 @@ test('Model activity shows the newly confident binary band at enlarged text size
     topLabels: [{ judgment: 'valid_alternative', label: 'fits', count: 1 }],
   }];
   await page.route('**/api/operator/activity?*', route => route.fulfill({ json: report }));
-  await page.setViewportSize({ width: info.project.name === 'webkit-phone' ? 390 : 740, height: 900 });
+  await page.setViewportSize({ width: info.project.name.endsWith('-phone') ? 390 : 740, height: 900 });
   await page.goto('/operator/activity');
   await page.addStyleTag({ content: ':root { font-size: 150%; }' });
 
