@@ -3,7 +3,7 @@ import { fixtureTest as test } from './isolated-fixture.mjs';
 
 test.use({ fixtureDeck: 'preparation' });
 
-test('a scheduled pair opens in place, with a rejected draft, protected answers and the original calls', async ({ page, fixtureURL }, info) => {
+test('a scheduled pair opens in place, with a rejected draft, protected answers and the original calls', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   const requests = [];
   page.on('request', r => {
     if (r.url().includes('/api/')) requests.push([r.method(), new URL(r.url()).pathname]);
@@ -66,7 +66,7 @@ test('a scheduled pair opens in place, with a rejected draft, protected answers 
   await expect(timeline.getByText(/USD per million/).first()).toBeVisible();
   expect(requests.length).toBe(2);
 
-  await page.setViewportSize({ width: info.project.name.includes('phone') ? 375 : 860, height: 900 });
+  await page.setViewportSize({ width: isMobile ? 375 : 860, height: 900 });
   await trace.screenshot({ path: info.outputPath('preparation.png') });
   await page.addStyleTag({ content: ':root {font-size: 150%;}' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

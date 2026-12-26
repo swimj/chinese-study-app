@@ -108,7 +108,7 @@ test('slow suggestions leave the buttons alone and cannot interrupt free input',
   expect(free.action.captureIntent).toBeUndefined();
 });
 
-test('point at a photo and reopen the original from the Scrapbook', async ({ page, fixtureURL }, info) => {
+test('point at a photo and reopen the original from the Scrapbook', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#stash-photo').press('Enter');
   await (await chooser).setFiles('test/river-postcard.jpg');

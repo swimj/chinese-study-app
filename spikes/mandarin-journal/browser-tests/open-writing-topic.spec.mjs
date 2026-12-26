@@ -3,7 +3,7 @@ import { fixtureTest } from './isolated-fixture.mjs';
 
 fixtureTest.use({ fixtureDeck: 'open-writing' });
 
-fixtureTest('saves a topic preference from writing feedback and keeps practice moving', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('saves a topic preference from writing feedback and keeps practice moving', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   if (!isMobile) {
     await page.setViewportSize({ width: 900, height: 740 });
     await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));

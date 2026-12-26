@@ -2,8 +2,7 @@ import { expect } from '@playwright/test';
 import { fixtureTest } from './isolated-fixture.mjs';
 
 fixtureTest.use({ fixtureDeck: 'keyboard' });
-fixtureTest('translation is optional, preserves the draft and follows the attempt', async ({ page, fixtureURL }, info) => {
-  const phone = info.project.name === 'webkit-phone';
+fixtureTest('translation is optional, preserves the draft and follows the attempt', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   const practice = page.locator('#active-practice');
   const answer = practice.getByRole('textbox', { name: 'Your answer' });
   const toggle = practice.locator('[aria-keyshortcuts="T"]');
@@ -29,14 +28,14 @@ fixtureTest('translation is optional, preserves the draft and follows the attemp
   await expect(answer).toHaveValue('让人t');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await answer.press('Backspace');
-  if (phone) await toggle.tap();
+  if (isMobile) await toggle.tap();
   else await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await expect(practice.getByText(translation)).toBeVisible();
   await expect(answer).toHaveValue('让人');
   await expect(practice.getByText('让人觉得', { exact: true })).toHaveCount(0);
   await page.addStyleTag({ content: ':root { font-size: 150% !important; }' });
-  if (!phone) await page.setViewportSize({ width: 600, height: 880 });
+  if (!isMobile) await page.setViewportSize({ width: 600, height: 880 });
   await expect(page.locator('html')).toHaveCSS('font-size', '24px');
   await practice.screenshot({ path: info.outputPath('expanded.png') });
   expect(await practice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { buildScrapbook } from '../public/scrapbook.js';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('Home opens one scrolling Scrapbook with full details and both activity views', async ({ page, fixtureURL, request, isMobile }, info) => {
+test('Home opens one scrolling Scrapbook with full details and both activity views', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }, info) => {
   const state = await (await request.get(fixtureURL + '/api/state')).json();
   const groups = buildScrapbook(state);
   await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1',
@@ -68,7 +68,7 @@ test('old List and archive addresses share the Scrapbook and Back returns direct
   await expect(loose.locator('.cluster-title')).toBeFocused();
 });
 
-test('pointing supports keyboard selection and cancellation without following a link', async ({ page, fixtureURL, isMobile }, info) => {
+test('pointing supports keyboard selection and cancellation without following a link', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   if (!isMobile) await page.setViewportSize({ width: 800, height: 760 });
   await page.goto(fixtureURL + '/#scrapbook');
   await expect(page.locator('.scrap').first()).toBeVisible();

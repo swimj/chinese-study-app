@@ -3,7 +3,7 @@ import { fixtureTest } from './isolated-fixture.mjs';
 
 fixtureTest.use({ fixtureDeck: 'contrast-lesson' });
 
-fixtureTest('a contrast has its own feedback on both sides of Continue', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('a contrast has its own feedback on both sides of Continue', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   await page.goto(fixtureURL + '/#practice');
   const body = page.locator('#practice-body');
   const know = body.getByRole('button', { name: 'I already know this' });

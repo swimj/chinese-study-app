@@ -243,8 +243,7 @@ test('two quick chats keep their replies and drafts while Talk stays on its own 
   await expect(page.locator('#chat-history')).toContainText('演出还没完');
 });
 
-test('phone tabs open a full screen and return to the room, including picking a tutor source', async ({ page, fixtureURL, isMobile }, info) => {
-  test.skip(!isMobile, 'Use the phone project for the mobile journey.');
+test('phone tabs open a full screen and return to the room, including picking a tutor source', { tag: ['@phone-only', '@webkit-phone'] }, async ({ page, fixtureURL }, info) => {
   await page.goto(fixtureURL + '/#scrapbook');
   const chat = await newChat(page);
   await send(chat.draft, birds);
@@ -275,7 +274,7 @@ test('phone tabs open a full screen and return to the room, including picking a 
   await expect(chat.panel).toContainText('麻雀');
 });
 
-test('closing an unsent chat deletes it even when there is a draft', async ({ page, fixtureURL, request, isMobile }) => {
+test('closing an unsent chat deletes it even when there is a draft', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }) => {
   await page.goto(fixtureURL + '/#chat');
   // A minimized chat must keep its place on the bar even if creation needs a retry.
   const failCreate = async route => {
@@ -376,7 +375,7 @@ test('a send rejected after closing returns the submitted message to Talk', asyn
   await expect(chat.tab).toHaveCount(0);
 });
 
-test('a closed chat stays in Talk across browsers and stays off the bar after another turn', async ({ page, browser, fixtureURL, request, isMobile }) => {
+test('a closed chat stays in Talk across browsers and stays off the bar after another turn', { tag: '@chrome-phone' }, async ({ page, browser, fixtureURL, request, isMobile }) => {
   await page.goto(fixtureURL + '/#chat');
   const chat = await newChat(page);
   await send(chat.draft, birds);
@@ -426,7 +425,7 @@ test('a closed chat stays in Talk across browsers and stays off the bar after an
   }
 });
 
-test('overflow promotes an older chat and its next send still checks the last turn', async ({ page, fixtureURL, request, isMobile }, info) => {
+test('overflow promotes an older chat and its next send still checks the last turn', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }, info) => {
   if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
   const directCount = isMobile ? 1 : 3;
   const actionURL = fixtureURL + '/api/action';
@@ -564,7 +563,7 @@ test('closing during a streamed reply survives a reload before its receipt', asy
   await expect(page.locator('#chat-draft')).toHaveValue('');
 });
 
-test('a failed close retries quietly with its original ID', async ({ page, fixtureURL, isMobile }) => {
+test('a failed close retries quietly with its original ID', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }) => {
   if (!isMobile) await page.setViewportSize({ width: 850, height: 760 });
   await page.goto(fixtureURL + '/#chat');
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });

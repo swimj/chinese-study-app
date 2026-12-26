@@ -299,29 +299,50 @@ covered. Drop redundant checks of stable behavior. Nearby tests don't dictate
 the level. Extend or replace one before adding a near-duplicate. Avoid a
 browser case per option.
 
-When adding a browser test, look for older ones nearby to merge or delete.
-Say what went and why in the PR.
+Deleting tests is normal upkeep. When adding a browser test, look for older
+ones nearby to merge or delete. Say what went and why in the PR.
 
-**Target under five minutes for the whole browser CI job.** We're over
-target today. First merge, move or delete tests. Essential coverage can
-take longer with a brief explanation in the PR. Only then consider parallel
-suites so they don't hide unnecessary tests.
+**Aim for five minutes for the whole browser CI job.** The run summary
+shows elapsed time and test count. Going over triggers a warning and leaves
+the PR unblocked. First merge, move or delete redundant checks. If the
+remaining coverage is essential, explain why in the PR and take the extra
+time. Consider splitting into parallel suites only after that review.
 
 ## Checks
 
-Run the [learner scenarios](scenarios/README.md) with `npm run test:scenarios`.
-Install Firefox once with `npx playwright install --with-deps firefox`.
-Each scenario uses its own temporary journal, the bundled seed dictionary
-and offline model replies.
+From `spikes/mandarin-journal`, run `npm ci`, then the type check and Node
+tests. Install zsh for the tunnel cases and fetch the dictionary once for
+the v1 integration cases. CI runs `npm test` on Journal PRs, including
+hosted script changes, and requires it before publishing the hosted image.
 
 ```sh
+python3 language-assets/tools/fetch_release.py v1
 npm run check
 npm test
 ```
 
-The composer browser tests use a temporary offline journal. With Google Chrome installed, run these commands from the journal directory to check Chrome, Firefox and mobile WebKit.
+The [learner scenarios](scenarios/README.md) use Firefox, temporary journals,
+the seed dictionary and offline model replies.
 
 ```sh
-npx playwright install --with-deps firefox webkit
+npx playwright install --with-deps firefox
+npm run test:scenarios
+```
+
+For the [browser suite](playwright.config.mjs), install Google Chrome and run
+
+```sh
+npx playwright install --with-deps webkit
 npm run test:browser
 ```
+
+New tests run in desktop Chrome. Mark individual tests with
+`{ tag: '@chrome-phone' }` to also check a touch layout at 390 × 844, or
+`{ tag: '@webkit-phone' }` for engine-sensitive behavior such as touch
+selection and focus. Pair a phone tag with `@phone-only` for a journey
+that has no desktop version. Each worker has a temporary offline journal.
+Use [fixtureTest](browser-tests/isolated-fixture.mjs) for a fresh journal
+per test when changing history.
+
+Run `npm run benchmark:browser` separately in Chrome to measure practice
+redraws and developer note screenshots. These timings stay out of CI.
