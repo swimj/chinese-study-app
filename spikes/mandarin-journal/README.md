@@ -267,6 +267,46 @@ The journal stores UTC ISO timestamps. `day.ts` derives the day keys using the l
 
 `npm run journal:priority` (with `--copy` or `--live` for those journals) ends with the experiment. Each word taught on a lesson card has one line with its taught day (the learner's) and assigned policy, then where every policy would place it on the same evidence: `first recall`, `1/2 clean, due 2026-11-26`, `graduated, check-up 2026-12-10`, or `checked pass` / `checked miss`. The assigned policy carries a `*`. Two summaries follow. **Assigned** scores each policy over its own words; this is the experiment's result. **Shadow** replays every word under each policy; it is counterfactual, because the recalls actually asked for followed the assigned schedule, so a shorter policy in shadow sees only the recalls a longer one happened to ask for. Each summary gives words, how many graduated, check-ups passed of those taken, and the mean typed recalls from teaching to the first graduation, including the recall in the lesson's session. Compare policies by check-up pass rate against recalls spent; with a handful of words, read the rows rather than the rates. `--json` prints the same data.
 
+## Where Journal tests belong
+
+**Choose the cheapest test that catches the bug on the app's actual path.**
+
+1. **Node unit test** first. [capture-ui.test.mjs](capture-ui.test.mjs) runs
+   the composer with a simulated DOM (`happy-dom`).
+2. **API or storage boundary** if the bug depends on it. Check existing
+   [learner scenarios](scenarios/README.md).
+3. **Browser** only for layout, focus, keyboard or IME behavior, page lifecycle,
+   browser storage, or wiring you can't verify another way. Use a second
+   engine only when engines differ on that behavior.
+
+Inspect visual changes in a real browser. A one-time check can suffice.
+
+**Expect unrelated changes to merge.** Give tests their own inputs. Tie
+fixtures and assertions to details of the checkout only when the behavior
+requires them. For example, an updater fixture that lists the operator's
+dependencies by hand can break whenever the operator adds an import.
+
+Two examples from [practice-keyboard.spec.mjs](browser-tests/practice-keyboard.spec.mjs)
+
+- **choice labels and keycaps fit with enlarged text** needs real layout to
+  detect overflow.
+- For the three **P activates** cases, keep one browser check that pressing P
+  focuses the answer field. Test the labels and requests in Node. Only
+  **Try again** should send `continue: true`.
+
+**Each test must earn its place.** Keep unstable or high-value behavior
+covered. Drop redundant checks of stable behavior. Nearby tests don't dictate
+the level. Extend or replace one before adding a near-duplicate. Avoid a
+browser case per option.
+
+When adding a browser test, look for older ones nearby to merge or delete.
+Say what went and why in the PR.
+
+**Target under five minutes for the whole browser CI job.** We're over
+target today. First merge, move or delete tests. Essential coverage can
+take longer with a brief explanation in the PR. Only then consider parallel
+suites so they don't hide unnecessary tests.
+
 ## Checks
 
 Run the [learner scenarios](scenarios/README.md) with `npm run test:scenarios`.

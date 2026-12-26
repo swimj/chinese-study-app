@@ -1,5 +1,8 @@
 # Testing map
 
+For Mandarin Journal changes, start with
+[where Journal tests belong](../spikes/mandarin-journal/README.md#where-journal-tests-belong).
+
 Use the [preview testbed](preview-testbed.md) to discover and launch presentation,
 application-shell, and isolated real-backend scenarios.
 
@@ -31,16 +34,15 @@ Use complementary checks at the boundaries affected by the change:
   actual composition of those parts. Mock external transport where needed, while
   retaining the wiring whose correctness is in question. Calling a helper directly
   does not establish that the current controller calls it.
-- Browser checks exercise affected interactions and rendered behavior. Static
-  rendering cannot establish event handling, focus, or asynchronous transitions;
-  use the real component/controller in fixtures and verify visual changes in their
-  actual container as required by `AGENTS.md`.
+- Exercise events and asynchronous transitions through the current component
+  or controller. Static markup alone cannot show how it responds. Check visual
+  changes in their actual container as required by [AGENTS.md](../AGENTS.md#verification-and-delivery).
 
 These are complementary sources of evidence, not a requirement to add every kind
 of test for every change. Reuse existing cases and fixtures where their semantics
 fit, and add the smallest meaningful check for an uncovered boundary. When a
-regression escapes, reproduce it through the active path and retain that case as
-coverage; adding an assertion only to an unused helper leaves the gap open.
+regression escapes, trace it through the active path. Cover the failure where
+it arises in that path. An assertion on an unused helper leaves the gap open.
 Report manual fixture results separately from automated suite results.
 
 ## Coverage retained across the vocabulary cutover
