@@ -111,6 +111,7 @@ fixtureTest('tap, keyboard and selection lookups use only the original Chinese s
       practiceVisit: { sessionId: expect.any(String) },
       text: sentence, kind, start, end,
     });
+    await expect(toolbar.locator('.an-quick-actions button:visible')).toHaveText(['Save', 'Save with note', 'Ask']);
     await toolbar.getByRole('button', { name: 'Close lookup' }).click();
   }
 

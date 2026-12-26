@@ -28,6 +28,7 @@ async function journal(t, { page, initial, onAction, onReading }) {
   window.HTMLElement.prototype.getClientRects = function () {
     return this.isConnected && !this.closest('[hidden], [inert]') ? [rect] : [];
   };
+  window.HTMLElement.prototype.checkVisibility = function () { return this.getClientRects().length > 0; };
   window.Range.prototype.getClientRects = function () {
     return this.startContainer.parentElement.getClientRects();
   };
@@ -49,6 +50,7 @@ async function journal(t, { page, initial, onAction, onReading }) {
     matchMedia: window.matchMedia.bind(window), requestAnimationFrame: window.requestAnimationFrame.bind(window),
     setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
     ResizeObserver: window.ResizeObserver, Event: window.Event, Node: window.Node, NodeFilter: window.NodeFilter,
+    setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window),
     innerWidth: window.innerWidth, innerHeight: window.innerHeight,
     Option: function (text, value) {
       const option = document.createElement('option');
@@ -93,7 +95,7 @@ async function journal(t, { page, initial, onAction, onReading }) {
     }
   });
 
-  await import('./public/app.js?' + page);
+  await import('./public/app.js?' + encodeURIComponent(t.name));
   await until(() => document.body.dataset.view === page && !document.querySelector('#thread-picker').disabled, page);
   const query = selector => document.querySelector(selector);
   const gloss = () => query('.an-gloss').textContent;
@@ -300,4 +302,53 @@ test('accepted recall confirms the learner’s wording and keeps each lookup tie
     }, id);
     assert.deepEqual(lines(detail), expected);
   }
+});
+
+test('retrying a lost practice note receipt clears only the committed draft and keeps the answer', async t => {
+  const card = { id: 'station', kind: 'recall', prompt: '车站离这里____。', lookupParts: ['prompt'] };
+  const initial = { practiceRevision: 1, revision: 1, practice: {
+    mode: 'Daily mix', card, session: { id: 'visit', finished: 0, ready: 0 },
+  } };
+  const writes = [];
+  const { window, query, lookups, control, gloss } = await journal(t, {
+    page: 'practice', initial,
+    onAction(action, state) {
+      writes.push(action);
+      if (writes.length > 1) return;
+      state.saved.push({ id: action.id, title: '车站', source: card.prompt, detail: action.note, kind: 'Practice',
+        practice: { cardId: card.id, part: 'prompt', visitId: 'visit', start: 0, end: 2, sentence: card.prompt } });
+      state.revision++;
+      throw new Error('Reply lost');
+    },
+  });
+  const field = query('#practice-body input');
+  field.value = '很';
+  field.dispatchEvent(new window.Event('input'));
+  const shortcut = query('#practice-body .an-shortcut');
+  const station = { id: 'answer', start: 0, end: 2, route: 'quick', answer: { gloss: 'station' } };
+  shortcut.click();
+  control('Save with note').click();
+  assert.equal(query('.an-panel').hidden, true);
+  lookups[0].answer(station);
+  await until(() => !query('.an-panel').hidden, 'note for expanded lookup');
+  assert.equal(query('.an-quote').textContent, '车站');
+  const note = query('.an-input');
+  note.value = 'On the way';
+  note.dispatchEvent(new window.Event('input'));
+  query('.an-save').click();
+  await until(() => query('#error-message').textContent.includes('Reply lost'), 'retry offered');
+  query('#retry').click();
+  await until(() => query('.an-panel').hidden, 'replayed receipt');
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[0], writes[1]);
+  assert.equal(writes[0].note, 'On the way');
+  assert.equal(field, query('#practice-body input'));
+  assert.equal(field.value, '很');
+  shortcut.click();
+  lookups[1].answer(station);
+  await until(() => gloss() === 'station', 'lookup');
+  assert.ok(control('Saved').disabled);
+  control('Add note').click();
+  assert.equal(query('.an-text').textContent, 'On the way');
+  assert.equal(note.value, '');
 });

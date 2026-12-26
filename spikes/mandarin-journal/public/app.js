@@ -12,6 +12,7 @@ import { appendPracticeFormActions } from './practice-form-actions.js';
 import { attachmentUrl } from './images.js';
 import { createChatImages, thumbnail } from './chat-images.js';
 import { createCapture, replyTarget, wordForTurn } from './capture.js';
+import { answerParts, feedbackParts } from './practice-text.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
 import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
@@ -208,16 +209,25 @@ async function postJson(path, body, signal) {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }));
 }
+function practiceVisit() {
+  const target = route();
+  if (target.kind === 'attempt') {
+    const attempt = displayedAttempt(target.id);
+    return { visit: { attemptId: target.id }, visitId: attempt?.practiceVisitId ?? target.id };
+  }
+  const { session, card, result } = state.practice;
+  const attempt = (result || card?.refreshChoice) && state.attempts.findLast(a => a.card.id === card?.id);
+  return { visit: session ? { sessionId: session.id } : undefined,
+    visitId: attempt ? attempt.practiceVisitId ?? attempt.id : session?.id ?? card?.id };
+}
 const annotations = createAnnotations({
-  getPending, retryPending, onViewChange: displayPendingError,
+  getPending, retryPending, onViewChange: displayPendingError, practiceVisit,
+  askPractice(selection, opener) {
+    primeTutor({ surface: 'practice', label: selection.quote, source: '', practiceSelection: selection }, opener);
+  },
   lookupPassage(body) {
-    // Distinguish a saved answer from a live visit to the same card.
-    if (body.source?.kind === 'practice') {
-      const target = route();
-      const practiceVisit = target.kind === 'attempt' ? { attemptId: target.id }
-        : state.practice.session ? { sessionId: state.practice.session.id } : undefined;
-      return postJson('/api/reader-lookup', { ...body, practiceVisit });
-    }
+    if (body.source?.kind === 'practice')
+      return postJson('/api/reader-lookup', { ...body, practiceVisit: practiceVisit().visit });
     return postJson('/api/reader-lookup', body);
   },
   flagLookup: id => postJson('/api/reader-lookup/feedback', { id }),
@@ -608,12 +618,12 @@ function renderTutorContext() {
   clear.hidden = !reply;
   if (reply) clear.title = clear.ariaLabel = 'Stop replying about ' + reply.label;
 }
-function primeTutor(context) {
+function primeTutor(context, opener) {
   delete ui.pendingTutorContext;
   delete ui.tutorReply;
   ui.tutorContext = context;
   renderTutorContext();
-  setTutor(true, true);
+  setTutor(true, true, true, opener);
 }
 function chooseReply(reply) {
   delete ui.pendingTutorContext;
@@ -903,18 +913,12 @@ function renderRevealHook(el, hook, card, attemptId) {
 function practiceAnswer(tag, text, cls, reading) {
   const el = node(tag, text, cls);
   if (!reading) return el;
-  const { form, pinyin } = reading;
-  const index = text.indexOf(form);
-  const before = index < 0 ? '' : text.slice(0, index);
-  let after = index < 0 ? ' · ' + text : text.slice(index + form.length);
-  // Older explanations can already annotate the expected form. Preserve glosses in parentheses.
-  const annotation = after.match(/^\s*[（(]([^）)]+)[）)]/u);
-  const compact = value => value.normalize('NFC').toLowerCase().replace(/\s/gu, '');
-  if (annotation && compact(annotation[1]) === compact(pinyin)) after = after.slice(annotation[0].length);
+  const { form } = reading;
+  const { before, after, prepend } = answerParts(text, reading);
   const hanzi = node('span', form);
   hanzi.lang = 'zh';
   const disclosure = pinyinDisclosure(reading);
-  if (index < 0) el.replaceChildren(hanzi, disclosure, after);
+  if (prepend) el.replaceChildren(hanzi, disclosure, after);
   else el.replaceChildren(before, hanzi, after, disclosure);
   return el;
 }
@@ -972,17 +976,7 @@ function readCheckContent(card, headingTag) {
 }
 
 function appendAcceptedRecall(box, attempt, card, result, next) {
-  const reference = attempt.card.answer;
-  // Compare wording for display only. The stored verdict already settled credit.
-  const wording = text => text.normalize('NFKC').replace(/[\s\p{P}]/gu, '');
-  const different = wording(attempt.answer) !== wording(reference);
-  // Tutor feedback starts with the card answer on its own line. Older rule
-  // results can contain the entire card explanation instead of just the answer.
-  const prefix = reference + '\n';
-  let comment = '';
-  if (attempt.gradeSource === 'tutor' && result.feedback !== reference)
-    comment = result.feedback.startsWith(prefix) ? result.feedback.slice(prefix.length) : result.feedback;
-
+  const { feedback: reference, response: different, comment } = feedbackParts(attempt, result);
   if (different) {
     const response = practiceText(card, 'response', 'span', attempt.answer, 'answer-text');
     response.lang = 'zh';
@@ -1052,12 +1046,10 @@ function attemptContent(attempt, card, result, next) {
       box.append(verdict);
       appendAcceptedRecall(box, attempt, card, result, next);
     } else {
-      // Older correct results stored the whole explanation in feedback.
       const tutorCredit = result.correct === true && attempt?.gradeSource === 'tutor';
-      const ruleAnswer = card.kind === 'revision' ? attempt?.answer : attempt?.card.answer;
-      const text = result.correct === true && attempt && !tutorCredit ? ruleAnswer : result.feedback;
-      if (attempt && (result.correct !== true || attempt.answer !== text))
-        box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
+      const { feedback: text, response } = attempt ? feedbackParts(attempt, result) : { feedback: result.feedback };
+      if (response !== undefined)
+        box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', response, 'answer-text'));
       box.append(verdict);
       if (tutorCredit) box.append(node('p', card.kind === 'revision' ? 'One possible revision' : 'The card’s answer', 'small'));
       const explanation = practiceText(card, 'feedback', 'p', text, 'result', card.answerReading);
@@ -1633,7 +1625,7 @@ function renderExercise(card, result, attempt, continueLabel) {
       send.title = 'Send with Ctrl+Enter or ⌘+Enter';
       field.onkeydown = (e) => {
         if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey ||
-            e.repeat || e.isComposing || e.keyCode === 229 || send.disabled) return;
+            e.repeat || e.isComposing || e.keyCode === 229 || send.disabled || annotations.practiceOpen()) return;
         e.preventDefault();
         form.requestSubmit(send);
       };
@@ -2001,7 +1993,7 @@ async function reportTimeZone() {
   }
 }
 function hasCommittedTurn(action) {
-  if (action.type === 'capture' && action.captureIntent === 'keep') return state.saved.some(item => item.id === action.id);
+  if (action.type === 'capturePractice' || action.type === 'capture' && action.captureIntent === 'keep') return state.saved.some(item => item.id === action.id);
   if (action.type === 'chat') return state.chat.some(m => m.id === action.id);
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
@@ -2148,6 +2140,7 @@ async function runAction(action) {
     persist();
     if (practiceOnly) renderPractice();
     else renderState();
+    if (action.type === 'capturePractice' && action.note) annotations.practiceNoteSaved(action);
     if (page === 'practice' && !get('active-practice').hidden) {
       if (action.type === 'withdrawAdmission') queueMicrotask(() => get('undo-removal').focus());
       if (action.type === 'undoAdmissionWithdrawal')
@@ -2258,6 +2251,11 @@ document.addEventListener('keydown', (e) => {
   const current = route();
   if (session.hidden || current.page !== 'practice' || current.kind === 'attempt') return;
   if (target !== document.body && !target.closest('[data-page="practice"]')) return;
+  if (annotations.practiceOpen()) {
+    // A focused Continue or answer field can also activate natively.
+    if (e.key === 'Enter' || e.key === ' ' && target.closest('button')) e.preventDefault();
+    return;
+  }
   if (target.closest('input, textarea, select, [contenteditable], [role="textbox"], dialog, [role="dialog"]')) return;
   const space = e.key === ' ';
   if (e.repeat || e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
@@ -2366,7 +2364,8 @@ function tutorDestination() {
   }
   const context = ui.tutorContext || { surface: page === 'scrapbook' || page === 'library' ? 'home' : page, source, referenceId };
   const sourceLabel = context.label || (page === 'chat' ? thread().title : reading?.title);
-  return { source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel };
+  return { source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel,
+    practiceSelection: context.practiceSelection };
 }
 get('tutor-form').onsubmit = (e) => {
   e.preventDefault();

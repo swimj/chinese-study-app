@@ -238,7 +238,22 @@ test('the sealed private journal reopens through HTTP after import and restart',
   const b = await a.account('B');
   assert.equal((await b.request('/api/practice/attempt?attemptId=' + state.attempts[0].id)).status, 404);
   assert.equal((await b.request('/api/reading/doc')).status, 404);
+
+  const piece = state.saved.find(item => item.practice);
+  assert.equal(piece.detail, 'kitchen words');
+  assert.equal(piece.practice.sentence, '水壶坏了，跟停电____。');
+  const attempt = state.attempts.find(a => a.card.id === piece.practice.cardId);
+  const save = { id: randomUUID(), type: 'capturePractice', selection: {
+    cardId: attempt.card.id, visit: { attemptId: attempt.id }, part: 'prompt', text: attempt.card.prompt,
+    quote: '停电', start: 6, end: 8,
+  } };
+  await b.act(save, 409);
   assert.deepEqual((await b.state()).saved, []);
+  await a.act(save);
+  await a.restart('worker');
+  const replay = await a.act(save);
+  assert.deepEqual(replay.saved.filter(p => p.practice).map(p => p.title), ['水壶', '停电']);
+  assert.deepEqual(replay.attempts, state.attempts);
 });
 
 test('live service refuses an incomplete provider configuration without printing credentials', () => {
