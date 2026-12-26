@@ -66,8 +66,8 @@ export function trackPractice() {
   for (const event of ['keydown', 'input', 'pointerdown', 'mousemove', 'click', 'scroll', 'wheel', 'touchstart'])
     document.addEventListener(event, () => clock.activity(now()), { capture: true, passive: true });
   return {
-    align(serverTime) {
-      if (serverTime) offset = Number(serverTime) - Date.now();
+    align(serverTime, receivedAt) {
+      if (serverTime) offset = Number(serverTime) - receivedAt;
     },
     show(id) {
       sessionId = id;

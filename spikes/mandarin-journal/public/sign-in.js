@@ -1,4 +1,4 @@
-import { bindSession, forgetDrafts, operatorModule, session } from './session.js';
+import { bindSession, forgetDrafts, operatorModule, requestState, session } from './session.js';
 import { attachmentUrl, showScreenshot } from './images.js';
 
 const entrance = document.body;
@@ -147,7 +147,6 @@ async function showJournal() {
   if (session.operator && activity) activity.href = '/?operator=activity';
   else activity?.remove();
   await mount(html, html.querySelector('.home-header'));
-  await import('./app.js');
 }
 
 async function showActivity() {
@@ -269,7 +268,8 @@ async function boot() {
   if (current !== initial && current !== view) return closeView('Sign-in changed. Reload to continue.');
   forgetDrafts(view);
   localStorage.setItem(activeKey, view);
-  bindSession({ view, operator, signal, request });
+  const startup = {};
+  bindSession({ view, operator, signal, request, startup });
   watchSession();
   check();
   const query = new URLSearchParams(location.search);
@@ -277,7 +277,17 @@ async function boot() {
   if (operator && query.get('operator') === 'activity') return showActivity();
   if (operator && query.get('operator') === 'dictionary') return showDictionary();
   if (query.has('operator')) history.replaceState(null, '', '/');
-  return showJournal();
+  // Discover the app's imports while fetching the authenticated markup and CSS.
+  startup.screen = showJournal();
+  // Opening a past attempt can skip reconciliation of the current deck.
+  // Let the app check for a pending action before choosing that request.
+  if (!location.hash.startsWith('#practice/attempt')) {
+    startup.state = requestState();
+    // load() handles a failed request with the usual in-page retry, even
+    // when it fails before the module or the screen finishes loading.
+    startup.state.catch(() => {});
+  }
+  return Promise.all([startup.screen, import('./app.js')]);
 }
 
 addEventListener('DOMContentLoaded', () => {

@@ -6,7 +6,7 @@ const brotli = promisify(brotliCompress);
 const gzipBuffer = promisify(gzip);
 const diagnostics = process.env.JOURNAL_WIRE_LOG === '1';
 
-function jsonEncoding(header = '') {
+function responseEncoding(header = '') {
   const qualities = new Map<string, number>();
   for (const entry of header.toLowerCase().split(',')) {
     const match = /^\s*([\w*-]+)\s*(?:;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*$/.exec(entry);
@@ -52,10 +52,14 @@ export function journalResponse(req: IncomingMessage, res: ServerResponse, start
     return jsonBytes(status, raw);
   }
 
-  async function jsonBytes(status: number, raw: Buffer) {
-    const encoding = jsonEncoding(req.headers['accept-encoding']);
-    res.setHeader('Vary', 'Accept-Encoding');
+  function jsonBytes(status: number, raw: Buffer) {
     res.setHeader('Cache-Control', 'no-store');
+    return encodedBytes(status, raw, 'application/json; charset=utf-8');
+  }
+
+  async function encodedBytes(status: number, raw: Buffer, type: string) {
+    const encoding = responseEncoding(req.headers['accept-encoding']);
+    res.setHeader('Vary', 'Accept-Encoding');
     if (!encoding) {
       res.writeHead(406).end();
       return;
@@ -65,7 +69,7 @@ export function journalResponse(req: IncomingMessage, res: ServerResponse, start
     if (encoding === 'gzip') body = await gzipBuffer(raw);
     if (res.destroyed) return;
     if (encoding !== 'identity') res.setHeader('Content-Encoding', encoding);
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': body.length });
+    res.writeHead(status, { 'Content-Type': type, 'Content-Length': body.length });
     end(body, raw.length);
   }
 
@@ -79,5 +83,5 @@ export function journalResponse(req: IncomingMessage, res: ServerResponse, start
     }
     res.write(data);
   }
-  return { end, json, jsonBytes, line };
+  return { end, json, jsonBytes, encodedBytes, line };
 }

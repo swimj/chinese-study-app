@@ -32,7 +32,7 @@ const clerk = `
 
 // Exercise the browser boundary against the existing offline Journal fixture.
 // The PostgreSQL scenarios exercise actual server authorization separately.
-async function mockAccess(page, fixtureURL) {
+async function mockAccess(page, fixtureURL, screenReady) {
   const failures = [];
   const context = page.context();
   await context.route('**/*', async route => {
@@ -62,6 +62,7 @@ async function mockAccess(page, fixtureURL) {
       if (pathname === '/api/view') return route.fulfill({ json: identity(account) });
       if (pathname === '/api/sign-out') return route.fulfill({ status: 204 });
       if (pathname === '/api/screen') {
+        await screenReady;
         const response = await route.fetch({ url: fixtureURL });
         return route.fulfill({ response });
       }
@@ -107,6 +108,45 @@ test('reload goes straight to the journal unless access needs attention', async 
   await expect(opening).toHaveCount(0);
   await expect(page.locator('#exit')).toBeVisible();
   await page.getByRole('button', { name: 'Reload' }).press('Enter');
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  expect(failures).toEqual([]);
+});
+
+test('Home loads state and modules alongside the verified screen and consumes state once', async ({ page, fixtureURL }) => {
+  const screen = Promise.withResolvers();
+  const failures = await mockAccess(page, fixtureURL, screen.promise);
+  page.on('pageerror', error => failures.push(error.message));
+  await page.goto(fixtureURL);
+  const states = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/state') states.push(request.url());
+  });
+  const state = page.waitForResponse('**/api/state');
+  const module = page.waitForResponse('**/annotations.js');
+  await page.getByRole('button', { name: 'Sign in Ada' }).click();
+  await Promise.all([state, module]);
+  await expect(page.locator('.journal')).toHaveCount(0);
+  screen.resolve();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  await page.locator('#stash-phrase').click();
+  await page.locator('#word-text').fill('散场');
+  expect(states).toEqual([fixtureURL + '/api/state']);
+
+  await expect(page.locator('#dev-note-bubble')).toBeAttached();
+  await page.evaluate(() => history.replaceState(null, '', '/#practice/attempt/missing'));
+  await page.reload();
+  await expect.poll(() => states.at(-1)).toBe(fixtureURL + '/api/state?view=attempt');
+  expect(states).toHaveLength(2);
+  expect(failures).toEqual([]);
+});
+
+test('an early state failure still offers a fresh request through Retry', async ({ page, fixtureURL }) => {
+  const failures = await mockAccess(page, fixtureURL);
+  page.on('pageerror', error => failures.push(error.message));
+  await page.route('**/api/state', route => route.abort(), { times: 1 });
+  await page.goto(fixtureURL);
+  await page.getByRole('button', { name: 'Sign in Bo' }).click();
+  await page.locator('#retry').click();
   await expect(page.locator('#new-quick-chat')).toBeEnabled();
   expect(failures).toEqual([]);
 });

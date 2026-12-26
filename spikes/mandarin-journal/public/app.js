@@ -1,4 +1,4 @@
-import { journalRequest, operatorModule, readDraft, writeDraft, session as account } from './session.js';
+import { journalRequest, operatorModule, readDraft, requestState, writeDraft, session as account } from './session.js';
 import { trackPractice } from './practice-clock.js';
 import { trackDisplay } from './display.js';
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
@@ -17,6 +17,13 @@ import { createReading, readingLabel, readingPreviewUrl, referenceForSource } fr
 import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
+
+// Hosted startup imports this module in parallel with mounting the journal.
+// The local document already contains the journal when the module runs.
+if (account) {
+  await account.startup.screen;
+  account.signal.throwIfAborted();
+}
 
 const get = (id) => document.getElementById(id);
 const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', read: 'Reading', chat: 'Conversation', practice: 'Practice' };
@@ -1948,7 +1955,7 @@ async function responseJson(response) {
   }
   return body;
 }
-async function load() {
+async function load(initialState) {
   ++requestRevision;
   loadFailed = false;
   markBusy(true);
@@ -1956,8 +1963,8 @@ async function load() {
   try {
     const target = route();
     const history = target.page === 'practice' && target.kind === 'attempt' && !ui.pending;
-    const response = await journalRequest(history ? '/api/state?view=attempt' : '/api/state', { cache: 'no-store' });
-    practiceClock.align(response.headers.get('X-Journal-Time'));
+    const { response, receivedAt } = await (initialState && !history ? initialState : requestState(history));
+    practiceClock.align(response.headers.get('X-Journal-Time'), receivedAt);
     setFullState(await responseJson(response), history);
     if (ui.chatDraft) {
       ui.chatDrafts ??= {};
@@ -2375,7 +2382,8 @@ get('tutor-form').onsubmit = (e) => {
 };
 document.querySelector('.capture').style.visibility = '';
 navigate(true);
-load();
+load(account?.startup.state);
+if (account) delete account.startup.state;
 
 if (get('dev-notes-style')) {
   operatorModule('dev-notes.js').then(({ mountDevNotes }) => mountDevNotes(() => {
