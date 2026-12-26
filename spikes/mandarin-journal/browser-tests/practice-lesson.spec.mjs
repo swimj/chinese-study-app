@@ -111,7 +111,11 @@ fixtureTest('tap, keyboard and selection lookups use only the original Chinese s
       practiceVisit: { sessionId: expect.any(String) },
       text: sentence, kind, start, end,
     });
-    await expect(toolbar.locator('.an-quick-actions button:visible')).toHaveText(['Save', 'Save with note', 'Ask']);
+    // The seed dictionary has no gloss for these gestures. Keep all three
+    // actions available even when the learner can also retry the lookup.
+    expect(await response.json()).toMatchObject({ route: 'unavailable' });
+    await expect(toolbar.locator('.an-gloss')).toHaveText('No gloss available.');
+    await expect(toolbar.locator('.an-quick-actions button:visible')).toHaveText(['Save', 'Save with note', 'Ask', 'Retry lookup']);
     await toolbar.getByRole('button', { name: 'Close lookup' }).click();
   }
 
