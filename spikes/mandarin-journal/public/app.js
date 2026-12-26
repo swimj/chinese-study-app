@@ -1730,7 +1730,11 @@ async function navigate(initial = false) {
   if ((previous === 'read' || previous === 'scrapbook') && !ui.pending && !loadFailed) showError('');
   if (noteDialog.open) noteDialog.close();
   if (get('board-actions').open) get('board-actions').close();
-  if (location.hash === '#read/import' || location.hash === '#read/import/') {
+  // Let native fragment navigation create the history entry, then clean it
+  // before any request snapshots the route. A trailing # also has an empty hash.
+  if (location.hash === '#home' || (!location.hash && location.href.endsWith('#'))) {
+    history.replaceState(history.state, '', location.href.split('#')[0]);
+  } else if (location.hash === '#read/import' || location.hash === '#read/import/') {
     history.replaceState(null, '', '#home/import');
   }
   let target = route();
@@ -1934,10 +1938,13 @@ async function navigate(initial = false) {
   displayPendingError();
 }
 window.addEventListener('hashchange', () => navigate());
-// An already-open bookmark still brings its source back into view.
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
-  if (a && a.hash === location.hash && route().kind && !e.metaKey && !e.ctrlKey) {
+  if (!a || a.target || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  // Revisiting plain Home must not add a second entry for the same address.
+  if (a.hash === '#home' && !location.hash) e.preventDefault();
+  // An already-open bookmark still brings its source back into view.
+  if (a.hash === location.hash && route().kind) {
     e.preventDefault();
     navigate();
   }

@@ -255,6 +255,7 @@ fixtureTest.describe('daily practice target', () => {
     await page.reload();
     await expect(practice.getByRole('heading', { name: 'Session complete' })).toBeVisible();
     await practice.getByRole('link', { name: 'Back home' }).click();
+    await expect(page).toHaveURL(fixtureURL + '/');
     await expect(page.locator('#wall-practice')).toContainText('Revisit your session');
     await page.locator('#wall-practice').click();
     await button('Practice again').click();

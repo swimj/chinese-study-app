@@ -130,6 +130,10 @@ test('Home loads state and modules alongside the verified screen and consumes st
   await expect(page.locator('#new-quick-chat')).toBeEnabled();
   await page.locator('#stash-phrase').click();
   await page.locator('#word-text').fill('散场');
+  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await page.getByRole('link', { name: '← Home' }).click();
+  await expect(page).toHaveURL(fixtureURL + '/');
+  await expect(page.locator('#word-text')).toHaveValue('散场');
   expect(states).toEqual([fixtureURL + '/api/state']);
 
   await expect(page.locator('#dev-note-bubble')).toBeAttached();
