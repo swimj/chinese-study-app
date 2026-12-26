@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { categories, loadRecallCases } from './recall-cases.ts';
+import { categories, loadRecallCases, type RecallCase } from './recall-cases.ts';
 import { parseChoice, recallArms, recallQuestion, trialHash } from './recall-questions.ts';
 
 test('panel includes the named answers with the listed control separated from rule misses', () => {
@@ -29,7 +29,9 @@ test('loader rejects ambiguous blanks, duplicate IDs, malformed labels and accid
 });
 
 test('all arms see the same inline completion, cue and references, with no gold evidence', () => {
-  const fixture = loadRecallCases().find(c => c.answer === '毫无关系' && c.gold === 'fits')!;
+  const fixture: RecallCase = { id: 'reports', category: 'alternative', sentence: '两份报告____。',
+    cue: 'completely unrelated', accepted: ['毫不相关'], answer: '毫无关系', gold: 'fits',
+    provisional: false, reason: 'Both rule out any connection.' };
   const state = { passage: '两份报告**毫无关系**。', cue: fixture.cue, accepted: fixture.accepted };
   const changed = { ...fixture, gold: 'miss', reason: 'secret gold' };
   for (const arm of recallArms) {

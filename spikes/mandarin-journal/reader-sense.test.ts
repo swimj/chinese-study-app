@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createReaderCatalog } from './reader-catalog.ts';
 import { selectReaderSense } from './reader-sense.ts';
+import { returnReadings as source } from './test/reader-lookup.ts';
 
-const source = JSON.parse(readFileSync(new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url), 'utf8'));
 const catalog = createReaderCatalog(source);
 const occurrence = { text: '借的伞还没还。', start: 5, end: 6 };
 

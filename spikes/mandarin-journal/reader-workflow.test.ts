@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { lookupData } from './test/reader-lookup.ts';
 import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { createLookupService } from './reader-lookup-service.ts';
@@ -21,7 +21,7 @@ test('second look replays the recorded occurrence, preserves failed attempts and
   let fail = true;
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
   const service = createLookupService({
-    dictionaryPath: fileURLToPath(new URL('./lookup-experiment/reader-dictionary.sample.u8', import.meta.url)),
+    ...lookupData,
     contextEnabled: true,
     async context(_arm, input) {
       assert.deepEqual(input, { kind: 'tap', text: passage.text, start: 3, end: 4 });
@@ -63,7 +63,7 @@ test('practice accepts a selection within one visible part, and rejects mixed so
   const dir = mkdtempSync(join(tmpdir(), 'practice-range-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const ledger = readerLedger(join(dir, 'fixture.sqlite'));
-  const service = createLookupService({ contextEnabled: false, decisionEnabled: false });
+  const service = createLookupService({ ...lookupData, contextEnabled: false, decisionEnabled: false });
   const flow = readerWorkflow(ledger, service, () => assert.fail('unexpected reading request'), () => {});
   const request = { source: { kind: 'practice', cardId: 'lesson', part: 'beat' },
     text: '🙂我买了车票。', kind: 'selection', start: 5, end: 7 };
@@ -88,7 +88,7 @@ test('a guarded practice prompt keeps its eligible range and full sentence when 
   const source = { kind: 'practice', cardId: 'refresh', part: 'prompt', bounds: { start: 2, end: 4 } };
   const request = { source, kind: 'tap', text, start: 2, end: 3 };
   stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
-  const service = createLookupService({ decisionEnabled: true, contextEnabled: true, async context(_arm, input, suggestion) {
+  const service = createLookupService({ ...lookupData, decisionEnabled: true, contextEnabled: true, async context(_arm, input, suggestion) {
     assert.equal(input.text, text);
     assert.equal(suggestion, '车票');
     return { provider: 'openai', model: 'mock', elapsedMs: 7, request: { instructions: 'test' }, raw: {},

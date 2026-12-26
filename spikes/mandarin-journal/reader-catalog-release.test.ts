@@ -21,7 +21,7 @@ test('seed learned senses and receipts survive a fetched v1 → seed → v1 roun
     choice: { kind: 'add', pinyin: 'huán', label: 'return to its owner', notes: [], reason: 'Journal example.' } });
   assert.ok(learned !== 'retry' && learned.senseId);
 
-  const v1 = openLanguageRelease('latest');
+  const v1 = openLanguageRelease('v1');
   t.after(() => v1.close());
   assert.equal(v1.identity.id, 'v1');
   const base = v1.generated!;
@@ -29,7 +29,7 @@ test('seed learned senses and receipts survive a fetched v1 → seed → v1 roun
   for (const reading of readings) {
     for (const sense of reading.senses) assert.equal(base.senseById(sense.senseId)?.wordId, reading.wordId);
   }
-  // v1 keeps all 14 seed senses. A kept ID still resolves after a content revision.
+  // v1 keeps all seed senses. A kept ID still resolves after a content revision.
   assert.equal(base.senseById('stand')?.senseRev, 2);
   assert.equal(base.resolveHistorical('stand'), undefined);
   const store = openReaderCatalog(db, v1);
