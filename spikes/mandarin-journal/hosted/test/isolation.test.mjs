@@ -19,6 +19,26 @@ async function upload(app, bytes, path = '/api/attachments') {
   return (await response.json()).attachmentId;
 }
 
+test('hosted text assets negotiate compression while keeping their type and cache policy', async t => {
+  const app = await hostedJournal(t);
+  for (const [path, type, encoding] of [
+    ['/app.js', 'text/javascript', 'br'], ['/home.css', 'text/css', 'gzip'],
+    ['/api/screen', 'text/html', 'br'], ['/dev-notes.css', 'text/css', 'gzip'],
+  ]) {
+    const plain = await app.request(path, { headers: { 'accept-encoding': 'identity' } });
+    const compressed = await app.request(path, { headers: { 'accept-encoding': encoding } });
+    assert.equal(compressed.status, 200);
+    assert.equal(compressed.headers.get('content-type').split(';')[0], type);
+    assert.equal(compressed.headers.get('cache-control'), 'private, no-store');
+    assert.equal(compressed.headers.get('vary'), 'Accept-Encoding');
+    assert.equal(compressed.headers.get('content-encoding'), encoding);
+    assert.equal(plain.headers.get('content-encoding'), null);
+    const original = await plain.text();
+    assert.equal(await compressed.text(), original);
+    assert.ok(Number(compressed.headers.get('content-length')) < Buffer.byteLength(original));
+  }
+});
+
 test('only an invited account and the pinned session can open a view, including private assets', async t => {
   const a = await hostedJournal(t);
   const b = await a.account('B');

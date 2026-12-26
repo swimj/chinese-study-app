@@ -11,6 +11,12 @@ export function journalRequest(path, init) {
   return session ? session.request(path, init) : fetch(path, init);
 }
 
+export async function requestState(history = false) {
+  const response = await journalRequest(history ? '/api/state?view=attempt' : '/api/state', { cache: 'no-store' });
+  // Align the practice clock to receipt, even when the screen takes longer.
+  return { response, receivedAt: Date.now() };
+}
+
 const prefix = 'mandarin-journal.hosted.';
 const key = name => session ? prefix + session.view + '.' + name : name;
 

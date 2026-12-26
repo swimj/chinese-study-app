@@ -95,6 +95,10 @@ function permitted(method: string | undefined, path: string) {
 
 async function route(req: IncomingMessage, res: ServerResponse) {
   const send = (status: number, data: string | Buffer = '', type = 'text/plain') => {
+    if (status === 200 && type.startsWith('text/') && type !== 'text/plain') {
+      const bytes = typeof data === 'string' ? Buffer.from(data) : data;
+      return journalResponse(req, res, performance.now()).encodedBytes(status, bytes, type);
+    }
     if (!data && status === 400) {
       type = 'application/json';
       data = '{"error":"Invalid journal request."}';

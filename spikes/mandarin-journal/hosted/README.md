@@ -18,10 +18,13 @@ notes, Model activity and dictionary diagnostics for their own journal.
 ## Where to make changes
 
 * Change a screen under [public](../public/). The hosted
-  [entry point](../public/sign-in.js) adds authentication and loads the
-  existing markup. Use [session.js](../public/session.js) for requests
-  and tab drafts. Direct navigation to an image cannot carry the signed
-  view. Use the [image helpers](../public/images.js).
+  [entry point](../public/sign-in.js) verifies the account before it requests
+  the screen and journal state in parallel. A link to a past practice attempt
+  defers the choice of state request until the app checks for pending work.
+  [App modules](../public/app.js) can load while the sign-in screen is still
+  visible. Access journal elements only after the screen has mounted.
+  Use [session.js](../public/session.js) for requests and tab drafts. Direct
+  navigation to an image cannot carry the signed view. Use the [image helpers](../public/images.js).
 * Change behavior in [application.ts](../application.ts) and the shared
   [Journal](../journal.ts). Both runtimes use the same action validation,
   receipts, preparation, model input construction and grading. Keep new
