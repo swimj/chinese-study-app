@@ -13,7 +13,7 @@ does not block daily use or invitations.
 
 ## Verify a release without outside services
 
-Use a clean checkout, official Node 24.24.0, npm, Python 3 and PostgreSQL
+Use a clean checkout, official Node 24.24.0, npm, Python 3, zsh and PostgreSQL
 17 binaries on PATH. Run as an ordinary user. From `spikes/mandarin-journal`
 prepare dependencies, Firefox and a new standalone package. Setup downloads
 the locked dependencies, browser and checked language assets. No credentials
@@ -42,10 +42,16 @@ The [launcher](../scenarios/setup/hosted.mjs) starts web and worker
 from the package, creates fresh accounts per test, signs short-lived
 fixture tokens and substitutes only the Clerk browser scripts and external
 requests. Local scenarios use the checkout's SQLite server. The automated
-suites never need an existing database or a provider. For all local browser
-tests install Chrome and Playwright WebKit as well, then run
-`npm run test:browser`. See [scenario scope](../scenarios/README.md)
-and [timing limits](../design/hosted-service.md#size-and-timing-evidence).
+suites never need an existing database or a provider.
+
+Before publishing on main, CI also requires the Journal Node tests and
+the [browser suite](../README.md#checks). To run the suite locally,
+install Google Chrome, run `npx playwright install --with-deps webkit`,
+then `npm run test:browser`. Chrome covers desktop and selected phone layouts.
+WebKit runs selected phone interactions. The optional `npm run benchmark:browser`
+measures local Chrome performance separately from the PostgreSQL benchmark
+above. See [scenario scope](../scenarios/README.md) and
+[timing limits](../design/hosted-service.md#size-and-timing-evidence).
 
 Expect Home, saved photos, Talk, Tutor, the reader and Practice to work
 through the existing UI. Confirm that signing out with another tab open

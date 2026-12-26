@@ -22,7 +22,15 @@ export default defineConfig({
     { name: 'chrome-phone', grep: /@chrome-phone\b/, use: {
       channel: 'chrome', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
     } },
-    { name: 'webkit-phone', grep: /@webkit-phone\b/, use: { ...devices['iPhone 13'], browserName: 'webkit' } },
+    {
+      name: 'webkit-phone',
+      grep: [
+        /@webkit-phone\b/,
+        // #908 is on main but absent from the stack base. Opt in just its touch selection journey.
+        /practice-cloze\.spec\.mjs keep a phrase or ask about it without leaving a draft, then revisit the saved answer$/,
+      ],
+      use: { ...devices['iPhone 13'], browserName: 'webkit' },
+    },
   ],
   webServer: servers,
 });

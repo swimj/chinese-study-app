@@ -26,10 +26,11 @@ runs the same scenarios against the production package. See the
 | [Finish a few minutes of practice](practice.test.mjs) | A restart during grading preserves the submission and an unrelated save. The grader gets the cue the learner saw. Two tabs can retry a valid alternative for one credit. Wrap up keeps both successes owed after a miss. Recall eligibility follows local midnight and overlapping time counts once across 4 a.m. |
 | [Use the screens](browser.test.mjs) | Follow a Home preview into Tutor and find the note in the Scrapbook before and after reload. Save a word, return to its lesson, reload mid-answer, submit and finish. |
 
-The separate browser suite already checks [photo selection](../browser-tests/stash.spec.mjs),
+The separate [browser suite](../README.md#checks) checks [photo selection](../browser-tests/stash.spec.mjs),
 [chat drafts](../browser-tests/chat-rail.spec.mjs), [reading and bookmarks](../browser-tests/reading.spec.mjs)
 and [practice controls](../browser-tests/practice-actions.spec.mjs) in more detail.
-It still has its own fixture.
+Run it with `npm run test:browser`. It uses its own offline fixtures, Chrome
+and a small set of WebKit phone cases. The learner scenarios keep Firefox.
 
 ## Running against a different server
 
