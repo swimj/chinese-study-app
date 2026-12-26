@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -20,7 +20,11 @@ test('Mini copies survive transfer failures and restore a closed, isolated snaps
   const root = join(home, '.mandarin-journal-copies');
   const env = { PATH: home + ':' + process.env.PATH, HOME: home };
   const run = (args: string[], fault = '') => {
-    const result = spawnSync('python3', [command, ...args], {
+    // Limit actual writes to the local file during the transfer.
+    const [program, ...prefix] = fault === 'full'
+      ? ['bash', '-c', 'ulimit -f 64 && exec python3 "$@"', 'test']
+      : ['python3'];
+    const result = spawnSync(program, [...prefix, command, ...args], {
       env: { ...env, FAULT: fault }, encoding: 'utf8',
     });
     assert.doesNotMatch(result.stdout + result.stderr, /SECRET/);
@@ -33,9 +37,13 @@ set -eo pipefail
 echo SECRET >&2
 remote() { sed 's|/var/run/postgresql|${socket}|;s/PGDATABASE=journal/PGDATABASE=${name}/' | bash -s; }
 case "$FAULT" in
+  tool-*) touch "$HOME/railway-ran"; exit 1 ;;
+  denied) exit 255 ;;
+  empty) cat >/dev/null ;;
   disconnect) remote; exit 1 ;;
   altered) remote | python3 -c 'import sys; b=sys.stdin.buffer.read(); sys.stdout.buffer.write(b[:100]+bytes([b[100]^1])+b[101:])' ;;
   short) remote | head -c 1000 ;;
+  silent-short) remote | python3 -c 'import sys; sys.stdout.buffer.write(sys.stdin.buffer.read()[:1000])' ;;
   damaged) remote | python3 -c 'import sys,hashlib; b=sys.stdin.buffer.read()[:-500]; sys.stdout.buffer.write(b+hashlib.sha256(b).hexdigest().encode()+b"  -\\n")' ;;
   interrupt) kill -TERM "$PPID"; exit 1 ;;
   *) remote ;;
@@ -68,15 +76,51 @@ esac
   for (let i = 0; i < 5; i++) save();
   const previous = saves();
   assert.equal(previous.length, 5);
-  for (const fault of ['disconnect', 'short', 'altered', 'damaged', 'interrupt']) {
-    const result = run(['save'], fault);
-    assert.notEqual(result.status, 0, fault);
-    assert.deepEqual(saves(), previous);
-  }
-  // Limit the actual output file size, including writes by the SSH client.
-  const full = spawnSync('bash', ['-c', 'ulimit -f 64; exec python3 ' + command + ' save'], { env });
-  assert.notEqual(full.status, 0);
-  assert.deepEqual(saves(), previous);
+  const snapshot = () => ({
+    entries: readdirSync(root).sort(),
+    copies: saves().map(n => [
+      createHash('sha256').update(readFileSync(archive(n))).digest('hex'),
+      readFileSync(join(root, n, 'receipt'), 'utf8'),
+    ]),
+  });
+  const before = snapshot();
+  const failure = (fault: string, message: RegExp, args = ['save']) => {
+    const result = run(args, fault);
+    assert.equal(result.status, 1, fault);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, message, fault);
+    for (const value of [name, socket, ...ids]) assert.ok(!result.stderr.includes(value), fault);
+    assert.deepEqual(snapshot(), before, fault);
+  };
+
+  const restore = join(home, 'pg_restore');
+  writeFileSync(restore, `#!/usr/bin/env bash
+echo SECRET >&2
+if [[ "$1" == --version ]]; then
+  [[ "$FAULT" != tool-broken ]] || exit 1
+  echo 'pg_restore (PostgreSQL) 17.7'
+  exit 0
+fi
+[[ "$1" == --list || "$1" == -l ]] && exit 0
+echo SECRET
+exit 1
+`, { mode: 0o700 });
+  failure('tool-broken', /PostgreSQL 17 pg_restore on PATH/);
+  const gzip = /pg_restore cannot read gzip.*gzip-enabled PostgreSQL 17.*PATH/;
+  failure('tool-gzip', gzip);
+  failure('tool-gzip', gzip, ['load', archive(previous[0]), socket]);
+  assert.ok(!existsSync(join(home, 'railway-ran')));
+  unlinkSync(restore);
+
+  failure('denied', /Railway SSH or remote dump failed.*login/);
+  failure('empty', /No dump received.*Railway SSH/);
+  failure('disconnect', /Railway SSH or remote dump failed.*login/);
+  failure('short', /Railway SSH or remote dump failed.*login/);
+  failure('silent-short', /Incomplete or altered transfer.*retry/);
+  failure('altered', /Incomplete or altered transfer.*retry/);
+  failure('damaged', /pg_restore could not read the new copy.*PostgreSQL 17/);
+  failure('interrupt', /Interrupted/);
+  failure('full', /Mini.*free disk space.*permissions/);
 
   // Hold the dump after snapshot acquisition and commit a multi-row change.
   const locker = await admin.connect();
