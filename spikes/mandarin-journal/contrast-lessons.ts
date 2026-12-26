@@ -31,8 +31,8 @@ export function contrastEncounter(pair: Pair, members: Candidate[], events: Reco
       const lookup = member.lookups?.find(l => writtenForm(l.form) === form);
       if (lookup) return lookup.sentence || lookup.form;
       if (member.forms.some(f => writtenForm(f) === form) &&
-          member.sources.some(s => s === 'reading-save' || s === 'explicit-save' || s === 'word-piece'))
-        return member.readingSaves?.find(save => save.source)?.source?.sentence ?? form;
+          member.sources.some(s => s === 'reading-save' || s === 'practice-save' || s === 'explicit-save' || s === 'word-piece'))
+        return member.readingSaves?.find(save => save.source)?.source?.sentence ?? member.practiceSaves?.[0]?.sentence ?? form;
     }
     for (const event of events) {
       const { kind, context, text } = event;

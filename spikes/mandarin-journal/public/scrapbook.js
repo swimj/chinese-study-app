@@ -111,6 +111,14 @@ export function buildScrapbook(state) {
   ].join('\n');
   const existing = [...clusters.values()];
   for (const item of state.saved || []) {
+    if (item.practice) {
+      const { cardId, visitId, sentence } = item.practice;
+      const attempt = state.attempts.find(a => a.card.id === cardId && (a.practiceVisitId ?? a.id) === visitId);
+      loose().scraps.push({ kind: 'saved', id: item.id, title: item.title, practice: true,
+        context: sentence, text: item.detail, also: [],
+        href: attempt && '#practice/attempt/' + encodeURIComponent(attempt.id) });
+      continue;
+    }
     const isWord = item.kind === 'Word' && item.word;
     const term = item.title;
     const homes = hanzi.test(term) ? existing.filter((c) => textOf(c).includes(term) || c.doc?.matchingSavedIds.includes(item.id)) : [];
@@ -449,6 +457,12 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
       head.append(term);
       if (scrap.pinyin) head.append(node('span', scrap.pinyin, 'pinyin'));
       el.append(head);
+      if (scrap.practice) {
+        el.append(node('p', scrap.context, 'example'));
+        if (scrap.text) el.append(node('p', scrap.text, 'gloss'));
+        el.append(node('small', scrap.href ? 'Practice answer ↗' : 'From practice', 'sub'));
+        return el;
+      }
       const photo = attachmentUrl(scrap.attachmentId);
       if (photo) {
         const open = link(undefined, photo, 'saved-photo');

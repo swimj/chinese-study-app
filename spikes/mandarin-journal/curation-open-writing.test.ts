@@ -64,3 +64,32 @@ test('a reading selection can support open writing without creating an admission
   await j.act({ type: 'answer', cardId: card.id, id: 'written-answer', answer: '版式已经定型了。' });
   checkWriting(path, 'written-answer', materialPrompt, written);
 });
+
+test('a selection from practice can supply a writing task without implying a reading or a learner composition', async t => {
+  const sentence = '这个设计还没定型。';
+  const { db, j } = fixture(t, { ...demo, async compare(input) {
+    return (await demoCuration(input)).map(group => ({
+      ...group, rank: 1, decision: 'selected', objectives: ['production'], introduction: 'direct', focus: 'Describe a design',
+    }));
+  }, async tutor(ctx) {
+    if (ctx.trigger !== 'practice') return demoTutor(ctx);
+    const input = situations.practiceGen.buildInput(ctx);
+    assert.equal(input.encounter, sentence);
+    assert.equal(input.message, ctx.message);
+    assert.match(ctx.message, /practice card/);
+    assert.equal(ctx.practiceWord?.title, '定型');
+    return { reply: '', action: { kind: 'practice', title: 'Design', detail: 'New plan', exercise: {
+      kind: 'open', format: 'question', prompt: '新海报的版式定型了吗？',
+      answer: '版式已经定型了。', accepted: [], choices: [], explanation: 'Give an update.' } } };
+  } });
+  const saved = { id: 'piece', kind: 'Practice', title: '定型', source: sentence, detail: '',
+    practice: { cardId: 'old', visitId: 'visit', part: 'prompt', start: 6, end: 8, sentence } };
+  db.prepare("UPDATE journal SET body=json_set(body,'$.saved',json(?))").run(JSON.stringify([saved]));
+  appendEvent(db, { id: 'piece', ref: 'piece', at: new Date().toISOString(), kind: 'capture',
+    surface: 'practice', text: '定型', context: { sentence } });
+  await idle(j);
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.kind, 'open');
+  assert.equal(card.readingOrigin, undefined);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM targets').get()?.n, 0);
+});

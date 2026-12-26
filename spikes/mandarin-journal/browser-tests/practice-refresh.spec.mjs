@@ -197,7 +197,15 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
   expect(await tapActor()).toMatchObject({ source: { ...source, bounds: { start: 0, end: start } }, text: sentence, kind: 'tap' });
   await expect(lookup.locator('.an-term')).toContainText('演员');
   await expect(lookup.locator('.an-gloss')).toHaveText('Actor or performer.');
-  await lookup.getByRole('button', { name: 'Close lookup' }).click();
+  await expect(lookup.locator('.an-quick-actions button:visible')).toHaveText(['Save', 'Save with note', 'Ask']);
+  await page.keyboard.press('2');
+  await expect(practice.locator('.refresher-note')).toHaveCount(0);
+  const save = lookup.getByRole('button', { name: 'Save', exact: true });
+  if (isMobile) await save.tap();
+  else await save.click();
+  await expect(lookup).toBeHidden();
+  const saved = await (await request.get(fixtureURL + '/api/state')).json();
+  expect(saved.saved.find(p => p.practice)).toMatchObject({ title: '演员', source: sentence });
   await expect(practice.getByRole('button', { name: 'Let me check', exact: true })).toBeVisible();
 
   const attempts = async () => {
@@ -212,6 +220,7 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
   await expect(meaning).toContainText(/distracted/i);
   expect(await tapActor()).toMatchObject({ source, text: sentence, kind: 'tap' });
   await expect(lookup.locator('.an-gloss')).toHaveText('Actor or performer.');
+  await expect(lookup.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
   await page.screenshot({ path: info.outputPath('refresh-incidental-lookup.png') });
   await lookup.getByRole('button', { name: 'Close lookup' }).click();
   expect(await attempts()).toEqual(['checked']);

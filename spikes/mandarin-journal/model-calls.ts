@@ -125,7 +125,8 @@ export const modelCalls = {
       explicit: 'save intent', explanation: 'sense taught', forms: {
         form: 'candidate', pinyin: 'reading', gloss: 'meaning', example: 'usage',
         encounters: { otherIntake: 'repeat interest', otherIntakeContext: 'distinguish occasions',
-          selectedInReading: 'active selection', learnerChat: 'independent use', productionNeed: 'observed reach',
+          selectedInReading: 'active selection', selectedInPractice: { quote: 'active selection', cardSentence: 'practice context' },
+          learnerChat: 'independent use', productionNeed: 'observed reach',
           lookups: { ...lookups, form: 'queried form', source: lookupSource } },
       } },
     output: { admission: { decisions: { form: 'candidate match', admit: 'practice eligibility', reason: 'admission record' } } },
@@ -240,6 +241,7 @@ export const modelCalls = {
         material: { source: 'writing topic', reading: 'passage available' },
         lessOfTheseTopics: { description: 'topic preference', at: 'preference age' },
         observation: { seq: 'join evidence', line: 'observed difficulty' },
+        practiceSaves: { at: 'save recency', sentence: 'practice context', note: 'learner note' },
         readingSaves: { at: 'save recency', source: { documentId: 'match lookup', title: 'reading', sentence: 'saved usage' } },
         lookups: { ...lookups, source: lookupSource }, lookupCardEvents: 'related attempts',
         teaching: { id: 'cite receipt', objective: 'match focus', excerpt: 'what was taught' },
@@ -247,7 +249,7 @@ export const modelCalls = {
           infeasibilityReason: 'why the journal could not prepare that selection, to reconsider grouping or introduction' },
       },
       evidence: {
-        seq: 'event link', at: 'recency', kind: 'event type', surface: 'setting', text: 'learner contribution',
+        seq: 'event link', at: 'recency', kind: 'event type', surface: 'setting', text: 'learner contribution or selected text',
         targets: 'intended expressions', respondingTo: 'distinguish quotation', tutorSaid: 'prior feedback',
         signals: { form: 'expression', role: 'use or gap', confusedForms: 'contrast evidence', quote: 'attribution', note: 'interpretation' },
         forms: 'outside expressions', difficulty: 'reported obstacle', explicitSave: 'save intent',

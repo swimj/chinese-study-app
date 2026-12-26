@@ -14,6 +14,7 @@ const files = new Map([
   ['/app.js', ['app.js', 'text/javascript']],
   ['/journal.css', ['journal.css', 'text/css']],
   ['/composers.js', ['composers.js', 'text/javascript']],
+  ['/practice-text.js', ['practice-text.js', 'text/javascript']],
   ['/practice-clock.js', ['practice-clock.js', 'text/javascript']],
   ['/practice-form-actions.js', ['practice-form-actions.js', 'text/javascript']],
   ['/turn-progress.js', ['turn-progress.js', 'text/javascript']],

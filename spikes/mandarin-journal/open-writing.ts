@@ -12,5 +12,5 @@ export function materialOnly(
   members: (Candidate | CurationView['candidates'][number])[],
 ) {
   return group.introduction === 'direct' && group.objectives.includes('production') &&
-    !members.some(c => c.target) && members.some(c => c.material || c.readingSaves?.some(save => save.source));
+    !members.some(c => c.target) && members.some(c => c.material || c.practiceSaves?.length || c.readingSaves?.some(save => save.source));
 }
