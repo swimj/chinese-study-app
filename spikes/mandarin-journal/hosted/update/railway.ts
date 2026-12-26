@@ -29,8 +29,8 @@ const project = z.object({
 });
 type Service = z.infer<typeof service>;
 export type Services = Record<typeof apps[number], Service>;
-const wrongTarget = 'Wrong linked Railway project or environment. Check railway link in the private settings directory.';
-const login = 'Cannot read Railway. Check that the CLI is installed, run railway login and check the private directory link.';
+const wrongTarget = 'Wrong linked Railway project or environment. Check railway link in ~/.config/mandarin-journal.';
+const login = 'Cannot verify the Railway link. Check railway login and run railway link in ~/.config/mandarin-journal.';
 
 const pendingChanges = 'Railway has staged changes. Review them privately and retry once they are resolved.';
 const unclearChanges = "Couldn't tell whether changes are staged in Railway. Check CLI access, wait for any changes to finish applying and retry.";
@@ -146,7 +146,9 @@ export function railway(directory: string, target: Settings) {
       const { environments } = z.object({ environments: z.array(z.object({
         isLinked: z.boolean(), id: z.string(),
       })) }).parse(JSON.parse(list));
-      requireThat(environments.find(e => e.isLinked)?.id === environmentId, wrongTarget);
+      const linkedEnvironments = environments.filter(e => e.isLinked);
+      requireThat(linkedEnvironments.length === 1, login);
+      requireThat(linkedEnvironments[0].id === environmentId, wrongTarget);
     }
     const data = project.parse(JSON.parse(await run(directory, 'railway', ['status', '--json'], login,
       linked ? cleanEnv : env)));

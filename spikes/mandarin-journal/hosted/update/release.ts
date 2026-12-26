@@ -20,13 +20,17 @@ export function requireThat(ok: unknown, message: string): asserts ok {
 export const interrupted = new AbortController();
 export const cleanEnv = {
   HOME: process.env.HOME, PATH: process.env.PATH, SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK,
-  GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1',
+  GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1', RAILWAY_NO_AUTO_UPDATE: '1',
 };
 export function run(cwd: string, file: string, args: string[], failure: string,
                     env: NodeJS.ProcessEnv = cleanEnv, timeout = 120_000, input?: string) {
   return new Promise<string>((resolve, reject) => {
     const child = execFile(file, args, { cwd, env, timeout, signal: interrupted.signal, maxBuffer: 16 * 1024 ** 2 },
-      (error, stdout) => error ? reject(new Stop(failure)) : resolve(stdout.trim()));
+      (error, stdout) => {
+        if (!error) return resolve(stdout.trim());
+        if (error.code === 'ENOENT') return reject(new Stop(`Put ${file} on PATH.`));
+        reject(new Stop(failure));
+      });
     // Even end('') writes to the pipe and can race a short-lived Git command.
     if (input === undefined) child.stdin?.end();
     else child.stdin?.on('error', () => reject(new Stop(failure))).end(input);

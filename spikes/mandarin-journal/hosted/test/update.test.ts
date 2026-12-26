@@ -124,7 +124,8 @@ exec "${binary}" "$@"`);
   writeFileSync(join(app, '.railway/target.ts'), 'throw new Error("Do not read the private target");');
   const dirty = () => git('status', '--porcelain');
   const original = dirty();
-  const env = { HOME: home, PATH: bin + ':' + process.env.PATH, TMPDIR: home, OPENAI_API_KEY: 'dummy' };
+  const env = { HOME: home, PATH: bin + ':' + process.env.PATH, TMPDIR: home, OPENAI_API_KEY: 'dummy',
+    RAILWAY_TOKEN: 'dummy', RAILWAY_PROJECT_ID: 'other', RAILWAY_ENVIRONMENT_ID: 'other' };
   function invoke(problem = '', args: string[] = [], input = 'yes\n', success = true) {
     write({ ...read(), problem });
     writeFileSync(events, '');
@@ -162,10 +163,15 @@ exec "${binary}" "$@"`);
     chmodSync(file, 0o644);
     assert.match(invoke('', [], '', false).output, /owner-only/);
     chmodSync(file, 0o600);
+    const missing = spawnSync(process.execPath, [entry], { env: { ...env, PATH: folder }, encoding: 'utf8' });
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /railway on PATH/);
+    assert.match(invoke('unlinked', [], '', false).output, /railway link in ~\/\.config\/mandarin-journal/);
     for (const [problem, reason] of [['login', 'railway login'], ['project', 'Wrong linked'], ['link', 'Wrong linked'],
       ['drift', 'Unsafe']] as const) {
       const result = invoke(problem, [], 'yes\n', false);
       assert.match(result.output, new RegExp(reason));
+      if (problem === 'project' || problem === 'link') assert.ok(result.output.includes('~/.config/mandarin-journal'));
       assert.deepEqual(result.mutations, []);
     }
     assert.match(invoke('', [future.commit], '', false).output, /No published image/);
@@ -250,6 +256,7 @@ exec "${binary}" "$@"`);
     assert.deepEqual(result.mutations, ['apply']);
     assert.deepEqual(result.actions, ['staging', 'tunnel', 'staging', 'apply', 'closed']);
     assert.match(result.output, /Both digests match.*Worker ready/);
+    assert.equal(result.output.split('Proceed?').length, 2);
     assert.equal(read().web, ordinary.ref);
     assert.equal(read().worker, ordinary.ref);
     assert.equal(read().postgres, initial.postgres);

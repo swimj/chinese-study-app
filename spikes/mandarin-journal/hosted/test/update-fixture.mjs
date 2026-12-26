@@ -41,7 +41,20 @@ if (process.argv[1].endsWith('main.ts')) {
     if (args.join(' ').includes(secret)) log('leak');
   }
   if (process.env.JOURNAL_DB_PASSWORD || process.env.OPENAI_API_KEY) log('leak');
+  assert.equal(process.env.RAILWAY_TOKEN, undefined);
+  if (args[0] === 'environment' || (args[0] === 'status' && !process.env.RAILWAY_PROJECT_ID)) {
+    assert.ok(process.cwd().endsWith('/.config/mandarin-journal'));
+    assert.equal(process.env.RAILWAY_PROJECT_ID, undefined);
+    assert.equal(process.env.RAILWAY_ENVIRONMENT_ID, undefined);
+  } else {
+    assert.equal(process.env.RAILWAY_PROJECT_ID, projectId);
+    assert.equal(process.env.RAILWAY_ENVIRONMENT_ID, environmentId);
+  }
   console.error(projectId, domain, migratorPassword, 'synthetic-content');
+  if (problem === 'unlinked' && args[0] === 'environment') {
+    json({ environments: [{ id: environmentId, isLinked: false }] });
+    process.exit(0);
+  }
   const services = ['web', 'worker'];
   const { count } = state.staging;
   if (args[0] === 'environment') {
