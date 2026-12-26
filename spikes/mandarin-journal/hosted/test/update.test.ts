@@ -61,7 +61,7 @@ test('operator command with a synthetic registry, local main, Railway stand-in a
   mkdirSync(app, { recursive: true });
   for (const file of ['.railway', 'package.json', 'hosted/storage', 'hosted/operator.ts', 'hosted/config.ts',
     'hosted/language.ts', 'hosted/language-import.ts', 'language-assets/releases', 'language-assets/registry',
-    'lookup-experiment/sense-catalog.sample.json', 'reader-language.ts', 'reader-language-release.ts'])
+    'lookup-experiment/sense-catalog.sample.json', 'connection-token.ts', 'reader-language.ts', 'reader-language-release.ts'])
     cpSync(file, join(app, file), { recursive: true });
   // Observe entry to the real offline operator, including on SQL failure.
   const operator = join(app, 'hosted/operator.ts');
