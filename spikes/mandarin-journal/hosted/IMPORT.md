@@ -130,7 +130,9 @@ Keep the local writers
 stopped. If local study resumes before the switch, take a fresh copy for
 the next attempt. A populated destination cannot accept a different seal.
 
-Confirm the learner is ready to resume pending work. Enabling
+Stop here and get the owner's explicit go-ahead to enable this destination.
+Wait for that approval even if the inventories match and the worker is ready.
+Also confirm the learner is ready to resume pending work. Enabling
 ends the comparison window. Pending work can reach providers before sign-in.
 From this point study only on the hosted service. Nothing copies changes
 back to SQLite, so returning to the stopped original leaves later study behind.
