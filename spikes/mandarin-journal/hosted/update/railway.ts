@@ -23,7 +23,7 @@ const service = z.object({
 });
 const project = z.object({
   id: z.string(), environments: z.object({ edges: z.array(z.object({ node: z.object({
-    id: z.string(), unmergedChangesCount: z.number().nullable(),
+    id: z.string(), unmergedChangesCount: z.unknown().optional(),
     serviceInstances: z.object({ edges: z.array(z.object({ node: z.unknown() })) }),
   }) })) }),
 });
@@ -31,6 +31,45 @@ type Service = z.infer<typeof service>;
 export type Services = Record<typeof apps[number], Service>;
 const wrongTarget = 'Wrong linked Railway project or environment. Check railway link in the private settings directory.';
 const login = 'Cannot read Railway. Check that the CLI is installed, run railway login and check the private directory link.';
+
+const pendingChanges = 'Railway has staged changes. Review them privately and retry once they are resolved.';
+const unclearChanges = "Couldn't tell whether changes are staged in Railway. Check CLI access, wait for any changes to finish applying and retry.";
+const stagedQuery = `query StagedChanges($environmentId: String!) {
+  environmentStagedChanges(environmentId: $environmentId) { status patch(decryptVariables: false) }
+}`;
+
+// https://backboard.railway.com/schema/environment.schema.json
+// Inspect only the section boundaries. An entry can be a deletion (even a
+// null variable), so never prune empty-looking values inside a populated map.
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+const section = z.custom<Record<string, unknown>>(isObject);
+const resources = section.refine(map => Object.values(map).every(isObject)).nullish();
+const stagedReply = z.strictObject({
+  errors: z.array(z.unknown()).max(0).optional(),
+  extensions: section.optional(),
+  data: z.strictObject({
+    environmentStagedChanges: z.strictObject({
+      status: z.literal('STAGED'),
+      patch: z.strictObject({
+        services: resources, volumes: resources, buckets: resources, groups: resources,
+        sharedVariables: section.refine(map => Object.values(map).every(v => v === null || isObject(v))).nullish(),
+        privateNetworkDisabled: z.boolean().nullish(),
+        degraded: z.array(z.string()).nullish(), stopServices: z.array(z.string()).nullish(),
+      }),
+    }).nullable(),
+  }),
+});
+
+function hasStagedChanges(raw: string) {
+  let reply;
+  try { reply = stagedReply.parse(JSON.parse(raw)); }
+  catch { throw new Stop(unclearChanges); }
+  const staged = reply.data.environmentStagedChanges;
+  return staged !== null && Object.values(staged.patch).some(value =>
+    value != null && (typeof value === 'boolean' || Object.keys(value).length > 0));
+}
 
 export function running(s: Service) {
   const [active] = s.activeDeployments;
@@ -89,7 +128,19 @@ export function railway(directory: string, target: Settings) {
   // switches their link or has Railway variables set in another terminal.
   const env = { ...cleanEnv, RAILWAY_PROJECT_ID: projectId, RAILWAY_ENVIRONMENT_ID: environmentId };
   const cli = (args: string[], failure: string) => run(directory, 'railway', args, failure, env);
-  async function status(linked = false): Promise<Services> {
+  async function checkStaged(count: unknown) {
+    if (count != null) {
+      requireThat(typeof count === 'number' && Number.isSafeInteger(count) && count >= 0, unclearChanges);
+      requireThat(count === 0, pendingChanges);
+      return;
+    }
+    const raw = await run(directory, 'railway', ['api', stagedQuery, '--variables', '@-'],
+      unclearChanges, env, 30_000, JSON.stringify({ environmentId }));
+    requireThat(!hasStagedChanges(raw), pendingChanges);
+  }
+
+  async function status(phase: 'review' | 'before-apply' | 'poll'): Promise<Services> {
+    const linked = phase === 'review';
     if (linked) {
       const list = await run(directory, 'railway', ['environment', 'list', '--json'], login);
       const { environments } = z.object({ environments: z.array(z.object({
@@ -101,7 +152,6 @@ export function railway(directory: string, target: Settings) {
       linked ? cleanEnv : env)));
     const current = data.environments.edges.find(e => e.node.id === environmentId)?.node;
     requireThat(data.id === projectId && current, wrongTarget);
-    requireThat(current.unmergedChangesCount === 0, 'Resolve staged Railway changes before updating.');
     const services = current.serviceInstances.edges.map(e => service.parse(e.node));
     function get(name: string) {
       const matches = services.filter(s => s.serviceName === name);
@@ -112,7 +162,17 @@ export function railway(directory: string, target: Settings) {
     const web = get('web'), worker = get('worker');
     requireThat(pinned.safeParse(web.source.image).success && pinned.safeParse(worker.source.image).success,
       'Both application services must already use digest-pinned images.');
-    return { web, worker };
+    const pair = { web, worker };
+    if (phase !== 'poll') {
+      try { await checkStaged(current.unmergedChangesCount); }
+      catch (error) {
+        // A retry can be blocked before the usual per-service report.
+        const down = apps.filter(name => stopped(pair[name]));
+        if (down.length) console.error('Keep ' + down.join(' and ') + ' stopped. Do not deploy the old version.');
+        throw error;
+      }
+    }
+    return pair;
   }
 
   async function plan(app: string, services: Services, image: string) {
@@ -133,7 +193,7 @@ export default definitionFor(image, profile, domain, volumeSizeMB);
     requireThat(result.success, unsafe);
     const raw = readFileSync(file, 'utf8');
     const changes = checkPlan(JSON.parse(raw), environmentId, services, image);
-    return async () => {
+    async function apply() {
       if (!changes) return;
       requireThat(readFileSync(file, 'utf8') === raw, unsafe);
       const message = 'Railway did not confirm the image change. Check deployments and staged changes, then retry.';
@@ -141,7 +201,8 @@ export default definitionFor(image, profile, domain, volumeSizeMB);
       requireThat(z.object({ status: z.literal('applied'), changes: z.array(z.object({
         status: z.literal('applied'),
       })).length(changes) }).safeParse(JSON.parse(applied)).success, message);
-    };
+    }
+    return { changes, apply };
   }
 
   async function down(services: Services) {
@@ -151,7 +212,7 @@ export default definitionFor(image, profile, domain, volumeSizeMB);
       await cli(['down', '--service', name, '--yes'], 'Could not stop ' + name + '. Check deployments and retry.');
     }
     for (let n = 0; n < 30; n++) {
-      const now = await status();
+      const now = await status('poll');
       if (apps.every(name => stopped(now[name]))) return;
       await sleep(2_000);
     }
@@ -162,7 +223,7 @@ export default definitionFor(image, profile, domain, volumeSizeMB);
     let reason = '';
     const deadline = Date.now() + 180_000;
     do {
-      const now = await status();
+      const now = await status('poll');
       const pending = apps.find(name => !onImage(now[name], image));
       if (pending) {
         const s = now[pending];
@@ -193,7 +254,7 @@ export default definitionFor(image, profile, domain, volumeSizeMB);
           deploymentLogs: z.array(z.object({ message: z.string() })),
         }) }).parse(JSON.parse(logs));
         if (healthy && data.deploymentLogs[0]?.message === 'Journal worker ready') {
-          const final = await status();
+          const final = await status('poll');
           if (apps.every(name => onImage(final[name], image) &&
               final[name].activeDeployments[0].id === now[name].activeDeployments[0].id)) return;
         }

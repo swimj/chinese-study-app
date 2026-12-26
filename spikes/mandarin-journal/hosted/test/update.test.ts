@@ -85,6 +85,8 @@ test('operator command with a synthetic registry, local main, Railway stand-in a
   writeFileSync(admin, readFileSync(admin, 'utf8') + "\nversions.push('999_test');\n");
   writeFileSync(join(app, 'hosted/storage/migrations/999_test.sql'), 'create table control.once_only(id int)');
   const schema = commit('Add the test migration');
+  writeFileSync(admin, readFileSync(admin, 'utf8') + "\nversions.push('999_test_next');\n");
+  writeFileSync(join(app, 'hosted/storage/migrations/999_test_next.sql'), 'alter table control.once_only add column label text');
   const future = commit('Checks still running');
   // Exercise the real Git operations. Only the remote and package download are replaced.
   const binary = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -111,7 +113,8 @@ exec "${binary}" "$@"`);
     domain: 'private-fixture.up.railway.app', volumeSizeMB: 500, migratorPassword: 'private-migrator' };
   const file = join(folder, 'railway.json');
   writeFileSync(file, JSON.stringify(settings), { mode: 0o600 });
-  const initial = { ...settings, socket, tags: [ordinary.commit], images: [adopted, ordinary, schema, future],
+  const staging: { count?: number | string | null; replies?: unknown[] } = { count: null };
+  const initial = { ...settings, socket, staging, tags: [ordinary.commit], images: [adopted, ordinary, schema, future],
     web: adopted.ref, worker: adopted.ref, postgres: 'postgres:17', down: [], applied: false, problem: '' };
   const stateFile = join(home, 'service.json'), events = join(home, 'events');
   const read = (): typeof initial => JSON.parse(readFileSync(stateFile, 'utf8'));
@@ -131,15 +134,24 @@ exec "${binary}" "$@"`);
     const output = result.stdout + result.stderr;
     const actions = readFileSync(events, 'utf8').trim().split('\n').filter(Boolean);
     assert.equal(result.status, success ? 0 : 1, output + '\n' + actions.join());
-    assert.doesNotMatch(output, /private-project|private-environment|private-fixture|private-migrator|synthetic-content|fixture-token/);
+    assert.doesNotMatch(output, /private-project|private-environment|private-fixture|private-migrator|synthetic-content|fixture-token|PRIVATE_KEY/);
     assert.ok(!actions.includes('leak'));
     assert.equal(actions.includes('tunnel'), actions.includes('closed'));
-    assert.ok(output.split('Proceed?').length <= 2);
+    const prompts = output.split('Proceed?').length - 1;
+    const mutations = actions.filter(a => !['staging', 'confirmed', 'tunnel', 'closed'].includes(a));
+    assert.ok(prompts <= 1);
+    if (mutations.length) assert.equal(prompts, 1);
     assert.equal(dirty(), original);
     assert.equal(readFileSync(join(main, 'uncommitted'), 'utf8'), 'untouched');
-    return { output, mutations: actions.filter(a => !['confirmed', 'tunnel', 'closed'].includes(a)), actions };
+    return { output, mutations, actions, prompts };
   }
-  await t.test('preview, refusal, no image, private settings, wrong link, staged changes and drift', () => {
+  const record = (environmentStagedChanges: unknown) => ({ data: { environmentStagedChanges } });
+  const staged = (patch: unknown) => record({ status: 'STAGED', patch });
+  const empty = staged({});
+  const edit = staged({ services: { 'synthetic-content': { variables: { PRIVATE_KEY: { value: 'synthetic-content' } } } } });
+  const pending = /Railway has staged changes\. Review/;
+  const unclear = /Couldn't tell whether changes are staged in Railway\. Check/;
+  await t.test('preview, refusal, no image, private settings, wrong link and drift', () => {
     for (const args of [['--preview'], []]) {
       const result = invoke('', args, 'no\n');
       assert.match(result.output, /Show the saved word/);
@@ -151,7 +163,7 @@ exec "${binary}" "$@"`);
     assert.match(invoke('', [], '', false).output, /owner-only/);
     chmodSync(file, 0o600);
     for (const [problem, reason] of [['login', 'railway login'], ['project', 'Wrong linked'], ['link', 'Wrong linked'],
-      ['staged', 'staged'], ['drift', 'Unsafe']] as const) {
+      ['drift', 'Unsafe']] as const) {
       const result = invoke(problem, [], 'yes\n', false);
       assert.match(result.output, new RegExp(reason));
       assert.deepEqual(result.mutations, []);
@@ -159,6 +171,64 @@ exec "${binary}" "$@"`);
     assert.match(invoke('', [future.commit], '', false).output, /No published image/);
     assert.deepEqual(readdirSync(folder), ['railway.json']);
     assert.equal(read().web, adopted.ref);
+  });
+  await t.test('known counts need no fallback, missing and null counts require a clean reply even in preview', () => {
+    write({ ...initial, staging: { count: 0 } });
+    assert.deepEqual(invoke('query-failed', ['--preview']).actions, ['tunnel', 'closed']);
+    write({ ...initial, staging: { count: 1 } });
+    const positive = invoke('', [], '', false);
+    assert.match(positive.output, pending);
+    assert.deepEqual(positive.actions, []);
+    for (const count of [null, undefined]) {
+      for (const clear of [record(null), empty, staged({ services: {}, sharedVariables: null, volumes: {}, stopServices: [] })]) {
+        write({ ...initial, staging: { count, replies: [clear] } });
+        const preview = invoke('', ['--preview']);
+        assert.deepEqual(preview.actions, ['staging', 'tunnel', 'closed']);
+        assert.equal(preview.prompts, 0);
+      }
+      for (const reply of [edit, staged({ services: { app: { variables: { PRIVATE_KEY: null } } } }),
+        staged({ sharedVariables: { PRIVATE_KEY: null } }), staged({ services: {}, volumes: { disk: { isDeleted: true } } }),
+        staged({ privateNetworkDisabled: false }), staged({ stopServices: ['synthetic-content'] })]) {
+        write({ ...initial, staging: { count, replies: [reply] } });
+        const result = invoke('', [], 'yes\n', false);
+        assert.match(result.output, pending);
+        assert.deepEqual(result.actions, ['staging']);
+        assert.equal(result.prompts, 0);
+      }
+    }
+  });
+  await t.test('failed, incomplete, applying and unfamiliar answers cannot establish a clean environment', () => {
+    for (const count of [-1, 0.5, '0']) {
+      write({ ...initial, staging: { count } });
+      const result = invoke('', [], '', false);
+      assert.match(result.output, unclear);
+      assert.deepEqual(result.actions, []);
+    }
+    write(initial);
+    for (const problem of ['query-failed', 'bad-json']) {
+      const result = invoke(problem, ['--preview'], '', false);
+      assert.match(result.output, unclear);
+      assert.deepEqual(result.actions, ['staging']);
+    }
+    for (const reply of [{ ...record(null), errors: [{ message: 'synthetic-content' }] },
+      {}, { data: {} }, record({}), record({ status: 'STAGED' }), record({ patch: {} }),
+      record({ status: 'APPLYING', patch: {} }), record({ status: 'FAILED', patch: { services: { app: {} } } }),
+      staged(null), staged([]), staged('synthetic-content'), staged({ services: [] }), staged({ unexpected: {} })]) {
+      write({ ...initial, staging: { replies: [reply] } });
+      const result = invoke('', [], 'yes\n', false);
+      assert.match(result.output, unclear);
+      assert.doesNotMatch(result.output, pending);
+      assert.deepEqual(result.actions, ['staging']);
+    }
+    assert.deepEqual(readdirSync(folder), ['railway.json']);
+  });
+  await t.test('staging during review stops the confirmed update before it writes a receipt or stops a service', () => {
+    write({ ...initial, tags: [schema.commit], staging: { count: null, replies: [empty, edit] } });
+    const result = invoke('', [], 'yes\n', false);
+    assert.equal(result.prompts, 1);
+    assert.match(result.output, pending);
+    assert.deepEqual(result.actions, ['staging', 'tunnel', 'staging', 'closed']);
+    assert.deepEqual(readdirSync(folder), ['railway.json']);
   });
   await t.test('interruption at the prompt closes the tunnel without applying', async () => {
     write(initial);
@@ -171,16 +241,19 @@ exec "${binary}" "$@"`);
     });
     await once(child, 'close');
     assert.match(text, /Proceed\?/);
-    assert.equal(readFileSync(events, 'utf8'), 'tunnel\nclosed\n');
+    assert.equal(readFileSync(events, 'utf8'), 'staging\ntunnel\nclosed\n');
     assert.deepEqual(readdirSync(folder), ['railway.json']);
   });
   await t.test('image-only update, no-op and rollback to the hand-built digest', () => {
+    write({ ...initial, staging: { count: null, replies: [record(null), empty] } });
     const result = invoke();
     assert.deepEqual(result.mutations, ['apply']);
+    assert.deepEqual(result.actions, ['staging', 'tunnel', 'staging', 'apply', 'closed']);
     assert.match(result.output, /Both digests match.*Worker ready/);
     assert.equal(read().web, ordinary.ref);
     assert.equal(read().worker, ordinary.ref);
     assert.equal(read().postgres, initial.postgres);
+    write({ ...read(), staging: {} });
     assert.match(invoke().output, /Already up to date/);
     assert.deepEqual(invoke('apply', ['--previous'], 'yes\n', false).mutations, ['apply']);
     assert.deepEqual(invoke('', ['--previous']).mutations, ['apply']);
@@ -215,6 +288,26 @@ exec "${binary}" "$@"`);
     assert.ok(result.actions.includes('confirmed') && result.actions.indexOf('confirmed') < result.actions.indexOf('migrate'));
     assert.equal((await db.query('select count(*)::int as n from dictionary.forms')).rows[0].n, 30000);
   });
+  await t.test('an inconclusive check after offline work leaves the images alone and the update resumable', async () => {
+    await db.query('truncate dictionary.forms, dictionary.senses');
+    const applying = record({ status: 'APPLYING', patch: {} });
+    write({ ...initial, staging: { count: null, replies: [empty, empty, applying, edit] } });
+    const blocked = invoke('', [], 'yes\n', false);
+    assert.deepEqual(blocked.mutations, ['stop web', 'stop worker', 'migrate']);
+    assert.match(blocked.output, unclear);
+    assert.match(blocked.output, /Database work complete.*web and worker are stopped/i);
+    assert.match(blocked.output, /rerun to resume/);
+    assert.deepEqual(read().down, ['web', 'worker']);
+    assert.ok(existsSync(join(folder, 'pending.json')));
+    const retry = invoke('', [], '', false);
+    assert.match(retry.output, pending);
+    assert.match(retry.output, /Keep web and worker stopped.*Do not deploy the old version/);
+    assert.match(retry.output, /rerun to resume/);
+    assert.deepEqual(retry.mutations, []);
+    const resumed = invoke();
+    assert.deepEqual(resumed.mutations, ['apply']);
+    assert.match(resumed.output, /Resuming.*[\s\S]*Worker ready/);
+  });
   await t.test('interruption during stop, failed SQL, committed migration and source applied without restart', async () => {
     write({ ...read(), tags: [schema.commit, ordinary.commit] });
     await db.query('create table control.once_only(id int)');
@@ -248,5 +341,15 @@ exec "${binary}" "$@"`);
       assert.match(denied.output, /database is newer/);
       assert.deepEqual(denied.mutations, []);
     }
+  });
+  await t.test('a missing count throughout a migration is checked before mutations and never during polling', async () => {
+    write({ ...read(), staging: {} });
+    const result = invoke();
+    assert.deepEqual(result.mutations, ['stop web', 'stop worker', 'migrate', 'apply']);
+    assert.deepEqual(result.actions.filter(a => a !== 'confirmed'),
+      ['staging', 'tunnel', 'staging', 'stop web', 'stop worker', 'migrate', 'staging', 'apply', 'closed']);
+    assert.match(result.output, /Both digests match.*Worker ready/);
+    assert.equal(read().worker, future.ref);
+    assert.equal((await db.query("select from control.migrations where version='999_test_next'")).rowCount, 1);
   });
 });
