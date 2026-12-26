@@ -190,7 +190,7 @@ for (const link of ['passage', 'margin note']) {
     const passage = link === 'passage';
     const target = passage ? '#read/library/riverside-kiosk%2Fopening' : '#read/annotation/' + encodeURIComponent(note.id);
     const back = passage ? 'Library' : 'Home';
-    const origin = fixtureURL + (passage ? '/#library' : '/#home');
+    const origin = fixtureURL + (passage ? '/#library' : '/');
     await page.goto(origin);
     await page.goto(fixtureURL + '/' + target);
     for (const reload of [false, true]) {

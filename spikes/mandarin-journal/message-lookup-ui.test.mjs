@@ -16,7 +16,9 @@ async function until(check, description) {
 
 async function journal(t, { page, initial, onAction, onReading }) {
   const window = new Window({
-    url: 'http://localhost/#' + page,
+    // Use the canonical address. In happy-dom even replaceState fires a
+    // delayed hashchange, which would dismiss the lookup after it opens.
+    url: 'http://localhost/' + (page === 'home' ? '' : '#' + page),
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
   });
   const { document } = window;

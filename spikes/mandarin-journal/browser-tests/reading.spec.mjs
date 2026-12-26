@@ -60,6 +60,7 @@ fixtureTest.describe('returning to a bookmarked reading', () => {
     await visit;
     const home = page.locator('.reader-home');
     await home.click();
+    await expect(page).toHaveURL(fixtureURL + '/');
     await expect(bar).toBeVisible();
     await expect(recent).toBeHidden();
 
