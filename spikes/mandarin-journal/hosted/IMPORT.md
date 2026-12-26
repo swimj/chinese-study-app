@@ -13,9 +13,9 @@ below belong to an actual transfer.
 
 ## Before stopping local study
 
-For the owner's move, [resume the existing services](RAILWAY.md#pause-and-resume-a-trial)
-and check remaining Railway credit and actual free space on the mounted
-database volume. Compare free bytes with the local database, WAL and
+The owner's daily journal is already hosted. Use this procedure only for
+a new destination. Check remaining Railway credit and actual free space
+on the mounted database volume. Compare free bytes with the local database, WAL and
 sidecars, including learner and developer images. Allow room for PostgreSQL
 tables, indexes, write-ahead logs and continued study. If space is tight,
 leave local study running while the owner decides whether to increase capacity.
@@ -54,7 +54,7 @@ Prepare the private operator connection and environment files below.
    node --env-file=/etc/journal/migrator.env hosted/operator.ts invite "$SUBJECT" "$ZONE" --disabled
    ```
 
-   For the service operator's own journal, replace `invite` with
+   Only for an operator account, replace `invite` with
    `operator`. That grants access to the account's Model activity and
    developer notes. A copy with developer notes or developer screenshots
    requires an operator destination. Never grant that access to a learner
@@ -81,9 +81,9 @@ Prepare the private operator connection and environment files below.
    COMMIT;
    ```
 
-   Use a fresh session and stop on any error. For the owner's new account
-   expect operator true, synthetic false, the confirmed zone and initialized
-   false. The transaction sets the learner for row-level security.
+   Use a fresh session and stop on any error. Expect the intended operator
+   flag, synthetic false, the confirmed zone and initialized false.
+   The transaction sets the learner for row-level security.
 
 ## Load and verify before enabling
 
@@ -126,11 +126,11 @@ the seal, reset the import receipt or clear a destination to force a retry.
 
 After the three inventories match, confirm the [live worker](RUNBOOK.md#operate-the-worker)
 is ready and the destination is still disabled, with `synthetic=false`.
-The owner's journal also requires `operator=true`. Keep the local writers
+Keep the local writers
 stopped. If local study resumes before the switch, take a fresh copy for
 the next attempt. A populated destination cannot accept a different seal.
 
-**Get the owner's explicit go-ahead immediately before enabling.** Enabling
+Confirm the learner is ready to resume pending work. Enabling
 ends the comparison window. Pending work can reach providers before sign-in.
 From this point study only on the hosted service. Nothing copies changes
 back to SQLite, so returning to the stopped original leaves later study behind.

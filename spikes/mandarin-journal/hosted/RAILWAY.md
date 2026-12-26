@@ -3,8 +3,8 @@
 For an existing Journal deployment, [resume the trial](#pause-and-resume-a-trial)
 on its original PostgreSQL 17 volume. For first installation use a new,
 empty project in Singapore. Keep the older hosted prototype separate.
-Its recovery commands target a different schema. This setup does not
-provision the old scheduled copy service or certify a restore.
+The owner uses the live service daily. [Save on the Mini](RECOVERY.md)
+before the next database-changing update and each one thereafter.
 
 The [service definition](../.railway/railway.ts) starts web and worker from
 one image. Only web has a public route. Both connect to PostgreSQL over
@@ -43,7 +43,9 @@ before building. Trial and Hobby need an image that allows anonymous pulls.
 
 The owner may use the generated address and development instance for
 personal study for now. Use the standard profile before inviting anyone
-else. Keep the owner's account non-synthetic in either profile.
+else. First verify a successful [Mini save](RECOVERY.md) and warn early
+learners that this is a beta and their data could be lost. Keep the
+owner's account non-synthetic in either profile.
 
 Use `bootstrap` only to create the initial database. Edit
 [target.ts](../.railway/target.ts) in a private deployment copy. This file
@@ -233,8 +235,7 @@ from `spikes/mandarin-journal` in the matching operator checkout.
 
 ## Live checks
 
-For a new synthetic trial start with scripted answers. For the owner's
-move, follow [the switch procedure](IMPORT.md#switch-to-hosted-study).
+Use a separate synthetic trial with scripted answers for the checks below.
 A 200 response with body `ok` from
 `GET /health` confirms web startup. Check that worker is running the
 same digest and can finish work.
@@ -280,14 +281,11 @@ Start PostgreSQL first and verify the saved accounts and migrations over
 the private connection. Check the worker settings even if the services
 were stopped. A previous deployment can already have live keys.
 
-For the owner's move, leave web and worker stopped while you
-[disable](RUNBOOK.md#create-or-suspend-an-account) both synthetic accounts.
-Confirm zero enabled accounts before applying any plan that could start
-a worker. Check [spending and live settings](RUNBOOK.md#operate-the-worker)
+Keep synthetic accounts disabled on the live service.
+Check [spending and live settings](RUNBOOK.md#operate-the-worker)
 before starting a live worker. Verify the plan preserves PostgreSQL, the
 volume, credentials and routing. Check each running image digest, worker
 readiness and web health separately. Only web should be public.
-Keep local study running through the [pre-import checks](IMPORT.md#before-stopping-local-study).
 
 ## Enabling models and updating the service
 

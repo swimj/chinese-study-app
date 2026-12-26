@@ -5,8 +5,11 @@ PostgreSQL 17 database. Start fresh only on first installation.
 The [Railway checklist](RAILWAY.md) covers the
 image, database bootstrap, private connections, settings and startup order.
 This guide covers verification, identity, account operations and provider
-access. Keep the prototype and its data separate. The old
-[backup and restore checks](RECOVERY.md) cannot verify this schema.
+access. Keep the prototype and its data separate.
+The owner studies here daily. Treat the database as live and private.
+[Save on the Mini](RECOVERY.md) before the next database-changing update
+and every such update thereafter. [Later recovery work](../design/hosted-service.md#recovery-during-beta)
+does not block daily use or invitations.
 
 ## Verify a release without outside services
 
@@ -93,6 +96,8 @@ openssl pkey -pubin -in clerk.pem -outform DER | openssl dgst -sha256
 
 ## Create or suspend an account
 
+Before inviting beta learners, verify a successful [hosted save](RECOVERY.md)
+and tell them this is a beta and their data could be lost.
 Send the Clerk invitation through its dashboard. After acceptance verify
 the Clerk user ID and the learner's IANA time zone. Neither an email address
 nor Clerk signup alone grants journal access. The separate account binding
@@ -187,9 +192,8 @@ socket checks.
   The same clients construct model requests. Tracing is disabled. Starting
   a worker or enabling a learner can immediately send pending work, images,
   reading context and practice evidence to providers. Verify consent and
-  billing limits before enabling. Confirm worker startup. For the owner's
-  [personal import](IMPORT.md#switch-to-hosted-study), keep synthetic
-  accounts disabled and check the imported Practice session directly.
+  billing limits before enabling. Confirm worker startup. Keep synthetic
+  accounts disabled on the owner's live service.
 * For a separate synthetic trial, use a synthetic account for the first
   sign-in and save. Scripted cards and grades persist.
   An empty Practice deck can still have cards prepared in advance. For
