@@ -1,7 +1,8 @@
 # Deploy the Journal on Railway
 
-For an existing Journal deployment, [resume the trial](#pause-and-resume-a-trial)
-on its original PostgreSQL 17 volume. For first installation use a new,
+For a running Journal, [update from the Mini](UPDATE.md).
+For a stopped one, [resume the trial](#pause-and-resume-a-trial) on its
+original PostgreSQL 17 volume. For first installation use a new,
 empty project in Singapore. Keep the older hosted prototype separate.
 The owner uses the live service daily. [Save on the Mini](RECOVERY.md)
 before the next database-changing update and each one thereafter.
@@ -47,9 +48,11 @@ else. First verify a successful [Mini save](RECOVERY.md) and warn early
 learners that this is a beta and their data could be lost. Keep the
 owner's account non-synthetic in either profile.
 
-Use `bootstrap` only to create the initial database. Edit
-[target.ts](../.railway/target.ts) in a private deployment copy. This file
-is tracked. Keep the build and review checkouts free of local values.
+Use `bootstrap` only to create the initial database. For manual provisioning,
+create the same private file as in [the update guide](UPDATE.md#one-time-setup-for-an-existing-deployment).
+Set `export JOURNAL_RAILWAY_TARGET="$HOME/.config/mandarin-journal/railway.json"`
+in that terminal so [the graph](../.railway/target.ts) reads the file.
+Keep all local values out of Git.
 Plan for one replica per service with the initial limits of one vCPU
 each, 512 MiB for web and 1 GiB each for worker and PostgreSQL. Verify the
 effective limits with `railway metrics --all --memory`. Trial can cap a
@@ -115,15 +118,15 @@ from `spikes/mandarin-journal` in the matching operator checkout.
    `railway link` and `railway status`. Verify the selected project and
    environment before every change. Register a public
    [SSH key](https://docs.railway.com/cli/ssh) to reach the private database.
-2. Set `profile = 'bootstrap'` in the local target and keep `volumeSizeMB`
-   undefined. Run `railway config plan --verbose`. Expect just `postgres`
+2. Set `"profile": "bootstrap"` in the private JSON and omit `volumeSizeMB`.
+   Run `railway config plan --verbose`. Expect just `postgres`
    and `journal-data` to be added. Review
    [`railway config apply`](https://docs.railway.com/cli/config) interactively.
    Stop on unexpected changes, deletions, password resets or public endpoints.
    Verify the PostgreSQL 17 image, the volume mounted at
    `/var/lib/postgresql/data`, the private hostname and the absence of
    public domains and TCP proxies. Record the **existing** volume size in MB
-   as `volumeSizeMB` in the local target so subsequent plans preserve it.
+   as `volumeSizeMB` in the private JSON so subsequent plans preserve it.
    Never apply the bootstrap profile over existing services.
 3. Check database identity and authentication through the administrator
    socket inside the private service.
@@ -168,7 +171,7 @@ from `spikes/mandarin-journal` in the matching operator checkout.
    For trial only, [generate the web domain](https://docs.railway.com/cli/domain)
    with `railway domain --service web --port 8080` and confirm it using
    `railway domain list --service web`. For standard choose a custom hostname.
-   Set the local `profile`, `appImage` and `domain` to the chosen profile,
+   Set the private `profile`, `appImage` and `domain` to the chosen profile,
    full image reference with digest and bare lowercase hostname. Use this
    exact HTTPS origin in the [Clerk setup](RUNBOOK.md).
 5. Outside the checkout prepare private mode 0600 environment files. In
@@ -268,8 +271,7 @@ Check [Trial retention](https://docs.railway.com/pricing/free-plan)
 before relying on that volume for a later session.
 
 Keep the existing trial profile, volume size and domain. For an unchanged
-release keep the pinned app digest. For an update [build one image](#build-one-image)
-and use its digest for both processes.
+release keep the pinned app digest. Resume the same release before [updating](UPDATE.md).
 Review the plan for unexpected changes. Never repeat bootstrap. After
 `down`, `railway redeploy` can fail because there is no active deployment.
 Check status before retrying. In that case, use the prior deployment in
@@ -299,8 +301,5 @@ after enabling. To turn calls off stop all workers and suspend web intake. Keep 
 accounts disabled before restarting in demo mode. Removing credentials
 while a real account is enabled makes the worker fail closed.
 
-For later releases rebuild from the tested revision, set the new image
-digest and inspect the plan. Stop web and worker before any schema change.
-Use the private tunnel and matching checkout for migration, then apply the
-new digest to both services and repeat the checks. Leave credentials,
-placement and the existing volume unchanged.
+For later releases, follow the [one-time setup](UPDATE.md), then run
+`npm run update:hosted` from `spikes/mandarin-journal`.
