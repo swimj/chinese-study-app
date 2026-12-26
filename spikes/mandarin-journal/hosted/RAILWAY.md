@@ -253,8 +253,8 @@ same digest and can finish work.
 3. In **Library** choose **Import reading** and use a public article URL.
    Scroll several paragraphs, choose **Set bookmark** and reopen the
    article on the other device. Pasting text skips the network check.
-4. Switch accounts in the same browser. Check Back and copied links to
-   the first account’s entries and images. Check that a learner cannot
+4. Check that copied links to the first account’s entries and images
+   fail to open for the second account. Check that a learner cannot
    access Model activity, the dictionary tools or developer notes.
 5. Restart web, worker and PostgreSQL separately. After each restart,
    verify both accounts’ saves, images and bookmarks. Check that work

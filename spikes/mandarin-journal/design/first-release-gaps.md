@@ -14,7 +14,7 @@ At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** mea
 - [/server/index.ts](../../../server/index.ts) `createApp` mounts [createClerkRequestAuthentication](../../../server/authentication.ts). Enforce restricted enrollment. The allowlist is optional and [/server/db/identity.ts](../../../server/db/identity.ts) `resolveOrBootstrapExternalLearner` can create accounts. `assertLearnerExists` rejects learners disabled through [/server/db/hosted-operations.ts](../../../server/db/hosted-operations.ts) `setHostedLearnerDisabled`.
 - [public/index.html](../public/index.html), [public/app.js](../public/app.js) `readUi`, `persist` and [public/annotations.js](../public/annotations.js) `createAnnotations` use fixed session-storage keys. B could inherit A’s drafts, attachment IDs and pending actions.
 
-**Next · M** — Package only required files and boot with pinned v1 behind this gate. Scope storage before first render. On switch or sign-out clear old state, cancel sends, ignore late replies and reject stale tabs.
+**Next · M** — Package only required files and boot with pinned v1 behind this gate. Scope storage before first render. On switch or sign-out clear old state, cancel sends and ignore late replies.
 
 ### 2. Isolation — Missing
 
@@ -104,7 +104,7 @@ At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** mea
 ## First two-account hosted test
 
 1. Package the journal and pinned assets behind restricted Clerk access. Keep model dispatch off and use two synthetic accounts.
-2. Bind every request and worker to its learner. Test same-browser switching, Back, stale tabs, sign-out and disablement during a pending save.
+2. Bind every request and worker to its learner. Test account switching, sign-out and disablement during a pending save.
 3. Run concurrent captures with colliding IDs and distinct markers. Swap links and JPEG IDs. Delay saved-text lookup work, inspect stubbed model inputs and verify neither account reads or changes the other.
 4. Exercise provider stop and restart before enabling real calls.
 

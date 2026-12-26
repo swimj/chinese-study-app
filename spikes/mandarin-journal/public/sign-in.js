@@ -10,7 +10,7 @@ const exit = document.getElementById('exit');
 const activeKey = 'mandarin-journal.active-view';
 const controller = new AbortController();
 const { signal } = controller;
-let clerkSession, verification = 0;
+let clerkSession;
 
 function restart() {
   history.replaceState(null, '', '/');
@@ -32,7 +32,6 @@ function closeView(message, { keepDrafts = false, canSignOut = false } = {}) {
   // A late response can only update detached elements. Switching accounts
   // always creates a fresh document, including all of the app's module state.
   if (entrance !== document.body) document.body.replaceWith(entrance);
-  document.documentElement.classList.remove('verifying');
   document.title = 'Mandarin journal';
   showAccess();
   access.append(exit);
@@ -201,7 +200,7 @@ function showPhoto() {
 async function identity() {
   const result = await (await request('/api/view', { signal: AbortSignal.timeout(15000) })).json();
   check();
-  if (!result.view || result.sid !== clerkSession.id || (session && result.view !== session.view)) {
+  if (!result.view || result.sid !== clerkSession.id) {
     closeView('Sign-in changed. Reload to continue.');
     signal.throwIfAborted();
   }
@@ -209,21 +208,6 @@ async function identity() {
 }
 
 function watchSession() {
-  function mask() {
-    verification++;
-    document.documentElement.classList.add('verifying');
-  }
-  async function resume() {
-    if (document.hidden || signal.aborted) return;
-    const attempt = ++verification;
-    try {
-      await identity();
-      if (attempt === verification) document.documentElement.classList.remove('verifying');
-    } catch {
-      if (attempt === verification && !signal.aborted)
-        closeView('Could not verify access. Reload to retry.', { keepDrafts: true });
-    }
-  }
   Clerk.addListener(() => {
     if (!signal.aborted && Clerk.session?.id !== clerkSession.id) closeView('Sign-in changed. Reload to continue.');
   });
@@ -231,14 +215,6 @@ function watchSession() {
     if ((event.key === activeKey || event.key === null) && localStorage.getItem(activeKey) !== session.view)
       closeView('Sign-in changed. Reload to continue.');
   }, { signal });
-  // A frozen document can miss the storage event altogether.
-  document.addEventListener('freeze', mask, { signal });
-  document.addEventListener('resume', resume, { signal });
-  addEventListener('pagehide', mask, { signal });
-  addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-  document.addEventListener('visibilitychange', () => document.hidden ? mask() : resume(), { signal });
-  addEventListener('focus', resume, { signal });
-  if (document.hidden) mask();
 }
 
 async function boot() {

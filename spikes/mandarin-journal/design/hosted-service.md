@@ -185,6 +185,8 @@ of 30, replenishing one per second. Only connection intake shares that limit.
    through that credential independently. Accepted work still runs for its owner.
    Disabling an account increments its generation, fences old workers and
    pauses work until re-enabled. Re-enable only after verifying ownership.
+   Unlikely cases shouldn’t make everyday use slower or worse. When you
+   return to a tab, you see the journal immediately, just as you left it.
    The [browser boundary](../public/sign-in.js) uses a fresh document per
    sign-in, per-view tab drafts, authenticated image bytes and private
    operator modules. Developer notes wait for a server receipt. A learner
