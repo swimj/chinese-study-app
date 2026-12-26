@@ -9,7 +9,7 @@ const identity = account => ({ sid: 'session-' + account, view: 'view-' + accoun
 const clerk = `
   const who = localStorage.getItem('fixture-user');
   window.Clerk = {
-    load: async () => {}, addListener: () => {},
+    load: async () => {}, addListener: listener => { window.notifyClerk = listener; },
     session: who && { id: 'session-' + who, getToken: async () => 'token-' + who },
     signOut: async () => localStorage.removeItem('fixture-user'),
     mountSignUp: (host, options) => {
@@ -220,12 +220,88 @@ test('a returning draft stays in its tab and signing out closes all views before
     expect(await tab.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Ada private');
     await expect(tab.locator('body')).not.toContainText('Private reply');
   }
-  // A frozen page might never observe the storage event from another tab.
-  await page.evaluate(() => document.dispatchEvent(new Event('freeze')));
-  await expect(field).toBeHidden();
+  expect(failures).toEqual([]);
+});
+
+test('tab return and cache restore keep the open Tutor, scroll and draft without rechecking', async ({ page, fixtureURL }) => {
+  const failures = await signIn(page, fixtureURL);
+  await page.locator('#tutor-toggle').click();
+  const field = page.locator('#tutor-draft');
+  const draft = 'Why use 只是 here?\n'.repeat(20);
+  await field.fill(draft);
+  await field.blur();
+  const position = await field.evaluate(el => {
+    el.scrollTop = 40;
+    return el.scrollTop;
+  });
+  expect(position).toBeGreaterThan(0);
+  page.on('request', request => {
+    if (request.isNavigationRequest() || request.url().endsWith('/api/view')) failures.push(request.url());
+  });
+
+  // Headless browsers don't consistently hide background tabs or cache pages.
   await page.evaluate(() => {
-    localStorage.setItem('mandarin-journal.active-view', 'changed');
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    document.dispatchEvent(new Event('freeze'));
+  });
+  expect(await field.isVisible()).toBe(true);
+  await page.evaluate(() => {
     document.dispatchEvent(new Event('resume'));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    window.notifyClerk();
+  });
+  expect(await field.isVisible()).toBe(true);
+  await expect(field).toHaveValue(draft);
+  await expect(field).toHaveJSProperty('scrollTop', position);
+  expect(failures).toEqual([]);
+});
+
+test('returning offline leaves the journal open and a send offers Retry', async ({ page, fixtureURL, context }) => {
+  const failures = await signIn(page, fixtureURL);
+  await page.locator('#tutor-toggle').click();
+  const field = page.locator('#tutor-draft');
+  await field.fill('Why use 只是 here?');
+  const other = await context.newPage();
+  await other.bringToFront();
+  await page.route('**/api/**', route => {
+    if (route.request().url().endsWith('/api/view')) failures.push('Rechecked access offline');
+    return route.abort();
+  });
+  await context.setOffline(true);
+  await page.bringToFront();
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('focus'));
+    window.notifyClerk();
+  });
+  await expect(field).toHaveValue('Why use 只是 here?');
+  await field.press('Enter');
+  await expect(page.locator('#tutor-turn')).toContainText('Retry to recover');
+  await expect(page.locator('#tutor-turn [data-turn-retry]')).toBeEnabled();
+  expect(failures).toEqual([]);
+});
+
+test('the next action after session expiry asks for sign-in', async ({ page, fixtureURL }) => {
+  const failures = await signIn(page, fixtureURL);
+  await page.locator('#stash-question').click();
+  await page.locator('#word-text').fill('Why use 只是 here?');
+  await page.route('**/api/action', route => route.fulfill({ status: 401 }));
+  await page.locator('#word-text').press('Enter');
+  await expect(page.locator('#gate')).toContainText('Reload to sign in again');
+  await expect(page.locator('.journal')).toHaveCount(0);
+  expect(failures).toEqual([]);
+});
+
+test('Clerk reporting a different sign-in closes the journal', async ({ page, fixtureURL }) => {
+  const failures = await signIn(page, fixtureURL);
+  await page.evaluate(() => {
+    Clerk.session = { id: 'session-Bo' };
+    window.notifyClerk();
   });
   await expect(page.locator('#gate')).toContainText('Sign-in changed');
   await expect(page.locator('.journal')).toHaveCount(0);
