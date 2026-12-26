@@ -8,8 +8,12 @@ product direction and which hosted ideas carry forward; the
 [journal interface](spikes/mandarin-journal/DESIGN.md) records its design
 direction and open questions. For Home capture and Tutor reply previews,
 see the [Stash anything design spec](spikes/mandarin-journal/design/stash-anything.md).
-To run or test the
-journal, follow the [journal runbook](spikes/mandarin-journal/RUNBOOK.md) and
+
+For [Journal tests](spikes/mandarin-journal/README.md#where-journal-tests-belong),
+choose the cheapest level that would catch the bug. Use a browser test only
+when the bug depends on the browser or on wiring you can't verify another way.
+
+To run or test the journal, follow the [journal runbook](spikes/mandarin-journal/RUNBOOK.md) and
 use the checkout's fixture by default. Never open Justin's live journal from
 an agent worktree.
 
@@ -166,16 +170,16 @@ remains open.
 Choose checks that establish the requested behavior and cover affected risks.
 Use the [testing map](docs/testing.md) to find focused Node tests and
 [contributor commands](docs/scripts.md#contributor-setup-and-local-checks) to run
-them. Add or update behavior tests where practical. For hosted scheduling or session
+them. Fill gaps in behavior coverage where practical. For hosted scheduling or session
 changes, start with composition and completion coverage. Run compilation/build
 checks for substantial code changes and broader tests when the affected surface
 warrants them. Documentation-only changes need content and link verification.
 
-Verify visual changes in their actual container, including narrow desktop
-panels and enlarged text. Check that text wraps and stays readable. Exercise
-relevant long labels, large values, empty states, expanded disclosures, and
-keyboard access. A build does not establish
-visual correctness; report missing rendered verification.
+Use a real browser to verify visual changes in their actual container, including
+narrow desktop panels and enlarged text. Check that text wraps and stays
+readable. Exercise relevant long labels, large values, empty states, expanded
+disclosures, and keyboard access. This can be a one-time check. Report missing
+rendered verification.
 
 Update owning documentation when a change affects the explanations readers
 need, using the authoring procedure to choose useful detail and scope. Report

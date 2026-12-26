@@ -50,10 +50,12 @@ or learning semantics can require separate controllers; share only the behavior
 whose meaning is actually the same. Explain material duplication in terms of
 those differences, rather than the mere presence of a new backend.
 
-Carry applicable regression scenarios and assertions into the replacement's
-coverage. Adapt fixtures and invocation to the new boundary; preserve expected
-outcomes unless the task authorizes changing them. Where separate implementations
-share a contract, consider running the same behavioral cases against each adapter.
+Preserve coverage of applicable regression risks in the replacement. The test
+level and number of cases can change. For the Mandarin Journal, see
+[where Journal tests belong](../spikes/mandarin-journal/README.md#where-journal-tests-belong).
+Preserve expected outcomes unless the task authorizes changing them. Where
+separate implementations share a contract, consider running the same behavioral
+cases against each adapter.
 Retire obsolete API-specific checks when appropriate, accounting for the behavior
 they protected. A test that only reaches a superseded implementation is evidence
 about that implementation, not its replacement.
@@ -74,8 +76,9 @@ parts correctly, using the testing map's
 Aggregate passing test counts cannot establish that connection.
 
 Keep verification proportional to the change and explicit about its limits.
-A build establishes compilation, while interaction and visual claims need
-rendered verification. Distinguish implementation, test results, publication,
+A build establishes compilation. Verify interaction and visual claims in the
+rendered interface. A manual check can supply that evidence.
+Distinguish implementation, test results, publication,
 deployment, and observed learner behavior in review and handoff evidence. Name
 material gaps so a reviewer can assess what has and has not been established.
 
