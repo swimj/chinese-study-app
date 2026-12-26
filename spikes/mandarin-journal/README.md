@@ -279,6 +279,11 @@ The journal stores UTC ISO timestamps. `day.ts` derives the day keys using the l
 
 Inspect visual changes in a real browser. A one-time check can suffice.
 
+**Expect unrelated changes to merge.** Give tests their own inputs. Tie
+fixtures and assertions to details of the checkout only when the behavior
+requires them. For example, an updater fixture that lists the operator's
+dependencies by hand can break whenever the operator adds an import.
+
 Two examples from [practice-keyboard.spec.mjs](browser-tests/practice-keyboard.spec.mjs)
 
 - **choice labels and keycaps fit with enlarged text** needs real layout to
