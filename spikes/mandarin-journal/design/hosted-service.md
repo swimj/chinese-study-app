@@ -154,6 +154,8 @@ are local only. No local stored format change is required.
    view across tabs. Requests already accepted still run for their owner.
    Disabling an account increments its generation, fences old workers and
    pauses work until re-enabled. Re-enable only after verifying ownership.
+   Unlikely cases shouldn’t make everyday use slower or worse. When you
+   return to a tab, you see the journal immediately, just as you left it.
    The [browser boundary](../public/sign-in.js) uses a fresh document per
    sign-in, per-view tab drafts, authenticated image bytes and private
    operator modules. Developer notes wait for a server receipt. A learner
