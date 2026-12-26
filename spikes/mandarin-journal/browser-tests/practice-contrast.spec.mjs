@@ -8,6 +8,7 @@ fixtureTest('a contrast has its own feedback on both sides of Continue', { tag: 
   const body = page.locator('#practice-body');
   const know = body.getByRole('button', { name: 'I already know this' });
   const advance = body.locator('.teaching-next');
+  await expect(body.locator('.beat-chinese')).toHaveCount(1);
   await expect(know).toBeVisible();
   await advance.click();
   await expect(body.locator('.beat-chinese mark')).toHaveText(['只', '只是']);
@@ -32,14 +33,5 @@ fixtureTest('a contrast has its own feedback on both sides of Continue', { tag: 
   else await page.keyboard.press('k');
   await expect(know).toHaveCount(0);
   await page.reload();
-  await expect(body).not.toContainText('房租');
-});
-
-fixtureTest('the learner can move on from the first example', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL + '/#practice');
-  const body = page.locator('#practice-body');
-  await expect(body.locator('.beat-chinese')).toHaveCount(1);
-  await body.getByRole('button', { name: 'I already know this' }).click();
-  await expect(body.locator('.teaching')).toHaveCount(0);
   await expect(body).not.toContainText('房租');
 });

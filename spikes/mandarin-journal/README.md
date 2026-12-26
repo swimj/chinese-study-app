@@ -286,13 +286,18 @@ fixtures and assertions to details of the checkout only when the behavior
 requires them. For example, an updater fixture that lists the operator's
 dependencies by hand can break whenever the operator adds an import.
 
-Two examples from [practice-keyboard.spec.mjs](browser-tests/practice-keyboard.spec.mjs)
+Practice illustrates how to split the checks across those levels.
 
-- **choice labels and keycaps fit with enlarged text** needs real layout to
-  detect overflow.
-- For the three **P activates** cases, keep one browser check that pressing P
-  focuses the answer field. Test the labels and requests in Node. Only
-  **Try again** should send `continue: true`.
+- [Practice controls in Node](practice-ui.test.mjs) load the real page code
+  and check the label and request for each P button. Only **Try again**
+  should send `continue: true`.
+- [Practice by keyboard](browser-tests/practice-keyboard.spec.mjs) presses P
+  once to check that focus reaches the answer field. It also checks that
+  choice labels and keycaps fit with enlarged text.
+- [Session tests](session.test.ts) reopen the journal for every refresh
+  outcome and check how the later recall is graded. The
+  [browser journey](browser-tests/practice-refresh.spec.mjs) checks focus,
+  touch and returning from a saved answer after reload.
 
 **Each test must earn its place.** Keep unstable or high-value behavior
 covered. Drop redundant checks of stable behavior. Nearby tests don't dictate
@@ -303,7 +308,8 @@ Deleting tests is normal upkeep. When adding a browser test, look for older
 ones nearby to merge or delete. Say what went and why in the PR.
 
 **Aim for five minutes for the whole browser CI job.** The run summary
-shows elapsed time and test count. Going over triggers a warning and leaves
+shows elapsed time and test count. The **Report browser budget** step lists
+individual tests from slowest to fastest. Going over triggers a warning and leaves
 the PR unblocked. First merge, move or delete redundant checks. If the
 remaining coverage is essential, explain why in the PR and take the extra
 time. Consider splitting into parallel suites only after that review.

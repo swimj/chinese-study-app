@@ -1,5 +1,5 @@
-import { expect } from '@playwright/test';
-import { fixtureTest as test } from './isolated-fixture.mjs';
+import { expect, test } from '@playwright/test';
+import { fixtureTest } from './isolated-fixture.mjs';
 
 // Hold each response until we've inspected the previous paint. The excerpt
 // arrives in a separate request and used to move Home a second time.
@@ -41,13 +41,13 @@ async function snapshot(page, selectors) {
 }
 
 for (const [width, height] of [[1440, 900], [390, 844]]) {
-  test('Home fills its first layout at ' + width + '×' + height, async ({ page, fixtureURL }, info) => {
+  test('Home fills its first layout at ' + width + '×' + height, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     const start = await hold(page, '**/app.js');
     const load = await hold(page, '**/api/state');
     const preview = await hold(page, /\/api\/reading\/.*\?preview=/);
     const requested = page.waitForRequest('**/api/state');
-    await page.goto(fixtureURL, { waitUntil: 'commit' });
+    await page.goto('/', { waitUntil: 'commit' });
     await expect(page.locator('#chat-rail')).toBeVisible();
     await expect(page.locator('.masthead')).toBeHidden();
     const checkShell = await snapshot(page, home);
@@ -68,34 +68,35 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await checkLoading();
     await page.screenshot({ path: info.outputPath('loaded.png'), fullPage: true });
   });
-
-  for (const [view, controls, ready] of [
-    ['practice', ['.room-home', 'h1'], '#practice-body .prompt'],
-    ['read', ['.reader-home', '.reader-return'], '#room-actions button'],
-    ['chat', ['.room-home', 'h1', '.thread-tools'], '#chat-form'],
-    ['scrapbook', ['.room-home', 'h1'], '.scrap'],
-  ]) {
-    test(view + ' controls stay put at ' + width + '×' + height, async ({ page, fixtureURL }, info) => {
-      await page.setViewportSize({ width, height });
-      const load = await hold(page, '**/api/state');
-      await page.goto(fixtureURL + '/#' + view);
-      const room = '[data-page="' + view + '"] ';
-      await expect(page.locator(room + controls[0])).toBeVisible();
-      await expect(page.locator(room + ready).first()).toBeHidden();
-      const check = await snapshot(page, [...rail, ...controls.map(selector => room + selector)]);
-      await page.screenshot({ path: info.outputPath(view + '-loading.png') });
-      load();
-      await expect(page.locator(room + ready).first()).toBeVisible();
-      await check();
-      await page.screenshot({ path: info.outputPath(view + '-loaded.png') });
-    });
-  }
 }
 
-test('Home keeps its frame through a failed load and Retry', async ({ page, fixtureURL }) => {
+// Sample each room's controls once. Home above checks the shared rail at both widths.
+for (const [view, width, height, controls, ready] of [
+  ['practice', 390, 844, ['.room-home', 'h1'], '#practice-body .prompt'],
+  ['read', 390, 844, ['.reader-home', '.reader-return'], '#room-actions button'],
+  ['chat', 1440, 900, ['.room-home', 'h1', '.thread-tools'], '#chat-form'],
+  ['scrapbook', 1440, 900, ['.room-home', 'h1'], '.scrap'],
+]) {
+  test(view + ' controls stay put at ' + width + '×' + height, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    const load = await hold(page, '**/api/state');
+    await page.goto('/#' + view);
+    const room = '[data-page="' + view + '"] ';
+    await expect(page.locator(room + controls[0])).toBeVisible();
+    await expect(page.locator(room + ready).first()).toBeHidden();
+    const check = await snapshot(page, [...rail, ...controls.map(selector => room + selector)]);
+    await page.screenshot({ path: info.outputPath(view + '-loading.png') });
+    load();
+    await expect(page.locator(room + ready).first()).toBeVisible();
+    await check();
+    await page.screenshot({ path: info.outputPath(view + '-loaded.png') });
+  });
+}
+
+test('Home keeps its frame through a failed load and Retry', async ({ page }) => {
   await page.route('**/api/state', route =>
     route.fulfill({ status: 503, json: { error: 'Try again later.' } }), { times: 1 });
-  await page.goto(fixtureURL);
+  await page.goto('/');
   await expect(page.getByRole('alert')).toContainText('Try again later.');
   const frame = await page.locator('.capture').boundingBox();
   await page.getByRole('button', { name: 'Retry' }).click();
@@ -104,7 +105,7 @@ test('Home keeps its frame through a failed load and Retry', async ({ page, fixt
   expect(await page.locator('.capture').boundingBox()).toEqual(frame);
 });
 
-test('Long offers and empty rooms share the same slots on a phone', async ({ page, fixtureURL }) => {
+fixtureTest('Long offers and empty rooms share the same slots on a phone', async ({ page, fixtureURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const empty of [false, true]) {
     const gate = Promise.withResolvers();
@@ -148,15 +149,14 @@ test('Long offers and empty rooms share the same slots on a phone', async ({ pag
   }
 });
 
-test('A returning tab opens with the Tutor column and waits for the right draft controls', async ({ page, fixtureURL, isMobile }) => {
-  test.skip(isMobile, 'Desktop Tutor column');
+test('A returning tab opens with the Tutor column and waits for the right draft controls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({
     tutorOpen: true, stashHome: false, stashKind: 'word', wordDraft: '值得', chatDrafts: { closed: '明天呢？' },
   })));
   const start = await hold(page, '**/app.js');
   const load = await hold(page, '**/api/state');
-  await page.goto(fixtureURL, { waitUntil: 'commit' });
+  await page.goto('/', { waitUntil: 'commit' });
   await expect(page.locator('#tutor')).toBeVisible();
   await expect(page.locator('#stash-choices')).toBeHidden();
   await expect(page.locator('#new-quick-chat')).toBeHidden();

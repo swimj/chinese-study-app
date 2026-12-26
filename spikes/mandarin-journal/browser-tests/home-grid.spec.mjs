@@ -28,8 +28,8 @@ test('Home keeps the four room entrances together as the grid narrows', async ({
   await expect(page.locator('.scrap:focus')).toBeVisible();
 });
 
-test('narrow or short windows scroll the page for long Stash flows', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL);
+test('narrow or short windows scroll the page for long Stash flows', async ({ page }) => {
+  await page.goto('/');
   await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
   await page.locator('#stash-phrase').click();
   await page.locator('#word-text').fill('我昨天有去超市');
@@ -63,85 +63,87 @@ async function expectHomeFits(page, initialFrame) {
   return layout.frame;
 }
 
-for (const [width, height] of [[1024, 768], [1440, 900]]) {
-  test(`Home keeps the Stash frame fixed above the chat bar at ${width}×${height}`, async ({ page, fixtureURL, isMobile }, info) => {
-    test.skip(isMobile, 'Desktop Home layout');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.setViewportSize({ width, height });
-    await page.goto(fixtureURL);
-    await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
-    const frame = await expectHomeFits(page);
-    await page.screenshot({ path: info.outputPath('home.png') });
+test('Stash stays above the chat bar at the smallest fixed Home layout', async ({ page, fixtureURL }, info) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(fixtureURL);
+  await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
+  const frame = await expectHomeFits(page);
+  await page.screenshot({ path: info.outputPath('home.png') });
 
-    const back = page.locator('#stash-back');
-    for (const kind of ['word', 'question', 'anything']) {
-      const choice = page.locator('#stash-' + kind);
-      await choice.press('Enter');
-      await expect(page.locator('#word-text')).toBeFocused();
+  const back = page.locator('#stash-back');
+  for (const kind of ['word', 'question', 'anything']) {
+    const choice = page.locator('#stash-' + kind);
+    await choice.press('Enter');
+    await expect(page.locator('#word-text')).toBeFocused();
+    await expectHomeFits(page, frame);
+    if (kind === 'anything') {
+      await page.locator('#word-text').fill('竟然');
+      await page.locator('#word-next').click();
+      await expect(page.locator('#word-context')).toBeFocused();
       await expectHomeFits(page, frame);
-      if (kind === 'anything') {
-        await page.locator('#word-text').fill('竟然');
-        await page.locator('#word-next').click();
-        await expect(page.locator('#word-context')).toBeFocused();
-        await expectHomeFits(page, frame);
-        await back.click();
-        await page.locator('#word-text').clear();
-      }
       await back.click();
-      await expect(choice).toBeFocused();
-      await expectHomeFits(page, frame);
+      await page.locator('#word-text').clear();
     }
-
-    await page.locator('#stash-phrase').press('Enter');
-    await page.locator('#word-text').fill('我昨天有去超市');
-    await expectHomeFits(page, frame);
-    await page.locator('#capture-submit').click();
-    await expect(page.locator('#stash-suggestion')).toBeVisible();
-    await expectHomeFits(page, frame);
-    await page.screenshot({ path: info.outputPath('guide.png') });
-    await page.getByText('Check my understanding').click();
-    await expect(page.locator('#stash-response')).toBeFocused();
-    await expectHomeFits(page, frame);
     await back.click();
-    await expect(page.locator('#stash-actions')).toBeVisible();
+    await expect(choice).toBeFocused();
     await expectHomeFits(page, frame);
-    await back.click();
-    await expectHomeFits(page, frame);
-    await page.locator('#stash-keep').click();
-    await expect(page.locator('#stash-receipt a')).toBeVisible();
-    await expectHomeFits(page, frame);
-    await back.click();
-    await expect(page.locator('#stash-phrase')).toBeFocused();
-    await expectHomeFits(page, frame);
-  });
+  }
 
-  test(`a tall photo scrolls inside Stash at ${width}×${height}`, async ({ page, fixtureURL, isMobile }, info) => {
-    test.skip(isMobile, 'Desktop Home layout');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.setViewportSize({ width, height });
-    await page.goto(fixtureURL);
-    await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
-    const frame = await expectHomeFits(page);
-    const chooser = page.waitForEvent('filechooser');
-    await page.locator('#stash-photo').press('Enter');
-    await (await chooser).setFiles('test/river-postcard.jpg');
-    await expect(page.locator('.photo-point')).toBeVisible();
-    await expectHomeFits(page, frame);
-    await page.locator('.photo-point').press('Enter');
-    await expect(page.locator('.photo-mark')).toBeVisible();
-    await page.screenshot({ path: info.outputPath('photo.png') });
-    await page.locator('#stash-back').click();
-    await expect(page.locator('#stash-photo')).toBeFocused();
-    await expectHomeFits(page, frame);
-    await page.locator('#stash-photo').press('Enter');
-    await expect(page.locator('.photo-mark')).toBeVisible();
-    await expectHomeFits(page, frame);
+  await page.locator('#stash-phrase').press('Enter');
+  await page.locator('#word-text').fill('我昨天有去超市');
+  await expectHomeFits(page, frame);
+  await page.locator('#capture-submit').click();
+  await expect(page.locator('#stash-suggestion')).toBeVisible();
+  await expectHomeFits(page, frame);
+  await page.screenshot({ path: info.outputPath('guide.png') });
+  await page.getByText('Check my understanding').click();
+  await expect(page.locator('#stash-response')).toBeFocused();
+  await expectHomeFits(page, frame);
+  await back.click();
+  await expect(page.locator('#stash-actions')).toBeVisible();
+  await expectHomeFits(page, frame);
+  await back.click();
+  await expectHomeFits(page, frame);
+  await page.locator('#stash-keep').click();
+  const receipt = page.locator('#stash-receipt a');
+  await expect(receipt).toBeVisible();
+  await expect(page.locator('#tutor')).toBeHidden();
+  await expectHomeFits(page, frame);
+  await back.click();
+  await expect(page.locator('#stash-phrase')).toBeFocused();
+  await expectHomeFits(page, frame);
+  await receipt.click();
+  await expect(page.locator('.scrap:focus')).toContainText('我昨天有去超市');
+});
 
-    await page.addStyleTag({ content: ':root { font-size: 125% }' });
-    await page.locator('#capture-submit').focus();
-    await expect(page.locator('#capture-submit')).toBeInViewport({ ratio: 1 });
-    expect(await page.locator('.capture-body').evaluate(body => body.scrollTop)).toBeGreaterThan(0);
-    await expectHomeFits(page);
-    await page.screenshot({ path: info.outputPath('photo-actions.png') });
-  });
-}
+test('a tall photo scrolls inside Stash even with enlarged text', async ({ page, fixtureURL }, info) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(fixtureURL);
+  await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
+  const frame = await expectHomeFits(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#stash-photo').press('Enter');
+  await (await chooser).setFiles('test/river-postcard.jpg');
+  await expect(page.locator('.photo-point')).toBeVisible();
+  await expectHomeFits(page, frame);
+  await page.locator('.photo-point').press('Enter');
+  await expect(page.locator('.photo-mark')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('photo.png') });
+  await page.locator('#stash-back').click();
+  await expect(page.locator('#stash-photo')).toBeFocused();
+  await expectHomeFits(page, frame);
+  await page.locator('#stash-photo').press('Enter');
+  await expect(page.locator('.photo-mark')).toBeVisible();
+  await expectHomeFits(page, frame);
+
+  await page.addStyleTag({ content: ':root { font-size: 125% }' });
+  await page.locator('#capture-submit').focus();
+  await expect(page.locator('#capture-submit')).toBeInViewport({ ratio: 1 });
+  expect(await page.locator('.capture-body').evaluate(body => body.scrollTop)).toBeGreaterThan(0);
+  await expectHomeFits(page);
+  await page.screenshot({ path: info.outputPath('photo-actions.png') });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectHomeFits(page);
+});

@@ -58,7 +58,7 @@ fixtureTest('translation is optional, preserves the draft and follows the attemp
   await expect(history.getByRole('button', { name: /translation/ })).toHaveCount(0);
 });
 
-fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit the saved answer', async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit the saved answer', { tag: '@webkit-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   const read = async () => (await page.request.get(fixtureURL + '/api/state')).json();
   const prompt = page.locator('#practice-body .prompt');
   const field = page.locator('#practice-body input');

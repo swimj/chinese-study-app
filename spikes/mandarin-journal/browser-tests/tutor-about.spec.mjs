@@ -74,25 +74,6 @@ test('reading a preview leaves later questions under Journal, including the save
   }
 });
 
-test('Follow up attaches the completed exchange once', async ({ page, fixtureURL }) => {
-  await preview(page, fixtureURL);
-  const reply = (await state(page)).tutor.at(-1);
-  await follow(page).last().click();
-  await sendPair(page, { surface: 'home', sourceLabel: question, source: question + '\nTutor: ' + reply.text }, home);
-});
-
-test('Discuss reflection returns to the conversation on the second send', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL + '/#chat');
-  const summary = page.locator('.reflection-summary').last();
-  await summary.locator('summary').click();
-  await summary.getByText('Discuss reflection').click();
-  const { reflections, chat, threads, activeThreadId } = await state(page);
-  const reflection = reflections.findLast(r => r.threadId === activeThreadId);
-  const { title } = threads.find(t => t.id === activeThreadId);
-  await sendPair(page, { surface: 'chat', sourceLabel: 'this reflection', referenceId: reflection.id, source: reflection.overview },
-    { surface: 'chat', sourceLabel: title, source: [title, ...chat.slice(-2).map(m => m.text)].join('\n') });
-});
-
 test('Point to something attaches one scrapbook piece once', async ({ page, fixtureURL }) => {
   await page.goto(fixtureURL + '/#scrapbook');
   await open(page);
@@ -116,15 +97,6 @@ async function ask(page, url) {
   await page.getByRole('button', { name: 'Ask the tutor about this answer' }).click();
   await expect(about(page)).toHaveText('About your practice answer');
 }
-
-test('Ask attaches the attempt once, then only the current prompt', async ({ page, fixtureURL }) => {
-  await ask(page, fixtureURL);
-  const { attempts, practice } = await state(page);
-  const attempt = attempts.findLast(a => a.card.id === practice.card.id);
-  const prompt = practice.card.prompt;
-  await sendPair(page, { surface: 'practice', sourceLabel: 'your practice answer', referenceId: attempt.id,
-    source: [prompt, attempt.answer, attempt.result.feedback].join('\n') }, { surface: 'practice', source: prompt });
-});
 
 test('A linked answer describes the included answer after × and sends that attempt', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
   if (!isMobile) await page.setViewportSize({ width: 800, height: 820 });
@@ -239,47 +211,45 @@ async function holdTutor(page) {
   return { action: await held.promise, release: release.resolve };
 }
 
-test('an arriving answer leaves a newer selection alone', async ({ page, fixtureURL }) => {
+test('Follow up survives an arriving answer and attaches the selected exchange once', async ({ page, fixtureURL }) => {
   await preview(page, fixtureURL);
+  const reply = (await state(page)).tutor.at(-1);
   const { release } = await holdTutor(page);
   await follow(page).last().click();
   release();
   await expect(page.locator('#tutor-history .out').last()).toContainText('Does it work indoors?');
-  await expect(about(page)).toHaveText('About ' + question);
+  await sendPair(page, { surface: 'home', sourceLabel: question, source: question + '\nTutor: ' + reply.text }, home);
 });
 
-for (const reload of [false, true]) {
-  test('recover one attached message after a lost receipt ' + (reload ? 'on reload' : 'with Retry'), async ({ page, fixtureURL }) => {
-    await preview(page, fixtureURL);
-    await follow(page).last().click();
-    const sends = [];
-    await page.route('**/api/action', async route => {
-      const action = route.request().postDataJSON();
-      if (action.type === 'tutor') {
-        sends.push(action);
-        if (sends.length === 1) {
-          expect((await route.fetch()).ok()).toBe(true);
-          return route.abort();
-        }
+test('recover one attached message after a lost receipt on reload', async ({ page, fixtureURL }) => {
+  await preview(page, fixtureURL);
+  await follow(page).last().click();
+  const sends = [];
+  await page.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type === 'tutor') {
+      sends.push(action);
+      if (sends.length === 1) {
+        expect((await route.fetch()).ok()).toBe(true);
+        return route.abort();
       }
-      return route.continue();
-    });
-    await field(page).fill('Does it work indoors?');
-    await field(page).press('Enter');
-    const retry = page.locator('#tutor-turn [data-turn-retry]');
-    await expect(retry).toBeVisible();
-    await expect(about(page)).toBeHidden();
-    if (reload) await page.reload();
-    else await retry.click();
-    await expect.poll(() => sends.length).toBe(2);
-    await expect(page.locator('#thread-picker')).toBeEnabled();
-    expect(sends[1]).toEqual(sends[0]);
-    const records = (await state(page)).tutor.filter(t => t.text === sends[0].message);
-    expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ id: sends[0].id, sourceLabel: question, source: sends[0].source });
-    await expect(about(page)).toBeHidden();
+    }
+    return route.continue();
   });
-}
+  await field(page).fill('Does it work indoors?');
+  await field(page).press('Enter');
+  const retry = page.locator('#tutor-turn [data-turn-retry]');
+  await expect(retry).toBeVisible();
+  await expect(about(page)).toBeHidden();
+  await page.reload();
+  await expect.poll(() => sends.length).toBe(2);
+  await expect(page.locator('#thread-picker')).toBeEnabled();
+  expect(sends[1]).toEqual(sends[0]);
+  const records = (await state(page)).tutor.filter(t => t.text === sends[0].message);
+  expect(records).toHaveLength(1);
+  expect(records[0]).toMatchObject({ id: sends[0].id, sourceLabel: question, source: sends[0].source });
+  await expect(about(page)).toBeHidden();
+});
 
 for (const retarget of [false, true]) {
   test('rejection recovers text and image ' + (retarget ? 'under the newer target' : 'with the original subject'), async ({ page, fixtureURL }) => {

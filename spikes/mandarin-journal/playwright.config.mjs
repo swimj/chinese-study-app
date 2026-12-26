@@ -24,11 +24,7 @@ export default defineConfig({
     } },
     {
       name: 'webkit-phone',
-      grep: [
-        /@webkit-phone\b/,
-        // #908 is on main but absent from the stack base. Opt in just its touch selection journey.
-        /practice-cloze\.spec\.mjs keep a phrase or ask about it without leaving a draft, then revisit the saved answer$/,
-      ],
+      grep: /@webkit-phone\b/,
       use: { ...devices['iPhone 13'], browserName: 'webkit' },
     },
   ],
