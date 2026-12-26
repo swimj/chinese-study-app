@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import { assetFor, operatorOnly } from '../assets.ts';
-import { journalResponse } from '../http-response.ts';
+import { journalResponse, jsonBodyLimit, jsonTooLarge } from '../http-response.ts';
 import type { PoolClient } from 'pg';
+import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../extension-import.ts';
 import { learningMomentPath, learningMomentRequest } from '../external-learning-moment.ts';
 import { authenticate, authenticateConnection, InvalidToken } from './auth.ts';
 import { browserConfig, start, webAddress } from './config.ts';
@@ -15,7 +16,6 @@ import { AccessDenied, scoped, type RequestScope } from './storage/transaction.t
 
 const config = browserConfig();
 const address = webAddress();
-const maxBody = 1024 * 1024;
 const { pool } = await start('web');
 const asset = (name: string) => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
 const shell = asset('sign-in.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
@@ -108,9 +108,13 @@ function permitted(method: string | undefined, path: string) {
 
 function parseJson(payload: Buffer): unknown {
   try {
-    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload));
-    // PostgreSQL text cannot represent NUL.
-    if (!JSON.stringify(value).includes('\\u0000')) return value;
+    // PostgreSQL cannot store NUL or lone surrogates. Check decoded strings
+    // at every depth so an article can still quote the literal text "\u0000".
+    const invalid = /[\u0000\uD800-\uDFFF]/u;
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload), (key, value: unknown) => {
+      if (invalid.test(key) || (typeof value === 'string' && invalid.test(value))) throw new SyntaxError();
+      return value;
+    });
   } catch { /* Invalid JSON or encoding. */ }
 }
 
@@ -124,6 +128,15 @@ async function readBody(req: IncomingMessage, limit: number) {
   return Buffer.concat(chunks, size);
 }
 
+// Only these exact POSTs bypass the browser origin check. The server
+// selects the required grant. Neither route accepts a browser session.
+function connectionOperation(req: IncomingMessage) {
+  if (req.method !== 'POST') return;
+  if (req.url === learningMomentPath && req.headers.origin === undefined) return 'save_learning_moment';
+  if (req.url === extensionImportPath && req.headersDistinct.origin?.length === 1 &&
+      chromeExtensionOrigin.test(req.headersDistinct.origin[0])) return 'import_article';
+}
+
 async function route(req: IncomingMessage, res: ServerResponse) {
   const send = (status: number, data: string | Buffer = '', type = 'text/plain') => {
     if (!data && status === 400) {
@@ -135,7 +148,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.end(data);
   };
   const url = req.url ?? '', path = url.split('?')[0];
-  const intake = req.method === 'POST' && url === learningMomentPath && req.headers.origin === undefined;
+  const intake = connectionOperation(req);
   const probe = address.host === '::' && req.method === 'GET' && url === '/health' &&
     req.headers.host === 'healthcheck.railway.app';
   if (req.headersDistinct.host?.length !== 1 ||
@@ -145,27 +158,24 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (intake) {
     // No browser fallback and no caller-selected headers, query or scope.
     try {
-      const access = await authenticateConnection(pool, 'save_learning_moment', req.headersDistinct.authorization);
+      const access = await authenticateConnection(pool, intake, req.headersDistinct.authorization);
       if (['x-journal-session', 'x-journal-view', 'x-learner-id', 'x-journal-learner'].some(name => name in req.headers))
         return send(400);
       if (req.headersDistinct['content-type']?.length !== 1 ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415);
-      const limit = 64 * 1024;
-      if (length > limit) return send(413);
-      const payload = await readBody(req, limit);
-      if (!payload) return send(413);
-      const moment = learningMomentRequest.safeParse(parseJson(payload));
-      // Escaped lone surrogates survive JSON.parse but cannot be written
-      // to PostgreSQL text. Reject them before the request becomes durable.
-      if (!moment.success || Object.values(moment.data).flat().some(value =>
-        typeof value === 'string' && /[\uD800-\uDFFF]/u.test(value))) return send(400);
-      return await enqueue(req, res, access, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify(moment.data)));
+      const article = intake === 'import_article';
+      const limit = article ? jsonBodyLimit : 64 * 1024;
+      const payload = length > limit ? undefined : await readBody(req, limit);
+      if (!payload) return article ? send(413, JSON.stringify({ error: jsonTooLarge }), 'application/json') : send(413);
+      const input = (article ? extensionImport : learningMomentRequest).safeParse(parseJson(payload));
+      if (!input.success) return send(400);
+      return await enqueue(req, res, access, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify(input.data)));
     } catch (error) {
       if (error instanceof AccessDenied || error instanceof InvalidToken) return send(401);
       throw error;
     }
   }
-  if (length > maxBody) return send(413);
+  if (length > jsonBodyLimit) return send(413);
   if ((req.method !== 'POST' || path === '/api/sign-out') &&
       (req.headers['transfer-encoding'] || length > 0)) return send(400);
   if (req.method === 'GET') {
@@ -205,7 +215,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (Buffer.isBuffer(result.body)) return send(200,result.body,'image/jpeg');
     return journalResponse(req,res,performance.now()).json(result.status,result.body);
   }
-  const payload = await readBody(req, maxBody);
+  const payload = await readBody(req, jsonBodyLimit);
   if (!payload) return send(413);
   // Persist only the fields consumed by the common handler. No credentials,
   // client-supplied scope, forwarding headers or session tokens enter jobs.

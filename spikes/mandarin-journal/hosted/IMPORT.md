@@ -148,6 +148,10 @@ plausible typed alternative outside the accepted forms. Verify the attempt's
 Automatic credit, fallback grades and background comparisons do not count.
 Keep journal content, identifiers and provider traces private.
 
+If you import readings from Chrome, [create an article connection](RUNBOOK.md#connect-chrome)
+and [switch the extension](../RUNBOOK.md#send-a-reading-from-chrome) to the
+hosted address. Leave the local server stopped.
+
 To verify a newly submitted answer without displaying it, run this in
 the private migrator session immediately after the grade appears, before
 answering another card. Use the verified learner ID from above.

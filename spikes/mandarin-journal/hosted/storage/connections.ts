@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { newConnectionToken, tokenHash } from '../../connection-token.ts';
 import { AccessDenied, transaction, verifiedRequest, type Identity } from './transaction.ts';
 
-export type Operation = 'save_learning_moment';
+export type Operation = 'save_learning_moment' | 'import_article';
 
 export function createConnection(pool: Pool, learner: string, operation: Operation) {
   return transaction(pool, async db => {

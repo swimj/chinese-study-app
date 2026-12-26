@@ -156,6 +156,39 @@ Use the Journal's Sign out button for a shared browser. Revoking in Clerk
 alone may leave an issued token valid until expiry. Disable the Journal
 binding to cut access immediately.
 
+## Connect Chrome
+
+Use the matching checkout in `spikes/mandarin-journal` and the
+[private operator tunnel](#create-or-suspend-an-account). Set `DEST` to the
+verified, enabled learner’s Journal UUID. In a private terminal create a
+connection for this Chrome profile.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection create "$DEST" import_article
+```
+
+Keep the connection ID for revocation. The next line shows the token once.
+Keep it out of shell commands, logs and chat. Close the tunnel.
+[Pair Chrome](../RUNBOOK.md#send-a-reading-from-chrome) with the exact
+`JOURNAL_ORIGIN` and that token, then clear the clipboard. When switching
+from local study, leave the local Journal stopped. Try a short passage
+and open it while signed in as the intended learner.
+
+**Replace or revoke.** For rotation, create a new article connection,
+replace the saved token in Chrome and test an import. Revoke the old ID.
+If a token may have leaked, revoke it first. Reopen the operator tunnel,
+list the learner’s connections and set `CONNECTION` to the relevant
+`import_article` ID. Close the tunnel when done.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection list "$DEST"
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection revoke "$DEST" "$CONNECTION"
+```
+
+To retire the pairing, also choose **Disconnect** in the extension settings.
+Revocation blocks new imports and replies on that token. A queued import
+can still finish for its owner. Other connections and sign-in stay active.
+
 ## Connect ChatGPT from the Mini
 
 Keep the existing ChatGPT plugin and OpenAI tunnel. Leave the local Journal

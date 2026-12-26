@@ -93,16 +93,26 @@ sidecar, and compares the result before committing. A matching retry
 only verifies. Enablement ends the comparison window. Review the
 [exclusion list](../hosted/IMPORT.md#what-the-inventory-covers) before a
 switch. Automatic Wikimedia pictures are excluded. Learner screenshots
-and previously imported notes remain. Extension import stays local.
+and previously imported notes remain.
 No local stored format change is required.
 
 ## Ownership and delivery
 
-For [ChatGPT saves](../hosted/RUNBOOK.md#connect-chatgpt-from-the-mini),
-the Mini sends a bearer token to exactly `POST /api/tutor-mcp/moments`
-without a browser origin. Web accepts at most 64 KiB and checks the strict
-[capture schema](../external-learning-moment.ts) before queueing. The
-[operator](../hosted/operator.ts) issues 32 random bytes per connection.
+Web accepts two connection operations. Each requires its own bearer token
+and an exact POST path without a query. Browser sign-in cannot authorize either.
+
+| Client | Operation | Path | Origin | JSON limit |
+| --- | --- | --- | --- | --- |
+| [ChatGPT via the Mini](../hosted/RUNBOOK.md#connect-chatgpt-from-the-mini) | `save_learning_moment` | `/api/tutor-mcp/moments` | Absent | 64 KiB |
+| [Chrome extension](../hosted/RUNBOOK.md#connect-chrome) | `import_article` | `/api/extension/import` | `chrome-extension://` plus a Chrome extension ID | 1 MiB |
+
+The extension requests optional HTTPS access to the paired host. Its popup
+can POST directly without preflight or CORS headers. The origin check keeps
+ordinary pages out. Clients outside Chrome can forge the origin, so the
+token authenticates every import. The [extension](../extension/journal.js)
+omits cookies and refuses redirects.
+
+The [operator](../hosted/operator.ts) issues 32 random bytes per connection.
 Only the SHA-256 digest reaches PostgreSQL. The
 [resolver](../hosted/storage/migrations/005_connections.sql) matches the
 digest and the operation selected by web to one enabled learner. Web cannot
@@ -120,8 +130,9 @@ of 30, replenishing one per second. Only connection intake shares that limit.
    result or starts streaming. Request IDs, fields and attachments come
    from the caller. Account selection always comes from the binding.
    For a connection, web rechecks the binding under lock in this transaction
-   and on each reply check. Only the validated note and JSON content type
-   accompany the route. Browser jobs retain selected headers. Notifications
+   and on each reply check. Only the validated [note](../external-learning-moment.ts)
+   or [article](../extension-import.ts) and JSON content type accompany
+   the route. Browser jobs retain selected headers. Notifications
    wake the worker. A one-second scan covers missed notifications and
    scheduled work.
 3. A worker claims the learner under lock with a renewable four-second
@@ -149,6 +160,9 @@ of 30, replenishing one per second. Only connection intake shares that limit.
    receipts last beyond delivery. A retry with the same action ID reuses
    its receipt. A fresh ChatGPT tool call gets a new ID and the usual
    [similarity check](architecture/tutor.md#from-chatgpt-to-an-external-tutor-note).
+   Chrome retries reuse the same reading when the source URL (ignoring
+   the fragment), normalized paragraphs and heading markers match. Changing
+   only the page title preserves the original reading and its annotations.
    Repeated uploads use content IDs. A deliberate new lookup carries
    a fresh ID. Accepted URL previews use the exact reviewed snapshot.
    Idle cleanup removes day-old previews when the queue is clear.
