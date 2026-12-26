@@ -15,7 +15,7 @@ import { ReadingConflict } from './reading.ts';
 import { ZodError, type z } from 'zod';
 import { actionSchema, engine, isQuickPracticeAction, JournalConflict, openJournal } from './journal.ts';
 import { extensionAuthorized, extensionImport } from './extension-import.ts';
-import { learningMomentRequest } from './external-learning-moment.ts';
+import { learningMomentPath, learningMomentRequest } from './external-learning-moment.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { dictionaryPage } from './reader-catalog-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
@@ -134,6 +134,7 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
   };
   try {
     const route = req.url?.split('?')[0] ?? '';
+    const intake = req.method === 'POST' && req.url === learningMomentPath;
     if (typeof storage === 'string') {
       if (!local) throw new Error('Missing local access configuration');
       const { requestOrigins, port } = local;
@@ -147,19 +148,7 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         await json(reply.status, reply.body);
         return;
       }
-      if (req.method === 'POST' && req.url === '/api/tutor-mcp/moments') {
-        // The tunnel's stdio adapter calls the local journal directly.
-        if (!direct)
-          throw new RequestError(403, 'Tutor intake requires a direct loopback request.');
-        if (req.headers['content-type']?.split(';')[0] !== 'application/json')
-          throw new RequestError(415, 'Expected JSON.');
-        const moment = learningMomentRequest.parse(await body(req));
-        await activity.action(actionLabels.externalLearningMoment, moment.id, async () => {
-          await journal.act({ type: 'externalLearningMoment', ...moment });
-        });
-        await json(200, { id: moment.id });
-        return;
-      }
+      if (intake && !direct) throw new RequestError(403, 'Tutor intake requires a direct loopback request.');
       if (req.method === 'POST' && req.url === '/api/extension/import') {
         if (!extensionAuthorized(req.headers.origin, req.headers.authorization))
           throw new RequestError(403, 'Extension import denied. Check the pairing token.');
@@ -181,6 +170,17 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         return;
       }
     } else if (operatorOnly(route) && !notes) throw new RequestError(404, 'Page not found.');
+    // Hosted requests reach this path only through web's connection check.
+    if (intake) {
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json')
+        throw new RequestError(415, 'Expected JSON.');
+      const moment = learningMomentRequest.parse(await body(req));
+      await activity.action(actionLabels.externalLearningMoment, moment.id, async () => {
+        await journal.act({ type: 'externalLearningMoment', ...moment });
+      });
+      await json(200, { id: moment.id });
+      return;
+    }
     if (notes && route === '/api/dev-notes') {
       if (req.method === 'GET') {
         const after = new URL(req.url!, 'http://localhost').searchParams.get('after') ?? '0';

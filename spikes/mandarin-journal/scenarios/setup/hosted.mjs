@@ -173,6 +173,7 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
   const app = await account('A');
   return {
     ...app, pools, ids, token, account, openPage, calls: models.calls,
+    get origin() { return origin; },
     secondWorker: () => launch('run-worker'),
     async restart(which = 'both') {
       const all = which === 'both';

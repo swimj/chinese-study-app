@@ -5,12 +5,14 @@ unsetopt XTRACE VERBOSE
 cd -- "${0:A:h}"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mandarin-journal"
 credentials="$config_dir/tutor-tunnel.credentials"
+hosted="$config_dir/tutor-hosted.credentials"
+mode=${1:-}
 
 read_hidden() {
   local label="$1"
   while true; do
     printf '%s: ' "$label" >&$prompt_fd
-    if ! IFS= read -rs REPLY <&$prompt_fd; then
+    if ! IFS= read -rs REPLY <&$input_fd; then
       print -u $prompt_fd "\nInput ended while reading $label. Run the command again to retry."
       return 1
     fi
@@ -21,43 +23,53 @@ read_hidden() {
 }
 
 prompt_credentials() {
-  local prompt_fd REPLY
-  if ! { exec {prompt_fd}<>/dev/tty; } 2>/dev/null; then
-    print -u2 'This session has no interactive terminal. Open a terminal on the Mini or connect with ssh -t and try again.'
-    return 1
+  local input_fd=0 prompt_fd=2 REPLY
+  if [[ ! -t 0 || ! -t 2 ]]; then
+    if ! { exec {prompt_fd}<>/dev/tty; } 2>/dev/null; then
+      print -u2 'This session has no interactive terminal. Open a terminal on the Mini or connect with ssh -t and try again.'
+      return 1
+    fi
+    input_fd=$prompt_fd
   fi
   print -u $prompt_fd 'Input is hidden, including while pasting. Press Return after each value.'
-  read_hidden 'Tunnel ID'
-  tunnel_id=$REPLY
-  read_hidden 'Tunnel runtime key'
-  runtime_key=$REPLY
-  exec {prompt_fd}>&-
+  if [[ $mode == --configure-hosted ]]; then
+    read_hidden 'Exact Journal HTTPS origin (no trailing slash)'
+    journal_origin=$REPLY
+    read_hidden 'Journal connection token'
+    journal_token=$REPLY
+  else
+    read_hidden 'Tunnel ID'
+    tunnel_id=$REPLY
+    read_hidden 'Tunnel runtime key'
+    runtime_key=$REPLY
+  fi
+  if [[ $input_fd != 0 ]]; then exec {prompt_fd}>&-; fi
 }
 
-if [[ ${1:-} == --configure ]]; then
+if [[ $mode == --configure || $mode == --configure-hosted ]]; then
   prompt_credentials
   umask 077
   mkdir -p -- "$config_dir"
   temporary=$(mktemp "$config_dir/.tutor-tunnel.XXXXXXXX")
   trap 'rm -f -- "$temporary"' EXIT
-  printf '%s\n' "$tunnel_id" "$runtime_key" > "$temporary"
-  mv -f -- "$temporary" "$credentials"
-  print "Saved tunnel credentials to $credentials for the next live start."
+  if [[ $mode == --configure-hosted ]]; then
+    builtin printf '%s\n' "$journal_origin" "$journal_token" > "$temporary"
+    node tutor-mcp.ts --check-hosted "$temporary"
+    mv -f -- "$temporary" "$hosted"
+    print "Saved Journal connection for the next --hosted start."
+  else
+    builtin printf '%s\n' "$tunnel_id" "$runtime_key" > "$temporary"
+    mv -f -- "$temporary" "$credentials"
+    print "Saved tunnel credentials to $credentials for the next live start."
+  fi
   exit 0
 fi
 
-default_port=4320
-if [[ ${1:-} == --configured ]]; then default_port=4317; fi
-export JOURNAL_PORT="${JOURNAL_PORT:-$default_port}"
-if [[ $JOURNAL_PORT != <1-65535> ]]; then
-  print -u2 'JOURNAL_PORT must be a port number between 1 and 65535.'
-  exit 1
-fi
-
-case "${1:-}" in
-  --configured)
+case "$mode" in
+  --hosted|--configured)
     if [[ ! -e $credentials ]]; then
       print -u2 'ChatGPT tunnel not configured. Run npm run journal:configure-tunnel to enable it.'
+      if [[ $mode == --hosted ]]; then exit 1; fi
       exit 0
     fi
     zmodload zsh/stat
@@ -73,7 +85,7 @@ case "${1:-}" in
     fi
     ;;
   '') ;;
-  *) print -u2 'Use --configure to save credentials or --configured to use them.'; exit 1 ;;
+  *) print -u2 'Use --configure, --configure-hosted, --configured or --hosted.'; exit 1 ;;
 esac
 
 client_bin="${JOURNAL_TUNNEL_CLIENT_BIN:-tunnel-client}"
@@ -90,10 +102,24 @@ if ! whence -p node >/dev/null; then
   exit 1
 fi
 
-print -u2 "Journal tutor target is http://127.0.0.1:$JOURNAL_PORT."
-if [[ ${1:-} != --configured ]]; then
-  print -u2 "Check the running journal's startup line."
-  prompt_credentials
+if [[ $mode == --hosted ]]; then
+  node tutor-mcp.ts --check-hosted
+  adapter='node tutor-mcp.ts --hosted'
+  print -u2 'Journal tutor target is the configured hosted Journal.'
+else
+  default_port=4320
+  if [[ $mode == --configured ]]; then default_port=4317; fi
+  export JOURNAL_PORT="${JOURNAL_PORT:-$default_port}"
+  if [[ $JOURNAL_PORT != <1-65535> ]]; then
+    print -u2 'JOURNAL_PORT must be a port number between 1 and 65535.'
+    exit 1
+  fi
+  adapter="JOURNAL_PORT=$JOURNAL_PORT node tutor-mcp.ts"
+  print -u2 "Journal tutor target is http://127.0.0.1:$JOURNAL_PORT."
+  if [[ $mode != --configured ]]; then
+    print -u2 "Check the running journal's startup line."
+    prompt_credentials
+  fi
 fi
 
 health_args=(--health.listen-addr 127.0.0.1:0)
@@ -105,5 +131,5 @@ if [[ -n ${2:-} ]]; then
 fi
 export CONTROL_PLANE_TUNNEL_ID="$tunnel_id" CONTROL_PLANE_API_KEY="$runtime_key"
 exec "$tunnel_client" run \
-  --mcp.command "command=/usr/bin/env -u CONTROL_PLANE_TUNNEL_ID -u CONTROL_PLANE_API_KEY JOURNAL_PORT=$JOURNAL_PORT node tutor-mcp.ts" \
+  --mcp.command "command=/usr/bin/env -u CONTROL_PLANE_TUNNEL_ID -u CONTROL_PLANE_API_KEY $adapter" \
   "${health_args[@]}"

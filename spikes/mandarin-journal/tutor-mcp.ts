@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
-import { learningMomentSchema } from './external-learning-moment.ts';
+import { connectionTokenPattern } from './connection-token.ts';
+import { learningMomentPath, learningMomentSchema } from './external-learning-moment.ts';
 
 const receiptPrefix = '✅ Saved to Mandarin Journal ·';
 
@@ -31,17 +35,42 @@ function rpcError(id: string | number | null, code: number, message: string) {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
-async function save(moment: z.infer<typeof learningMomentSchema>, endpoint: string, send: typeof fetch) {
+type Target = { endpoint: string; token?: string };
+
+function hostedTarget(file: string): Target {
+  // Read through the checked descriptor. Never echo a config line or URL in an error.
+  try {
+    const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const stat = fstatSync(fd);
+      if (stat.isFile() && stat.uid === process.getuid?.() && !(stat.mode & 0o077) && stat.size <= 4096) {
+        const [origin, token, ...extra] = readFileSync(fd, 'utf8').trimEnd().split('\n');
+        const url = URL.parse(origin);
+        if (url?.protocol === 'https:' && url.origin === origin && token && connectionTokenPattern.test(token) && !extra.length)
+          return { endpoint: origin + learningMomentPath, token };
+      }
+    } finally { closeSync(fd); }
+  } catch { /* Missing, unreadable or linked file. */ }
+  throw new Error('Expected an owner-only file with the exact HTTPS origin and connection token. Run --configure-hosted again.');
+}
+
+function localTarget(port: string): Target {
+  if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('Invalid JOURNAL_PORT.');
+  return { endpoint: `http://127.0.0.1:${Number(port)}${learningMomentPath}` };
+}
+
+async function save(moment: z.infer<typeof learningMomentSchema>, { endpoint, token }: Target, send: typeof fetch) {
   const id = randomUUID();
   try {
     const response = await send(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
       body: JSON.stringify({ id, ...moment }),
       redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
+      // Leave room for worker lease recovery and a cold journal load.
+      signal: AbortSignal.timeout(token ? 45_000 : 15_000),
     });
-    if (response.ok) {
+    if (response.status === 200) {
       const receipt = z.strictObject({ id: z.literal(id) }).safeParse(await response.json());
       if (receipt.success) {
         const placement = moment.explicitSave ? 'at the start of your reply' : 'after your tutoring answer';
@@ -57,7 +86,7 @@ async function save(moment: z.infer<typeof learningMomentSchema>, endpoint: stri
   return { isError: true, content: [{ type: 'text', text: 'Could not confirm the save. Check the journal before retrying.' }] };
 }
 
-async function reply(line: string, endpoint: string, send: typeof fetch) {
+async function reply(line: string, target: Target, send: typeof fetch) {
   let value: unknown;
   try {
     value = JSON.parse(line);
@@ -87,20 +116,26 @@ async function reply(line: string, endpoint: string, send: typeof fetch) {
       if (params?.name !== tool.name) return rpcError(id, -32602, 'Unknown tool');
       const moment = learningMomentSchema.safeParse(params.arguments);
       if (!moment.success) return rpcError(id, -32602, 'Expected a title, forms, learner quote, difficulty and explicit-save flag. Feedback is optional.');
-      return result(await save(moment.data, endpoint, send));
+      return result(await save(moment.data, target, send));
     }
     default:
       return rpcError(id, -32601, 'Method not found');
   }
 }
 
-export async function runTutorMcp(input: Readable, output: Writable, port = '4320', send = fetch) {
-  if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('Invalid JOURNAL_PORT.');
-  const endpoint = `http://127.0.0.1:${Number(port)}/api/tutor-mcp/moments`;
+export async function runTutorMcp(input: Readable, output: Writable, destination: string | { hostedFile: string } = '4320', send = fetch) {
+  const target = typeof destination === 'string' ? localTarget(destination) : hostedTarget(destination.hostedFile);
   for await (const line of createInterface({ input, crlfDelay: Infinity })) {
-    const response = await reply(line, endpoint, send);
+    const response = await reply(line, target, send);
     if (response && !output.write(JSON.stringify(response) + '\n')) await once(output, 'drain');
   }
 }
 
-if (import.meta.main) await runTutorMcp(process.stdin, process.stdout, process.env.JOURNAL_PORT);
+if (import.meta.main) {
+  const [mode, file] = process.argv.slice(2);
+  const hostedFile = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'mandarin-journal', 'tutor-hosted.credentials');
+  if (mode === '--check-hosted') hostedTarget(file ?? hostedFile);
+  else if (mode === '--hosted') await runTutorMcp(process.stdin, process.stdout, { hostedFile });
+  else if (!mode) await runTutorMcp(process.stdin, process.stdout, process.env.JOURNAL_PORT);
+  else throw new Error('Unknown tutor adapter mode.');
+}

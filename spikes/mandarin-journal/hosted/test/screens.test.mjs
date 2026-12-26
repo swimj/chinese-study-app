@@ -1,7 +1,26 @@
 import test from 'node:test';
 import { expect } from '@playwright/test';
+import { createConnection } from '../storage/connections.ts';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
+
+test('a phone can reopen the ChatGPT original and see its review in Scrapbook', async t => {
+  const app = await hostedJournal(t, {}, undefined, { models: 'off' });
+  const { token } = await createConnection(app.pools.migrator, app.ids.A, 'save_learning_moment');
+  const response = await fetch(app.origin + '/api/tutor-mcp/moments', {
+    method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify({ id: crypto.randomUUID(), title: 'Talking about rain', forms: ['又', '再'],
+      learnerQuote: '昨天再下雨了。', difficulty: 'It already happened.', explicitSave: true }),
+  });
+  expect(response.status).toBe(200);
+  await eventually('completed review', async () => (await app.state()).saved[0]?.triage?.status === 'done');
+  const page = await app.openPage({ viewport: { width: 390, height: 844 } });
+  await page.getByRole('link', { name: /^Scrapbook / }).click();
+  const list = page.locator('#saved-items');
+  await expect(list.getByText('External tutor · ChatGPT', { exact: true })).toBeVisible();
+  await expect(list.locator('.external-quote')).toContainText('昨天再下雨了。');
+  await expect(list.locator('.external-triage')).toContainText('Noticed correction · 又');
+});
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
   test('keep a photo, reopen it, look up a word and resume reading at ' + viewport.width, async t => {
