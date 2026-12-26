@@ -10,9 +10,11 @@
 <body class="options">
   <main>
     <h1>Pair Mandarin Journal</h1>
+    <p>For a hosted Journal, enter the HTTPS address you use to sign in and an article import token from the operator.</p>
+    <p>For a local Journal, use its Tailscale HTTPS address and the import token from the local server.</p>
     <form id="pair" autocomplete="off">
       <label for="origin">Journal address</label>
-      <input id="origin" type="url" placeholder="https://mini.tailnet.ts.net" spellcheck="false" required>
+      <input id="origin" type="url" placeholder="https://journal.example.com" spellcheck="false" required>
       <label for="token">Import token</label>
       <input id="token" type="password" spellcheck="false">
       <div class="actions">

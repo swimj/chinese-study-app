@@ -97,13 +97,20 @@ test('the operator shows the secret once, limits grants and revokes just one bin
   assert.ok(connectionTokenPattern.test(token) && !extra && !created.stderr);
   const id = label.split(' ')[1];
   const other = await issue(app);
+  const article = command('create', app.ids.A, 'import_article');
+  assert.equal(article.status, 0);
+  const [articleLabel, articleToken, extraLine] = article.stdout.trim().split('\n');
+  assert.ok(connectionTokenPattern.test(articleToken) && !extraLine && !article.stderr);
+  const articleId = articleLabel.split(' ')[1];
   const list = () => {
     const result = command('list', app.ids.A);
     assert.equal(result.status, 0);
-    assert.ok(!result.stderr && !result.stdout.includes(token) && !result.stdout.includes(other.token));
+    assert.ok(!result.stderr && [token, other.token, articleToken].every(secret => !result.stdout.includes(secret)));
     return JSON.parse(result.stdout);
   };
-  assert.deepEqual(list().map(row => [row.id, row.operation, row.revoked_at]), [[id, operation, null], [other.id, operation, null]]);
+  assert.deepEqual(list().map(row => [row.id, row.operation, row.revoked_at]), [
+    [id, operation, null], [other.id, operation, null], [articleId, 'import_article', null],
+  ]);
   const stored = (await admin.query('select * from control.connections where id=$1', [id])).rows[0];
   assert.ok(!JSON.stringify(stored).includes(token) && stored.token_hash.equals(tokenHash(token)));
   assert.equal((await web.query('select * from journal.resolve_connection($1,$2)', [stored.token_hash, 'read'])).rowCount, 0);
@@ -118,6 +125,8 @@ test('the operator shows the secret once, limits grants and revokes just one bin
   assert.ok(!revoked.stdout && !revoked.stderr && list()[0].revoked_at);
   assert.equal((await post(app, token, { ...note, id: randomUUID() })).status, 401);
   assert.equal((await post(app, other.token, { ...note, id: randomUUID() })).status, 200);
+  assert.equal(command('revoke', app.ids.A, articleId).status, 0);
+  assert.ok(list()[2].revoked_at);
   assert.equal((await app.request('/api/view')).status, 200);
 });
 

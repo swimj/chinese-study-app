@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "minimum_chrome_version": "103",
   "permissions": ["activeTab", "scripting", "storage"],
-  "optional_host_permissions": ["https://*.ts.net/*"],
+  "optional_host_permissions": ["https://*/*"],
   "action": {
     "default_title": "Mandarin Journal",
     "default_popup": "popup.html"

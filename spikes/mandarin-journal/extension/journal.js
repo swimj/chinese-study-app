@@ -1,18 +1,22 @@
-const dnsLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
-const journalAddress = new RegExp(`^https://${dnsLabel}\\.${dnsLabel}\\.ts\\.net/?$`, 'i');
+const dnsLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export function journalOrigin(address) {
-  const value = address.trim();
-  if (!journalAddress.test(value)) {
-    throw new Error('Enter the Journal’s HTTPS address, such as https://mini.tailnet.ts.net.');
+  // Check the spelling before URL parsing can discard credentials, a
+  // default port, dot segments or a trailing query/fragment delimiter.
+  const host = /^https:\/\/([a-z0-9.-]{1,253})\/?$/i.exec(address.trim())?.[1].toLowerCase() ?? '';
+  const labels = host.split('.');
+  if (labels.length < 2 || !labels.every(label => dnsLabel.test(label)) ||
+      !/^(?:[a-z]{2,63}|xn--.+)$/.test(labels.at(-1)) ||
+      (/(^|\.)ts\.net(\.|$)/.test(host) && !(host.endsWith('.ts.net') && labels.length === 4))) {
+    throw new Error('Enter the Journal’s HTTPS address without a path, such as https://journal.example.com.');
   }
-  return new URL(value).origin;
+  return new URL('https://' + host).origin;
 }
 
 export function accessToken(value) {
   const token = value.trim();
   if (!/^[!-~]+$/.test(token)) {
-    throw new Error('Enter the import token from your Journal’s configuration.');
+    throw new Error('Enter the article import token for this Journal.');
   }
   return token;
 }
@@ -29,40 +33,43 @@ export async function getPairing() {
   return { origin: journalOrigin(pairing.origin), token: accessToken(pairing.token) };
 }
 
-export async function sendReading(pairing, reading, deadline = 15_000) {
-  const signal = AbortSignal.timeout(deadline);
+export async function sendReading(pairing, reading, deadline = 45_000) {
+  const origin = journalOrigin(pairing.origin);
+  const token = accessToken(pairing.token);
+  const local = origin.endsWith('.ts.net');
+  const unconfirmed = 'Could not confirm the import. It’s safe to try again.' +
+    (local ? ' Check that the Journal is running and Tailscale is connected.' : '');
   let response;
-  let result;
   try {
-    response = await fetch(pairing.origin + '/api/extension/import', {
+    response = await fetch(origin + '/api/extension/import', {
       method: 'POST',
       headers: {
-        Authorization: 'Bearer ' + pairing.token,
+        Authorization: 'Bearer ' + token,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(reading),
       credentials: 'omit',
       redirect: 'error',
       cache: 'no-store',
-      signal,
+      signal: AbortSignal.timeout(deadline),
     });
-    try {
-      result = await response.json();
-    } catch (error) {
-      if (signal.aborted) throw error;
-    }
   } catch {
-    throw new Error(`Could not reach the journal at ${pairing.origin}. Check that the journal is running and Tailscale is connected.`);
+    throw new Error(unconfirmed);
   }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error('Import denied. Check the Journal address and article import token in Settings.');
+  }
+  const result = await response.json().catch(() => undefined);
   if (!response.ok) {
-    throw new Error(typeof result?.error === 'string' && result.error
-      ? result.error
-      : 'The Journal replied with HTTP ' + response.status + '.');
+    if ([400, 413, 422].includes(response.status) && typeof result?.error === 'string' &&
+        result.error && !result.error.includes(token)) throw new Error(result.error);
+    throw new Error(unconfirmed);
   }
-  if (typeof result?.documentId !== 'string' || !result.documentId) {
-    throw new Error('The Journal did not return a reading link. Check your Library before retrying.');
+  const id = result?.documentId;
+  if (typeof id !== 'string' || !id.trim() || /[\uD800-\uDFFF]/u.test(id) || id.includes(token)) {
+    throw new Error(unconfirmed);
   }
-  const reader = new URL('/', pairing.origin);
-  reader.hash = 'read/library/' + encodeURIComponent(result.documentId);
+  const reader = new URL('/', origin);
+  reader.hash = 'read/library/' + encodeURIComponent(id);
   return reader.href;
 }
