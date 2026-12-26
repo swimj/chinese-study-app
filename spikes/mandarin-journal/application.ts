@@ -14,7 +14,8 @@ import { ImportError } from './article.ts';
 import { ReadingConflict } from './reading.ts';
 import { ZodError, type z } from 'zod';
 import { actionSchema, engine, isQuickPracticeAction, JournalConflict, openJournal } from './journal.ts';
-import { extensionAuthorized, extensionImport } from './extension-import.ts';
+import { extensionAuthorized, extensionImport, extensionImportPath } from './extension-import.ts';
+import { jsonBodyLimit, jsonTooLarge } from './http-response.ts';
 import { learningMomentPath, learningMomentRequest } from './external-learning-moment.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { dictionaryPage } from './reader-catalog-report.ts';
@@ -103,8 +104,7 @@ export async function readBody(req: IncomingMessage, limit: number, tooLarge: st
 }
 
 async function body(req: JournalRequest, renderedImport = false) {
-  // Allow a 120,000-character Mandarin article, including JSON escapes and line breaks.
-  const bytes = await req.read(1024 * 1024, 'Message too large. Send a shorter selection.');
+  const bytes = await req.read(jsonBodyLimit, jsonTooLarge);
   let value: unknown;
   try {
     value = JSON.parse(bytes.toString());
@@ -135,6 +135,7 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
   try {
     const route = req.url?.split('?')[0] ?? '';
     const intake = req.method === 'POST' && req.url === learningMomentPath;
+    const extension = req.method === 'POST' && req.url === extensionImportPath;
     if (typeof storage === 'string') {
       if (!local) throw new Error('Missing local access configuration');
       const { requestOrigins, port } = local;
@@ -149,19 +150,10 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         return;
       }
       if (intake && !direct) throw new RequestError(403, 'Tutor intake requires a direct loopback request.');
-      if (req.method === 'POST' && req.url === '/api/extension/import') {
+      if (extension) {
         if (!extensionAuthorized(req.headers.origin, req.headers.authorization))
           throw new RequestError(403, 'Extension import denied. Check the pairing token.');
-        if (req.headers['content-type']?.split(';')[0] !== 'application/json')
-          throw new RequestError(415, 'Expected JSON.');
-        const input = extensionImport.safeParse(await body(req, true));
-        if (!input.success) throw new RequestError(400, 'Expected a source URL, a title and reading paragraphs.');
-        await activity.action('Import reading from Chrome', randomUUID(), async () => {
-          await json(200, await journal.importFromExtension(input.data));
-        });
-        return;
-      }
-      if (req.headers.origin !== undefined && req.headers.origin !== origin)
+      } else if (req.headers.origin !== undefined && req.headers.origin !== origin)
         throw new RequestError(403, 'Unexpected request origin.');
       const asset = req.method === 'GET' && await assetFor(route, !!notes);
       if (asset) {
@@ -170,7 +162,17 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         return;
       }
     } else if (operatorOnly(route) && !notes) throw new RequestError(404, 'Page not found.');
-    // Hosted requests reach this path only through web's connection check.
+    // Hosted requests reach these two paths only through web's connection check.
+    if (extension) {
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json')
+        throw new RequestError(415, 'Expected JSON.');
+      const input = extensionImport.safeParse(await body(req, true));
+      if (!input.success) throw new RequestError(400, 'Expected a source URL, a title and reading paragraphs.');
+      await activity.action('Import reading from Chrome', randomUUID(), async () => {
+        await json(200, await journal.importFromExtension(input.data));
+      });
+      return;
+    }
     if (intake) {
       if (req.headers['content-type']?.split(';')[0] !== 'application/json')
         throw new RequestError(415, 'Expected JSON.');

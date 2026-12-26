@@ -6,6 +6,10 @@ const brotli = promisify(brotliCompress);
 const gzipBuffer = promisify(gzip);
 const diagnostics = process.env.JOURNAL_WIRE_LOG === '1';
 
+// Allow a 120,000-character Mandarin article, including JSON escapes and line breaks.
+export const jsonBodyLimit = 1024 * 1024;
+export const jsonTooLarge = 'Message too large. Send a shorter selection.';
+
 function jsonEncoding(header = '') {
   const qualities = new Map<string, number>();
   for (const entry of header.toLowerCase().split(',')) {

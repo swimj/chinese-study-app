@@ -34,7 +34,7 @@ case "${1:-test}" in
 esac
 case "${1:-test}" in
   scenarios) JOURNAL_SCENARIOS=postgres npm run test:scenarios ;;
-  test) node --test hosted/test/*.test.ts hosted/test/{isolation,moments}.test.mjs ;;
+  test) node --test hosted/test/*.test.ts hosted/test/{isolation,moments,extension}.test.mjs ;;
   browser)
     export JOURNAL_SCENARIOS=postgres
     JOURNAL_PHONE=1 node --test scenarios/browser.test.mjs

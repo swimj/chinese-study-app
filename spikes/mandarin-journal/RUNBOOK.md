@@ -414,21 +414,48 @@ configured location before the next start.
 
 ## Send a reading from Chrome
 
-1. On the mini, generate a token with `openssl rand -hex 32`. Put the value in
-   `JOURNAL_EXTENSION_TOKEN` in the ignored `spikes/mandarin-journal/.env`
-   (one line, `JOURNAL_EXTENSION_TOKEN=<value>`). Restart the live journal from
-   the primary checkout. Removing the variable and restarting disables extension
-   imports. The existing private Tailscale Serve setup above is sufficient.
-2. On the laptop, open `chrome://extensions`, enable **Developer mode**, choose
-   **Load unpacked**, and select the [extension directory](extension/) from a
-   local copy of the repository. Open the extension’s options. Enter the
-   mini’s full HTTPS Serve address and the same token, choose **Pair Journal**,
-   and allow Chrome access to that address. The token stays in this Chrome
-   profile’s local extension storage.
-3. Open the article and click **Mandarin Journal** in Chrome’s extensions
-   menu. Select text on the page first to import just that passage. Check the
-   title and paragraph count, choose **Import**, then **Open in journal**.
-   Sending the same URL and paragraphs again opens the existing reading.
+Pair one Journal per Chrome profile. Choose the destination before entering
+the token. It determines which learner receives each import, even if a
+different account is signed in.
+
+- **Hosted Journal.** Use the HTTPS address where you sign in and a separate
+  [article import token](hosted/RUNBOOK.md#connect-chrome) for your learner.
+  A ChatGPT connection cannot import readings.
+- **Local Journal.** Use the mini’s [Tailscale Serve address](#open-the-live-journal-over-tailscale).
+  On the mini, generate a token privately with `openssl rand -hex 32` and set
+  `JOURNAL_EXTENSION_TOKEN` in the ignored `spikes/mandarin-journal/.env`.
+  Restart the local Journal from the primary checkout. Replace or remove
+  the variable and restart to rotate or disable the token.
+
+1. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**
+   and select the [extension directory](extension/). For an existing install,
+   update that checkout and click **Reload** on the extension.
+2. Open **Extension options**. Enter the HTTPS address with just the hostname,
+   without a port or reading link. Paste the token and choose **Pair Journal**.
+   Check the hostname in Chrome’s permission prompt before choosing **Allow**.
+   The extension keeps the token in this profile’s local storage.
+3. Open an article. Select text first to send just that passage. Click
+   **Mandarin Journal** in Chrome’s extensions menu, check the title and
+   paragraph count and choose **Import**. Keep the popup open for confirmation.
+   Choose **Open in journal** to read. If prompted to sign in, find the
+   reading in **Library** afterwards.
+
+**Switch from local to hosted.** Keep the old server stopped after moving
+your journal. Reload the extension and replace both the address and token
+in **Settings**. Pairing replaces the old grant. Check the paired address
+and try one article. Pairing itself neither tests the token nor transfers
+previous readings.
+
+**Retry or replace a token.** If Chrome cannot confirm the import within
+45 seconds, try **Import** again. The same source address and paragraphs,
+including headings, reopen the saved reading. For a denied import, check
+the destination in **Settings**, paste the replacement token and choose
+**Pair Journal** again.
+
+**Disconnect.** Choose **Disconnect** in **Settings** to forget the token
+and remove Chrome’s access to that address. To stop use of the credential
+elsewhere, also [revoke the hosted connection](hosted/RUNBOOK.md#connect-chrome)
+or disable the local token. Saved readings remain in the Journal.
 
 ## Opening an older journal
 

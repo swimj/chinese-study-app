@@ -4,10 +4,13 @@ import { checkReadingSize, ImportError } from './import-validation.ts';
 import { readingSourceUrl } from './import-reading.ts';
 import type { ReadingState, WebReading } from './reading.ts';
 
-// The import endpoint is the only consumer of this single-learner credential.
+export const extensionImportPath = '/api/extension/import';
+export const chromeExtensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/;
+
+// Only the local server uses this single-learner credential.
 export function extensionAuthorized(origin?: string, authorization?: string) {
   const token = process.env.JOURNAL_EXTENSION_TOKEN;
-  if (!token || !/^chrome-extension:\/\/[a-p]{32}$/.test(origin ?? '') || !authorization) return false;
+  if (!token || !chromeExtensionOrigin.test(origin ?? '') || !authorization) return false;
   const digest = (value: string) => createHash('sha256').update(value).digest();
   return timingSafeEqual(digest(authorization), digest('Bearer ' + token));
 }
