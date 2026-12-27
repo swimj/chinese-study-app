@@ -1,36 +1,109 @@
-# Diagnose slow lookup decisions from Singapore
+# Run the Singapore lookup experiments
 
-Use the first run to measure connection setup and the second to compare
-correct cards, mistakes and speed on fresh connections. Neither changes the
-Journal. Only the private operator runs these commands.
-
-From the root of a clean checkout use Node 24.24+, Git and tar.
-The private **mandarin-experiments** project runs one **one-shot** service in
-`production`. Only shareable synthetic cases belong here. No Journal credentials,
-database, domain, volume, listener or schedule.
-
-## Once, by hand
-
-1. Check Railway billing, capacity and region choice below. Create a
-   [workspace token](https://docs.railway.com/integrations/api) for setup and teardown.
-   Keep it private. It can reach every project in that workspace.
-2. Fund both providers as needed. Create dedicated Decisions keys with small
-   caps (for example $1 each). Set an [OpenRouter credit limit](https://openrouter.ai/docs/api_reference/limits)
-   without resets and an enforced [OpenAI monthly key limit](https://developers.openai.com/api/docs/guides/spend-limits).
-   If unavailable, use an enforced limit on a dedicated OpenAI project. Alerts
-   alone won't stop calls. Allow for delayed charges and check shared balances.
-3. Use a private operator account outside agent access. In the editor enter one
-   assignment per line for `WORKSPACE_TOKEN`, `OPENROUTER_API_KEY` and
-   `OPENAI_API_KEY`. Keep values out of arguments, chat and Git.
+Use your own account and a clean checkout with Node 24.24+, Git and tar.
+From the repository root, install dependencies and open the settings file.
 
 ```sh
+npm ci
 mkdir -p -m 700 ~/.config/mandarin-experiments
-touch ~/.config/mandarin-experiments/owner.env
-chmod 600 ~/.config/mandarin-experiments/owner.env
 vi ~/.config/mandarin-experiments/owner.env
 ```
 
-## Decide how to read the results before running
+Enter one `NAME=value` per line. Keep the values out of Git, chat and shell commands.
+
+- `WORKSPACE_TOKEN` — In [Railway account settings → Tokens](https://docs.railway.com/integrations/api),
+  select one workspace with room for a private project and Singapore placement.
+- `OPENROUTER_API_KEY` — Create a dedicated Decisions key with a small
+  [credit limit](https://openrouter.ai/docs/api_reference/limits) and no resets.
+- `OPENAI_API_KEY` — Create a dedicated Decisions key with an enforced
+  [monthly cap](https://developers.openai.com/api/docs/guides/spend-limits) on the key or a dedicated project.
+
+Fund both providers and start with $1 caps. Alerts alone won't stop calls.
+
+```sh
+node experiments/main.ts setup                 # type create to confirm
+node experiments/main.ts run lookup-timing     # measure connection setup
+node experiments/main.ts run lookup-candidates # compare speed and accuracy
+```
+
+Run one command at a time. Each run prints scores and saves results under
+`.local/experiments/`. If interrupted, use `node experiments/main.ts fetch`
+at the same commit **before** starting another run. Only `run` spends provider credit.
+
+When finished, run `node experiments/main.ts teardown`, revoke the dedicated
+credentials and remove `owner.env`. Local results stay on disk.
+
+## Recovery and reuse
+
+- Keep `target.json` beside `owner.env`. Setup saves the project and service
+  IDs as it goes. If setup stops, fix the reported problem and rerun
+  `node experiments/main.ts setup`. Confirm to finish the verified project.
+  An existing service keeps its original provider keys. If token creation
+  was interrupted, check Railway for an unused **Experiment runner** token
+  in that project and revoke it before retrying.
+- Without a receipt, inspect Railway for a project created by your attempt.
+  If a reply was lost, remove an unfinished project or service manually only
+  after confirming its identity and creation time. Setup never adopts by name.
+  Leave the private **mandarin-experiments** project dedicated to **one-shot**.
+  Use only shareable synthetic cases. Keep credentials and Railway access away from agents.
+- After setup, skip straight to `run`. Run and fetch need only the receipt.
+  Ctrl-C stops local waiting. The worker keeps its deadline. Fetch reads the
+  last acknowledged upload without new calls. If upload was unconfirmed,
+  check Railway before spending again. A dashboard restart repeats calls.
+  Crashes, missing records, wrong placement or a missing completion marker
+  leave no published panel.
+- Teardown checks ownership and inventory, then [stops deployments and schedules
+  deletion](https://docs.railway.com/integrations/api/manage-projects#delete-a-project).
+  Railway documents a 48-hour grace period. Whether the workspace still lists
+  the project during that window needs a live check. If it does, setup refuses
+  to reuse the name. Retry after deletion.
+
+## Runs and limits
+
+Each run uploads a [small build](Dockerfile) for [one Singapore replica](railway.json)
+and prints an [offline scoring command](../lookup-experiment/decision-metrics.ts).
+Calls are sequential without retries. Builds and retrieval are outside the worker limit.
+
+| Run | Maximum calls | Per call | Worker limit | Likely model cost |
+| --- | ---: | ---: | ---: | ---: |
+| `lookup-timing` | 132 | 6 s | 21 min | $0.002 OpenRouter |
+| `lookup-candidates` | 462 | 6 s | 48 min | $0.004 OpenRouter + $0.002 OpenAI |
+| Optional original `node experiments/main.ts run lookup` | 264 | 1.2 s | 6 min | $0.002 OpenRouter + $0.004 OpenAI |
+
+Estimates use about 300 input tokens per call and December 26, 2026
+[OpenRouter rates](https://openrouter.ai/api/v1/models?output_modalities=decisions)
+($0.02–0.042 per million) and [Luna Decisions pricing](https://developers.openai.com/api/docs/guides/decisions#pricing-and-availability)
+($0.10 per million). Allow for tokenization, price changes and billable
+timeouts. Check balances for actual charges.
+
+Timing and candidates use the [66 cases](../lookup-experiment/decision-cases.ts)
+and only the live sense question, with sentence context and inline focus.
+
+- **Timing** sends 66 pairs to the live d1-ultra route. The worker waits
+  six seconds between pairs and 50 ms inside each pair. Each pair starts
+  with a new single-socket HTTPS agent with no TLS session cache. Its second request
+  asks about the case half a panel away so it cannot immediately repeat
+  the first prompt. Each case occurs once in each position. A second
+  request that opens another socket is reported separately. This controls
+  the socket explicitly. It does not measure how often the Journal's default
+  fetch pool reuses connections, simulate minutes of idleness or clear DNS caches.
+- **Candidates** interleaves all seven options on new connections. Compare
+  the live OpenRouter alpha path with [v1](https://openrouter.ai/docs/guides/features/decisions#migrating-from-the-alpha-routes)
+  for d1-ultra, v1 for Perplexity Decider v1.2, Jev 1.14, d1.2 and
+  [Clef Flash](https://openrouter.ai/cloudflare/clef-flash) (Cloudflare only),
+  and direct OpenAI Luna Decisions.
+- **Original lookup** still asks both unit and sense questions for
+  d1-ultra and Luna with the live deadline and default fetch behavior.
+
+Read the tables in milliseconds. Percentiles include failed attempts.
+The on-time count includes only valid decisions, including deferrals, by
+1,200 ms. Compare all right/wrong cards with those that could actually
+appear by then. A six-second timeout is a lower bound. Setup runs through
+DNS, TCP and TLS readiness. The remainder includes sending, waiting and
+reading the answer. A failed handshake has no split. Medians need not add up.
+Cost sums available charges and flags unpriced calls.
+
+## Reading the results
 
 Use these as screening rules for a follow-up. **A fast wrong card is worse
 than a fallback.** Keep the live [0.85 cutoff and 1,200 ms target](../decision-policy.ts).
@@ -65,86 +138,7 @@ comparison at another time before acting. These are small samples on fixed,
 provisionally labelled cases. They can reveal large gaps and recurring errors,
 but cannot establish typical traffic, stable tail latency or equal accuracy.
 
-## Run in order
-
-From the Journal directory, install once per checkout. Skip setup if this
-operator already has the experiment project's receipt.
-
-```sh
-npm ci
-node experiments/main.ts setup
-```
-
-Setup checks capacity, previews the target and waits for `create`. It provisions
-a fresh project, service, two provider variables, placement and environment token.
-Keep the private ownership receipt `target.json` beside `owner.env`. Run and
-fetch use only the receipt. The commands ignore Railway CLI links and never
-adopt projects by name. Don't add other resources to this project.
-
-```sh
-node experiments/main.ts run lookup-timing
-node experiments/main.ts run lookup-candidates
-```
-
-Each run uploads a [small build](Dockerfile) for [one Singapore replica](railway.json),
-waits for exit and saves the panel under `.local/experiments/`. The two
-commands above print their scores automatically. Every run prints the exact
-[scoring command](../lookup-experiment/decision-metrics.ts) to replay that
-directory offline. Only `run` spends provider credit. Calls are sequential
-without retries. Builds and retrieval are outside the worker limit.
-
-| Run | Maximum calls | Per call | Worker limit | Likely model cost |
-| --- | ---: | ---: | ---: | ---: |
-| `lookup-timing` | 132 | 6 s | 21 min | $0.002 OpenRouter |
-| `lookup-candidates` | 462 | 6 s | 48 min | $0.004 OpenRouter + $0.002 OpenAI |
-| Optional original `node experiments/main.ts run lookup` | 264 | 1.2 s | 6 min | $0.002 OpenRouter + $0.004 OpenAI |
-
-Estimates use about 300 input tokens per call and December 26, 2026
-[OpenRouter rates](https://openrouter.ai/api/v1/models?output_modalities=decisions)
-($0.02–0.042 per million) and [Luna Decisions pricing](https://developers.openai.com/api/docs/guides/decisions#pricing-and-availability)
-($0.10 per million). Allow for tokenization, price changes and billable
-timeouts. Check balances for actual charges.
-
-Both new runs use the [66 cases](../lookup-experiment/decision-cases.ts)
-and only the live sense question, with sentence context and inline focus.
-
-- **Timing** sends 66 pairs to the live d1-ultra route. The worker waits
-  six seconds between pairs and 50 ms inside each pair. Each pair starts
-  with a new single-socket HTTPS agent with no TLS session cache. Its second request
-  asks about the case half a panel away so it cannot immediately repeat
-  the first prompt. Each case occurs once in each position. A second
-  request that opens another socket is reported separately. This controls
-  the socket explicitly. It does not measure how often the Journal's default
-  fetch pool reuses connections, simulate minutes of idleness or clear DNS caches.
-- **Candidates** interleaves all seven options on new connections. Compare
-  the live OpenRouter alpha path with [v1](https://openrouter.ai/docs/guides/features/decisions#migrating-from-the-alpha-routes)
-  for d1-ultra, v1 for Perplexity Decider v1.2, Jev 1.14, d1.2 and
-  [Clef Flash](https://openrouter.ai/cloudflare/clef-flash) (Cloudflare only),
-  and direct OpenAI Luna Decisions.
-- **Original lookup** still asks both unit and sense questions for
-  d1-ultra and Luna with the live deadline and default fetch behavior.
-
-Read the new tables in milliseconds. Percentiles include failed attempts.
-The on-time count includes only valid decisions, including deferrals, by
-1,200 ms. Compare all right/wrong cards with those that could actually
-appear by then. A six-second timeout is a lower bound. Setup runs through
-DNS, TCP and TLS readiness. The remainder includes sending, waiting and
-reading the answer. A failed handshake has no split. Medians need not add up.
-Cost sums available charges and flags unpriced calls.
-
-Ctrl-C stops local waiting. The worker retains its deadline. To retry retrieval
-of the last acknowledged upload, use the same Git revision before starting
-another run. This makes no model calls.
-
-```sh
-node experiments/main.ts fetch
-```
-
-Crashes, missing records, wrong placement or a missing completion marker leave
-no published panel. If upload was unconfirmed, inspect Railway privately before
-spending again. A dashboard restart repeats calls.
-
-## Extend or remove
+## Extend and test
 
 Keep [experiment.ts](experiment.ts), collection, scoring, limits and tests
 in sync. Stay below the 500-line log retrieval limit. Verify offline with
@@ -154,16 +148,6 @@ Node, OpenSSL and Docker.
 node --test experiments/*.test.ts
 sh experiments/smoke.sh
 ```
-
-```sh
-node experiments/main.ts teardown
-```
-
-Teardown verifies ownership and inventory, then [stops the project and schedules
-deletion](https://docs.railway.com/integrations/api/manage-projects) with a 48-hour
-grace period. Repeating is safe. Local results remain. For partial setup, check
-Railway and use teardown before retrying. Never retarget a receipt. When finished,
-revoke the dedicated keys and workspace token and remove `owner.env`.
 
 ## Findings checked 2026-12-26
 
@@ -180,8 +164,8 @@ revoke the dedicated keys and workspace token and remove `owner.env`.
 
 ¹ Confirm the [reported Trial project count](https://station.railway.com/questions/projects-limits-797a0c14)
 in the workspace. A [Trial rejected service six across projects](../hosted/RAILWAY.md).
-Setup counts Trial services workspace-wide. On a quota race it requests deletion
-only of its own verified empty project. Free cannot pin the [Journal's Singapore
+Setup counts Trial services workspace-wide. If a quota changes during setup, free capacity
+and resume the saved project. Free cannot pin the [Journal's Singapore
 region](../.railway/railway.ts), `asia-southeast1-eqsg3a`.
 
 **Cost.** Expect about $0 incremental idle usage. The process exits with
@@ -209,8 +193,3 @@ that revision and the [observed region](https://docs.railway.com/variables/refer
 **Live checks.** Only the operator's run can verify capacity, exact token
 permissions, placement, log delivery after exit, provider access, latency and
 charges. Offline tests use stand-ins.
-
-**Agents are off.** For future access prefer an operator-controlled wrapper
-restricted to approved names and revisions. Even an isolated project token
-allows arbitrary deployments that could extract provider keys or spend shared
-credit. Never give an agent the owner file, workspace token or Journal access.

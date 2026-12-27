@@ -8,10 +8,11 @@ import type { Run } from './experiment.ts';
 const root = resolve(import.meta.dirname, '..');
 const options = { cwd: root, env: { PATH: process.env.PATH, COPYFILE_DISABLE: '1' }, stdio: 'pipe' } as const;
 
+export class DirtyCheckout extends Error {}
+
 export function revision() {
-  if (execFileSync('git', ['status', '--porcelain', '--', '.'], options).length) {
-    throw new Error('Dirty checkout');
-  }
+  const changes = execFileSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '-uall', '--', '.'], options);
+  if (changes.length) throw new DirtyCheckout(changes.toString().trimEnd());
   return execFileSync('git', ['rev-parse', 'HEAD'], options).toString().trim();
 }
 
