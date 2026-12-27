@@ -634,3 +634,25 @@ test('a newer turn in the same conversation refreshes its window and preserves b
   expect(final.turns.filter(turn => turn.role === 'user').map(turn => turn.text)).toEqual([longOpener, external, own]);
   await expect(peer.draft).toHaveValue(peerDraft);
 });
+
+test('Talk and quick chat distinguish a pasted passage from the learner’s own message', async ({ page, fixtureURL }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const passage = '昨天再下雨了。';
+  async function check(field) {
+    const sent = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/action')
+      && req.postDataJSON().type === 'chat');
+    await field.fill('  我没看懂。');
+    await field.evaluate((element, pasted) => {
+      element.setRangeText(pasted, 2, 2, 'end');
+      element.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+    }, passage);
+    await field.press('Enter');
+    const request = await sent;
+    expect(request.postDataJSON()).toMatchObject({ message: passage + '我没看懂。', pasted: [[0, passage.length]] });
+    expect((await request.response()).ok()).toBe(true);
+  }
+  await check(page.locator('#chat-draft'));
+  const quick = await newChat(page);
+  await check(quick.draft);
+  await expect(quick.panel.getByRole('log')).toContainText(passage);
+});

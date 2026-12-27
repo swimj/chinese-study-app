@@ -80,7 +80,10 @@ export function inventory(source: Source) {
   const { encounters } = collectLookups(decisions, false);
   const reviewed = lookupOutcomes(encounters, source.lookupReviews);
   const judgeFrom = rows.record_meta.find(row => row.key === 'judge_from')?.value;
-  const noticed = new Set(source.judgments.filter(j => /[:/]notice-v\d+$/.test(j.source)).map(j => j.eventId));
+  const noticed = new Set(source.judgments.filter(j => /[:/]notice-v\d+$/.test(j.source) ||
+    j.source === 'rule:covered-chat').map(j => j.eventId));
+  for (const { kind, context } of source.events)
+    if (kind === 'reflect' && Array.isArray(context.chatIds)) for (const id of context.chatIds) noticed.add(id);
   return {
     components: manifest.states,
     files: manifest.files.length,
@@ -123,7 +126,8 @@ export function inventory(source: Source) {
       readyPreparations: rows.curation_preparations.filter(p => p.status === 'ready').length,
       unreviewedLookupEvidence: encounters.filter(e => e.count >= MIN_LOOKUPS).length - reviewed.length,
       lookupGrowth: decisions.filter(row => !receipts.has(row.id) || (row.feedback && !receipts.get(row.id)?.flagged)).length,
-      unjudgedLanguage: source.events.filter(e => judgeFrom && e.at && e.at >= judgeFrom && productionKinds.includes(e.kind)
+      unjudgedLanguage: source.events.filter(e => judgeFrom && e.at && e.at >= judgeFrom &&
+        (productionKinds.includes(e.kind) || e.kind === 'chat' && e.context.noticeAfter)
         && (e.kind !== 'answer' || !['choice', 'recall', 'read', 'revision'].includes(String(e.context.kind)))
         && !noticed.has(e.id)).length,
       unfinishedSpans: rows.activity_spans.filter(row => !row.finishedAt).length,

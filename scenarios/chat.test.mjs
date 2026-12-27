@@ -80,3 +80,34 @@ test('overlapping quick chats stay separate, then one continues in Talk and gets
   assert.deepEqual(texts((await thread(b)).turns), [rain, second]);
   assert.deepEqual(again.quickChats.map(chat => chat.id), [b]);
 });
+
+test('quiet Talk reads only the learner’s own lines and a later reflection still sees both speakers', async t => {
+  const typed = '昨天再下雨了。';
+  const copied = '老师发来的天气预报。';
+  const app = await journal(t, {
+    chat: '今天呢？',
+    points: { points: [{ turn: 1, evidence: '昨天再下雨了', flawedForm: '再', form: '又', kind: 'word',
+      gloss: 'again', note: 'The rain had already returned.' }] },
+    reflection: ({ reflectionTurns }) => ({ reflection: { overview: 'Rain again.', takeaways: [
+      { messageId: reflectionTurns[0].id, quote: typed, text: 'Use 又 for a completed repetition.' },
+    ] } }),
+  });
+  const post = message => ({ type: 'chat', source: '', message });
+  await app.act(post(typed));
+  const before = await app.act({ ...post(copied + '今天也一样。'), pasted: [[0, copied.length]] });
+  assert.equal(app.calls('points').length, 0);
+  await app.at('2026-02-10T15:05:01Z');
+  await app.restart();
+  assert.deepEqual((await app.state()).chat, before.chat);
+  await eventually('one check on the quiet stretch', () => app.calls('points').length);
+  assert.deepEqual(app.calls('points')[0].input, { turns: [
+    { turn: 1, learner: [typed] }, { turn: 2, learner: ['今天也一样。'], partner: '今天呢？' },
+  ] });
+  const review = await app.act({ type: 'reflect', source: '' });
+  assert.equal(review.reflections[0].takeaways[0].quote, typed);
+  assert.deepEqual(texts(app.calls('reflection')[0].input.reflectionTurns), texts(before.chat));
+  await app.restart();
+  assert.deepEqual((await app.state()).chat, before.chat);
+  assert.equal(app.calls('points').length, 1);
+  assert.equal(app.calls('notice').length, 0);
+});

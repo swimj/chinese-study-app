@@ -8,6 +8,7 @@ import { reveal } from './reveal.ts';
 import { practiceGen, topicPreference, topicPreferencePrompt } from './practice.ts';
 import { reflect } from './reflect.ts';
 import { wordIntake } from './word-intake.ts';
+import { chatNotice, CHAT_NOTICE_PROMPT } from './chat-notice.ts';
 import { notice, NOTICE_PROMPT } from './notice.ts';
 import { wordVariant } from './word-variant.ts';
 import { refresh } from './refresh.ts';
@@ -20,7 +21,7 @@ import { conversationVoice, voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
-export const situations = { ask, guidedAsk, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, notice, teach, correctionLesson, contrastLesson, refresh, wordVariant, admit };
+export const situations = { ask, guidedAsk, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, notice, chatNotice, teach, correctionLesson, contrastLesson, refresh, wordVariant, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
 
@@ -37,8 +38,9 @@ export const promptVersions: Record<SituationName, string> = {
   practiceGen: 'practiceGen-v15',
   topicPreference: topicPreferencePrompt,
   notice: NOTICE_PROMPT,
+  chatNotice: CHAT_NOTICE_PROMPT,
   teach: 'teach-v5',
-  correctionLesson: 'correctionLesson-v11',
+  correctionLesson: 'correctionLesson-v12',
   contrastLesson: 'contrastLesson-v4',
   refresh: 'refresh-v10',
   wordVariant: 'wordVariant-v8',
@@ -68,6 +70,8 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
       return 'reflect';
     case 'wordIntake':
       return 'wordIntake';
+    case 'chatNotice':
+      return 'chatNotice';
     case 'notice':
       return 'notice';
     case 'wordVariant':
@@ -112,6 +116,7 @@ const validators: { [K in SituationName]: (result: TutorResult, input: TurnConte
   practiceGen: practiceGen.validate,
   topicPreference: topicPreference.validate,
   notice: notice.validate,
+  chatNotice: chatNotice.validate,
   teach: teach.validate,
   correctionLesson: correctionLesson.validate,
   contrastLesson: contrastLesson.validate,

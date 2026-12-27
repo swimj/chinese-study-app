@@ -3,6 +3,7 @@ import { trackPractice } from './practice-clock.js';
 import { trackDisplay } from './display.js';
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
+import { chatMessage, editPastes, restoreChatDraft } from './chat-drafts.js';
 import { createChatRail } from './chat-rail.js';
 import { captureForReply, createTutorPreviews } from './tutor-previews.js';
 import { createPhotoFocus } from './photo-focus.js';
@@ -194,7 +195,10 @@ tutorDraft.oninput = () => {
   persist();
   renderTutorContext();
 };
-function writeChatDraft(id, value) {
+function writeChatDraft(id, value, pasted = []) {
+  ui.chatPastes ??= {};
+  if (pasted.length) ui.chatPastes[id] = pasted;
+  else delete ui.chatPastes[id];
   ui.chatDrafts ??= {};
   if (value) ui.chatDrafts[id] = value;
   else delete ui.chatDrafts[id];
@@ -202,7 +206,9 @@ function writeChatDraft(id, value) {
   rail.setDraft(id, value);
   persist();
 }
-chatDraft.oninput = () => { if (state) writeChatDraft(state.activeThreadId, chatDraft.value); };
+chatDraft.oninput = event => {
+  if (state) writeChatDraft(state.activeThreadId, chatDraft.value, editPastes(ui, state.activeThreadId, chatDraft.value, event));
+};
 
 async function postJson(path, body, signal) {
   return responseJson(await journalRequest(path, {
@@ -2200,7 +2206,7 @@ async function runAction(action) {
       if (action.type === 'chat') {
         const id = action.threadId || state.activeThreadId;
         images.restore(id, action.attachmentId);
-        writeChatDraft(id, [action.message, ui.chatDrafts?.[id]].filter(Boolean).join('\n'));
+        restoreChatDraft(ui, id, action, writeChatDraft);
       }
       if (action.type === 'tutor') {
         images.restore('tutor', action.attachmentId);
@@ -2336,7 +2342,7 @@ get('chat-form').onsubmit = (e) => {
   if (!state || busy || ui.pending) return;
   chatDraft.focus({ preventScroll: true });
   const threadId = state.activeThreadId;
-  const action = { type: 'chat', message, threadId, expectedLastTurnId: state.chat.at(-1)?.id ?? null,
+  const action = { type: 'chat', ...chatMessage(ui, threadId, chatDraft.value), threadId, expectedLastTurnId: state.chat.at(-1)?.id ?? null,
     source: thread().source || thread().title };
   images.send(threadId, message, attachmentId => {
     if (threadId === state.activeThreadId && chatDraft.value.trim() === message) submit({ ...action, attachmentId });

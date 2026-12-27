@@ -45,6 +45,7 @@ function response(body, value) {
 
 export function providers(scripts) {
   const answers = {
+    points: { points: [] },
     notice: { notice: { uses: [], needs: [], intended: [], confusions: [] } },
     practice_curation: { additions: [] },
     ...scripts,

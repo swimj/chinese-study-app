@@ -5,8 +5,8 @@ import { emptySupply, type Planning } from './curation-supply.ts';
 import { lookupView, lookupSourceView, type ReadingSense } from './lookup-encounters.ts';
 import type { NoticedCorrection } from './record.ts';
 
-function correction({ line, flawedForm, form, relatedForms, note }: NoticedCorrection) {
-  return { line, flawedForm, form, relatedForms, note };
+function correction({ line, flawedForm, reach, form, relatedForms, note }: NoticedCorrection) {
+  return { line, flawedForm, ...(reach && { reach }), form, relatedForms, note };
 }
 
 function sense({ pinyin, gloss, sentence, contextStart, source }: ReadingSense) {

@@ -16,6 +16,7 @@ import type { RevealCard } from './situations/reveal.ts';
 import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
 import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, FeedbackCallback, RetryJudgment } from './situations/feedback.ts';
+import type { ChatTurn, ChatPoint } from './situations/chat-notice.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { ContrastLessonRequest, ContrastLesson } from './situations/contrast-lesson.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
@@ -43,7 +44,7 @@ export class RejectedDraft extends Error {
 }
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'notice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'notice' | 'chatNotice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes for the current submission. */
   image?: Buffer;
   earlierImage?: { label: string; bytes: Buffer };
@@ -60,6 +61,7 @@ export interface TurnContext {
   wordVariant?: WordVariantRequest;
   reveal?: RevealCard;
   notice?: NoticeRequest;
+  chatNotice?: ChatTurn[];
   /** Admission: whether something the learner asked about should also be taught. */
   admission?: AdmissionRequest;
   writer?: { focus: string; earlierTeaching?: string };
@@ -125,6 +127,7 @@ export type TutorResult = {
   /** Feedback on an open answer: whether the reply landed as an apt response. */
   landed?: boolean | null;
   notice?: Notice | null;
+  points?: ChatPoint[];
   beats?: RawBeat[] | null;
   correctionLesson?: CorrectionLesson | null;
   contrastLesson?: ContrastLesson | null;

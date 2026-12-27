@@ -5,7 +5,7 @@ import type { Store } from './unit.ts';
 import { targetByForm, upsertTarget, type NoticedCorrection, type RecordedEvent } from './record.ts';
 import type { Notice } from './situations/notice.ts';
 
-type Slip = Pick<NoticedCorrection, 'line' | 'flawedForm'>;
+type Slip = { line: string; flawedForm: string };
 
 export function citationAnchors(form: string) {
   const parts = form.split(/…+|\.{3,}/u);
@@ -87,13 +87,16 @@ export function attributedSlips(event: Pick<RecordedEvent, 'text'>, notice: Noti
 }
 
 export function recordNoticedTargets(db: Store, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,
-  options: { teachAttributedSlips?: boolean } = {}) {
+  options: { teachAttributedSlips?: boolean; teachNeeds?: boolean } = {}) {
   const entries = [...notice.needs, ...notice.uses.filter(use => use.quality === 'flawed')];
   const slips = attributedSlips(event, notice);
-  // A general notice introduces newly noticed forms. External review can
-  // specifically request the first correction lesson for an existing word.
-  // Retain any lesson already attributed to that form.
+  // External review can introduce a correction on an existing word.
+  // An unreflected chat also needs teaching when there was no substitution.
+  // Keep an existing introduction for ordinary notices. Each new chat
+  // point supplies its own teaching context. Completed lessons retain the
+  // old attribution (and their paired recall) in the event log.
   const introductions = [...new Set(entries.map(entry => entry.form))].filter(form => {
+    if (options.teachNeeds) return true;
     const prior = targetByForm(db, form);
     return !prior || (options.teachAttributedSlips && slips.has(form) && !prior.correction);
   });
@@ -108,6 +111,10 @@ export function recordNoticedTargets(db: Store, event: Pick<RecordedEvent, 'id' 
       // Needs come first, making the natural replacement the form to recall.
       const notes = entries.filter(item => item.form === form || relatedForms.includes(item.form)).map(item => item.note).filter(Boolean);
       correction = { eventId: event.id, ...slip, form, relatedForms, note: [...new Set(notes)].join(' ') };
+    } else if (options.teachNeeds && 'evidence' in entry && introductions.includes(entry.form)) {
+      const line = event.text.split('\n').find(line => line.includes(entry.evidence));
+      if (!line) throw new Error('Unattributed chat need');
+      correction = { eventId: event.id, line, reach: entry.evidence, form: entry.form, relatedForms: [], note: entry.note };
     }
     upsertTarget(db, {
       form: entry.form, kind: entry.kind, gloss: 'gloss' in entry ? entry.gloss : undefined, correction, origin: 'noticed', at,

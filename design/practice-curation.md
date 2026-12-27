@@ -137,7 +137,10 @@ A private observation can preserve a possible refinement that immediate
 feedback left aside. It is a tentative teaching intention grounded in the
 learner's line. It creates no error, grade, target or owed exercise. It must
 respect the tutor's reply. A reflection notice records flaws and needs only
-where the reflection addressed them.
+where the reflection addressed them. A new chat line waits for its notice
+before it can supply a refinement. When the notice finds a point, the
+expression carries the encounter. That line cannot also supply a separate
+refinement. Teach a chat slip or reach before testing the expression.
 
 [Teaching events](../teaching-events.ts) record a reply on its first confirmed
 display, an explicit reveal or a completed lesson. The event keeps the source,

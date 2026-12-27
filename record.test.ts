@@ -46,7 +46,7 @@ const hosted = (over: Partial<HostedExport['words'][number]> & { hanzi: string }
   dueAt: null, intervalHours: null, attempts: 0, incorrect: 0, lastIncorrectAt: null, recentMistakes: [], ...over,
 });
 
-test('chat is read through its reflection, so a reach the learner was shown links to the word already held', async () => {
+test('reflecting before the quiet deadline uses the reflection notice, so a reach the learner was shown links to the word already held', async () => {
   const box = sandbox();
   const db = new DatabaseSync(box.path);
   importHosted(db, {
@@ -59,7 +59,7 @@ test('chat is read through its reflection, so a reach the learner was shown link
   try {
     await j.act({ id: randomUUID(), type: 'chat', message: '我在图书馆老是 get distracted。', source: '' });
     await settle(j);
-    assert.equal(read(box.path, judgments).length, 0, 'a chat line waits for its reflection');
+    assert.equal(read(box.path, judgments).length, 0, 'a chat line waits for a quiet stretch');
     await j.act({ id: randomUUID(), type: 'reflect', source: '' });
     await settle(j);
     const [chat, event] = read(box.path, events);

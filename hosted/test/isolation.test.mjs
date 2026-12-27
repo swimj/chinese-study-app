@@ -327,3 +327,44 @@ test('a sleeping journal keeps its comparison across a bookmark and wakes for ro
   const activity = await app.json('/api/operator/activity');
   assert.equal(activity.actions.find(a => a.label.includes('retry after failed comparison')).outcome, 'error');
 });
+
+test('a parked quick chat wakes for one notice and keeps the source across reflection and restart', async t => {
+  const line = '昨天再下雨了。';
+  const app = await hostedJournal(t, {
+    chat: '然后呢？',
+    points: { points: [{ turn: 1, evidence: '昨天再下雨了', flawedForm: '再', form: '又', kind: 'word',
+      gloss: 'again', note: 'The rain had already returned.' }] },
+    reflection: ({ reflectionTurns }) => ({ reflection: { overview: 'Rain again.', takeaways: [
+      { messageId: reflectionTurns[0].id, quote: line, text: 'Use 又 for a completed repetition.' },
+    ] } }),
+  });
+  const query = async sql => (await app.pools.admin.query(sql, [app.ids.A])).rows;
+  const threadId = randomUUID(), id = randomUUID();
+  await app.act({ type: 'newThread', quick: true, title: 'New chat', id: threadId });
+  const post = { type: 'chat', target: 'thread', threadId, source: 'New chat' };
+  await app.act({ ...post, id, message: line, expectedLastTurnId: null });
+  const detail = await app.json('/api/threads/' + threadId);
+  await app.act({ ...post, message: '我没带伞。', expectedLastTurnId: detail.lastTurnId });
+  const sleep = await eventually('journal parked', async () => (await query(`
+    select wake_at <= clock_timestamp() + interval '5 minutes' as soon
+    from journal.settings where learner_id=$1 and not resume and claim is null`))[0]);
+  assert.equal(sleep.soon, true);
+  assert.equal(app.calls('points').length, 0);
+  await app.at('2026-02-10T15:05:01Z');
+  await query('update journal.settings set wake_at=clock_timestamp() where learner_id=$1');
+  const target = await eventually('quiet notice persisted without a request', async () =>
+    (await query("select correction_json from journal.targets where learner_id=$1 and form='又'"))[0]);
+  assert.equal(target.correction_json.eventId, id);
+  assert.equal(target.correction_json.line, line);
+  assert.deepEqual(app.calls('points')[0].input, { turns: [
+    { turn: 1, learner: [line] }, { turn: 2, learner: ['我没带伞。'], partner: '然后呢？' },
+  ] });
+  await app.restart('worker');
+  await app.act({ type: 'selectThread', threadId });
+  const review = await app.act({ type: 'reflect', source: '', threadId });
+  assert.equal(review.reflections[0].takeaways[0].quote, line);
+  await eventually('covered reflection recorded', async () =>
+    (await query("select from journal.judgments where learner_id=$1 and source='rule:covered-chat'")).length);
+  assert.equal(app.calls('points').length, 1);
+  assert.equal(app.calls('notice').length, 0);
+});

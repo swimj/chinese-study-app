@@ -33,6 +33,7 @@ export function createRecordTables(db: Store) {
     CREATE INDEX IF NOT EXISTS events_withdrawals ON events(seq)
       WHERE kind IN ('admissionWithdrawn','admissionWithdrawalUndone');
     CREATE INDEX IF NOT EXISTS events_external_moment_at ON events(at) WHERE kind='externalLearningMoment';
+    CREATE INDEX IF NOT EXISTS events_reflections ON events(ref,seq) WHERE kind='reflect';
     CREATE INDEX IF NOT EXISTS events_skip_at ON events(at) WHERE kind='skip';
     CREATE TABLE IF NOT EXISTS targets(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -153,8 +154,10 @@ export function judgments(db: Store, scope: 'all' | 'admission' = 'all'): Judgme
 }
 
 export function noticeTimesSince(db: Store, since: string): string[] {
-  const rows = isUnit(db) ? db.rows.judgments.filter(j => j.at >= since && /^model:.*notice-v/i.test(j.source))
-    : db.prepare("SELECT at FROM judgments WHERE source LIKE 'model:%notice-v%' AND at >= ?").all(since);
+  const rows = isUnit(db) ? db.rows.judgments.filter(j => j.at >= since && /^model:.*notice-v/i.test(j.source) &&
+      (JSON.parse(j.body_json).chatBatch ?? j.event_id) === j.event_id)
+    : db.prepare(`SELECT at FROM judgments WHERE source LIKE 'model:%notice-v%' AND at >= ?
+        AND (body_json ->> 'chatBatch' IS NULL OR body_json ->> 'chatBatch' = event_id)`).all(since);
   return rows.map(row => String(row.at));
 }
 
@@ -393,4 +396,35 @@ export function matchingTeaching(db: Store, forms: string[], eventIds: string[])
     ORDER BY id`).all(JSON.stringify(eventIds), JSON.stringify(forms));
   return rows.map(row => matches({ id: Number(row.id), objective: String(row.objective), excerpt: String(row.excerpt),
     forms_json: String(row.forms_json) }));
+}
+
+// A reflection owns all preceding turns of its thread, including while
+// the notice based on that reflection is still waiting for the daily budget.
+export function pendingChats(db: Store): RecordedEvent[] {
+  if (isUnit(db)) {
+    const checked = new Set(db.rows.judgments.filter(j => j.source.includes('chat/notice-v')).map(j => j.event_id));
+    const reflected = new Set<string>();
+    const pending: RecordedEvent[] = [];
+    for (let i = db.rows.events.length - 1; i >= 0; i--) {
+      const row = db.rows.events[i];
+      if (!row.ref) continue;
+      if (row.kind === 'reflect') reflected.add(row.ref);
+      if (row.kind === 'chat' && !checked.has(row.id) && !reflected.has(row.ref)) pending.push(eventFrom(row));
+    }
+    return pending.reverse();
+  }
+  return db.prepare(`SELECT * FROM events e WHERE kind='chat' AND context_json ->> 'noticeAfter' IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.event_id=e.id AND j.source LIKE '%chat/notice-v%')
+    AND NOT EXISTS (SELECT 1 FROM events r WHERE r.kind='reflect' AND r.ref=e.ref AND r.seq>e.seq)
+    ORDER BY seq`).all().map(eventFrom);
+}
+
+export function checkedChatIds(db: Store, ids: string[]): Set<string> {
+  if (isUnit(db)) {
+    const selected = new Set(ids);
+    return new Set(db.rows.judgments.filter(j => selected.has(j.event_id) && j.source.includes('chat/notice-v') &&
+      !JSON.parse(j.body_json).failed).map(j => j.event_id));
+  }
+  return new Set(db.prepare(`SELECT event_id FROM judgments WHERE event_id IN (SELECT value FROM json_each(?))
+    AND source LIKE '%chat/notice-v%' AND body_json ->> 'failed' IS NULL`).all(JSON.stringify(ids)).map(row => String(row.event_id)));
 }
