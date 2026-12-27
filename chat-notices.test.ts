@@ -9,6 +9,7 @@ import { demoCuration } from './demo-curation.ts';
 import { decode, encode, fresh } from './hosted/storage/journal.ts';
 import { correctionLesson, demoCorrectionLesson } from './situations/correction-lesson.ts';
 import { actionSchema, openJournal } from './journal.ts';
+import type { JournalWorkspace } from './journal-storage.ts';
 import { demoTutor } from './practice.ts';
 import { signalsFrom } from './priority.ts';
 import { priorityReport } from './priority-report.ts';
@@ -298,4 +299,27 @@ test('the hosted journal round-trips a pending deadline, accounting and attribut
   await second.act(reflect());
   await idle(second);
   assert.equal(judgedToday(reopened, 'UTC'), 1);
+});
+
+test('a parked journal waking past both deadlines checks the chat before freezing the comparison', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T12:00:00Z') });
+  const comparisons: string[][] = [];
+  const backend: Backend = { ...demo, compare: async input => {
+    comparisons.push(input.candidates.map(c => c.label));
+    return [];
+  } };
+  const db = fresh('UTC');
+  const path: JournalWorkspace = { db, lookupRevision: 0n };
+  const first = openJournal(path, backend);
+  await idle(first);
+  await first.act(chat('明天我坐火车。'));
+  await idle(first);
+  const continuation = path.park!();
+  first.close();
+  assert.deepEqual(comparisons, []);
+  t.mock.timers.setTime(Date.now() + 11 * 60_000);
+  const second = openJournal({ db, lookupRevision: 0n, continuation }, backend);
+  t.after(() => second.close());
+  await idle(second);
+  assert.deepEqual(comparisons, [['Learner line 1']]);
 });

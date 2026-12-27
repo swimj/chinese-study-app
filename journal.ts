@@ -4454,8 +4454,13 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       });
     }
   }
-  // Review a batch before freezing the comparison. Serving never waits for admission.
-  async function prepareLookupReviews(passId: string) {
+  // A parked account can wake past both deadlines. Finish due chat
+  // notices before freezing the comparison, without holding up serving
+  // or waiting for conversations that are still active.
+  async function prepareEvidence(passId: string) {
+    const chat = nextChatStretch(db);
+    if (chat && chat.after <= Date.now()) await notices.wake();
+    if (closed) return;
     const source = admissionSource(backend.mode);
     const events = recordEvents(db);
     const judgments = recordJudgments(db);
@@ -4835,14 +4840,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   }
   // Model work runs outside the user action queue; see prepareWords.
   function worker(task: () => Promise<void>) {
-    let running = false;
+    let running: Promise<void> | undefined;
     let again = false;
     const wake = () => {
       if (closed) return;
       again = true;
-      if (running) return;
-      running = true;
-      setImmediate(async () => {
+      return running ??= new Promise<void>(resolve => setImmediate(resolve)).then(async () => {
         try {
           while (again && !closed) {
             again = false;
@@ -4853,11 +4856,11 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           // short delay without logging learner input or trapping the request loop.
           if (!closed) setTimeout(wake, 1000).unref();
         } finally {
-          running = false;
+          running = undefined;
         }
       });
     };
-    return { wake, busy: () => running };
+    return { wake, busy: () => !!running };
   }
 
   function reviews(stock: Stock[], deferred: ReadonlySet<string>): ReviewCandidate[] {
@@ -4913,7 +4916,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   const curation = curationWorker({
     reviews,
     db, path, zone: () => zoneOf(db), background, link: activity?.link,
-    linkBatch: activity?.linkBatch, review: prepareLookupReviews,
+    linkBatch: activity?.linkBatch, review: prepareEvidence,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
     sitting: () => {
       const { practice } = read('practice').s;
