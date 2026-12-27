@@ -1,6 +1,9 @@
 # Stability frontier
 
-Current implementation boundary for adaptive vocabulary delivery.
+The hosted study app is retired. The
+[hosted-study-final](https://github.com/swimj/chinese-study-app/tree/hosted-study-final)
+tag preserves the source and operations guides. The private study archive
+remains valued learner data. Keep it separate from the Mandarin Journal.
 
 ## Purpose and current direction
 
@@ -19,8 +22,9 @@ and content repair have
 separate authority. Simple initial policies can evolve without replacing those
 boundaries. This snapshot does not certify deployment or operational readiness.
 
-The hosted app is paused as a prototype. This frontier still governs changes
-to it. For the Mandarin Journal's product direction and principles, see the
+This frontier governs the retained study code. Hosting, releases and scheduled
+backups below describe the former service. For the Mandarin Journal's product
+direction and principles, see the
 [project context](AGENTS.md#project-context). The journal's
 [learning model](spikes/mandarin-journal/MODEL.md) covers practice mechanics.
 
@@ -70,10 +74,9 @@ For project background, see [Project context](AGENTS.md#project-context).
   except a first repertoire bootstrap unchanged since generation, which applies
   automatically; case resolution is distinct from job completion and queued approval. Backend
   judgment can compensate scheduling without learner approval or content publication.
-- **Hosted boundary:** Mandarin, invite-only desktop web, one-origin frontend
-  and Express API, shared SQLite, Clerk identity, and Fly hosting are the
-  current beta baseline. Hosted dogfood history is valued data; the preserved
-  local source is a recovery artifact, not another writer. The
+- **Hosted boundary:** The invite-only Mandarin beta used a single origin
+  for the frontend and Express API, shared SQLite, Clerk identity and Fly
+  hosting. The
   [service contract](docs/private-beta-service-boundary.md) and
   [operator runbook](docs/ops/hosted-beta-deployment.md) own the details. The [French profile plans](SPECS/archive/french-compatibility-profile-plan.md)
   document a retired local experiment.
@@ -165,11 +168,7 @@ tracks live task state.
 
 ### Hosted backup boundary
 
-The interim policy stores five scheduled SQLite copies at six-hour intervals
-on a separate Fly receiver, plus bounded operator and release recovery points.
-The receiver can upload a standalone compressed copy to S3 every twelve hours;
-its dedicated prefix has two-day current and one-day noncurrent expiration.
-Prefer forward repair, with approximately one day of tolerable loss in a severe
-incident. A verified capture and independent restore are required before a tier
-is operational. Missed jobs extend exposure. See the
-[backup runbook](docs/ops/hosted-backups.md) for evidence and alert boundaries.
+Scheduled captures, offsite uploads and freshness checks have stopped.
+The verified final SQLite copy is the private recovery source. S3 copies
+expire under the existing lifecycle rules. The
+[backup runbook](docs/ops/hosted-backups.md) describes the former service.
