@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   numberedPinyinToToneMarked,
   parseCedictFile,
-} from '../scripts/lib/cc-cedict.ts';
+} from './cc-cedict.ts';
 
 test('numberedPinyinToToneMarked converts common syllables', () => {
   assert.equal(numberedPinyinToToneMarked('a1'), 'ā');

@@ -130,6 +130,8 @@ export async function history(directory: string) {
     return backwards;
   }
   async function prepare(commit: string) {
+    // Earlier main revisions import dictionary and pinyin modules from the
+    // two root libraries. Git tolerates absent directories on newer revisions.
     await git('sparse-checkout', 'set', 'spikes/mandarin-journal', 'scripts/lib', 'src/lib');
     await git('checkout', '--detach', commit);
     const app = join(directory, 'spikes/mandarin-journal');

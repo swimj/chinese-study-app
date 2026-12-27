@@ -14,7 +14,7 @@ function openDatabase(root: string, release: Manifest, name: 'lex.sqlite' | 'cat
     checkedBytes(path, release.binaries[name]);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`${detail}. Fetch ${id} from spikes/mandarin-journal with ` +
+    throw new Error(`${detail}. Fetch ${id} from the Journal directory with ` +
       `python3 language-assets/tools/fetch_release.py ${id} --repair`, { cause: error });
   }
   const db = new DatabaseSync(path, { readOnly: true });

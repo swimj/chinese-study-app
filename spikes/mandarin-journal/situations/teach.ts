@@ -15,8 +15,8 @@ export type RawBeat = { id: string; parts: { kind: BeatPart['kind']; text: strin
 
 export const MAX_BEATS = 8;
 
-// Adapted from server/word-content/prompts/teaching.md, with the selection guidance
-// of its bootstrap stage (server/word-content/prompts/bootstrap.md): the journal has
+// Adapted from the teaching and bootstrap prompts at hosted-study-final
+// (linked in the Journal README). The journal has
 // one teaching call and no prepared word content, so this prompt chooses the use and
 // writes the sentences itself. It opens with a scene, since the journal shows no
 // heading with the word, and it is narrow to the learner's need by default. The

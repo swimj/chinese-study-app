@@ -12,16 +12,13 @@ test('the updater prepares this checkout and runs its operator, migrations and d
   const repo = repository(t);
   const adopted = repo.commit('Previous release', 'fixture/hand-built');
   // Include tracked files as edited and new TypeScript modules before staging.
-  // Leave ignored files and unrelated local data out. Only the updater decides
-  // which parts of this repository reach the operator via sparse checkout.
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  // Only copy Journal files. Leave ignored files and private data out.
   const files = (...args: string[]) => execFileSync('git', ['ls-files', '-z', ...args],
-    { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+    { encoding: 'utf8' }).split('\0').filter(Boolean);
   for (const path of [...files(), ...files('--others', '--exclude-standard', '--', '*.ts')]) {
-    const source = join(root, path);
-    const stat = lstatSync(source, { throwIfNoEntry: false });
+    const stat = lstatSync(path, { throwIfNoEntry: false });
     if (stat?.isFile() || stat?.isSymbolicLink())
-      cpSync(source, join(repo.main, path), { recursive: true, verbatimSymlinks: true });
+      cpSync(path, join(repo.app, path), { recursive: true, verbatimSymlinks: true });
   }
   const release = repo.commit('Current checkout');
   const { identity } = hostedManifest();

@@ -4,7 +4,7 @@ import {
   canMatchByNeutralToneFallback,
   canonicalJoinKey,
   fuzzyJoinKey,
-} from '../scripts/lib/canonical-words.ts';
+} from './canonical-words.ts';
 
 test('canonical and fuzzy join keys differ only when tones differ', () => {
   assert.notEqual(canonicalJoinKey('啊', 'ā'), canonicalJoinKey('啊', 'a'));

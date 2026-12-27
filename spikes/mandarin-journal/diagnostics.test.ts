@@ -309,7 +309,7 @@ async function server(t: TestContext) {
 }
 
 test('sm declaration is a regular, complete TOML file and each request works on the synthetic server', async t => {
-  const file = new URL('../../ops/diagnostics.toml', import.meta.url);
+  const file = new URL('./ops/diagnostics.toml', import.meta.url);
   const stat = lstatSync(file);
   assert.ok(stat.isFile() && stat.size <= 65536);
   const name = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);

@@ -3,20 +3,10 @@ node_modules
 friend-bundles/
 .env
 .DS_Store
-data/*.backup*
-data/*.db
-data/*.json
-data/french-dev/
-data/local-user-data/
-data/friend-mandarin-user-data/
-data/sources/hsk/
-data/sources/subtlex/
+# Retired study checkouts may contain private databases, backups and sources.
+/data/
+/artifacts/
 tmp/deck-eyeball-report.md
-artifacts/*
-!artifacts/README.md
-!artifacts/invocation-prompts/
-artifacts/invocation-prompts/*
-!artifacts/invocation-prompts/*.txt
 .codex/
 .claude/worktrees/
 .claude/settings.local.json
@@ -24,9 +14,6 @@ artifacts/invocation-prompts/*
 spikes/hosted-beta-platform/.generated/
 spikes/hosted-beta-platform/evidence/private/
 deploy/fly/.generated/
-data/intro-lab/
-data/word-content-workbench/
-data/ui-fixtures/
 
 # Read-only production excerpts for local operator review; never publish.
 tests/browser/.local/

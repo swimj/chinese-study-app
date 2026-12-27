@@ -1,2 +1,4 @@
 .local/
 .env
+.env.keys
+node_modules/

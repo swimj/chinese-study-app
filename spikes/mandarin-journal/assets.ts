@@ -28,6 +28,7 @@ const files = new Map([
   ['/tutor-previews.js', ['tutor-previews.js', 'text/javascript']],
   ['/photo-focus.js', ['photo-focus.js', 'text/javascript']],
   ['/photo-focus.css', ['photo-focus.css', 'text/css']],
+  ['/pinyin-syllable.js', ['pinyin-syllable.js', 'text/javascript']],
   ['/lesson-pinyin.js', ['lesson-pinyin.js', 'text/javascript']],
   ['/teaching.js', ['teaching.js', 'text/javascript']],
   ['/pinyin-disclosure.js', ['pinyin-disclosure.js', 'text/javascript']],
@@ -47,7 +48,6 @@ const files = new Map([
 // Only the PDF.js resources used by text extraction have public URLs.
 const pdfBuild = dirname(fileURLToPath(import.meta.resolve('pdfjs-dist')));
 const packageAssets = new Map([
-  ['/src/lib/pinyin-syllable.js', [join(dir, '../../src/lib/pinyin-syllable.js'), 'text/javascript']],
   ['/pdfjs/pdf.mjs', [join(pdfBuild, 'pdf.min.mjs'), 'text/javascript']],
   ['/pdfjs/pdf.worker.mjs', [join(pdfBuild, 'pdf.worker.min.mjs'), 'text/javascript']],
 ]);

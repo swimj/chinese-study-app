@@ -50,7 +50,7 @@ The logical relationships determine the useful file boundaries and locations.
 
 The two main entry points answer different questions. **AGENTS.md** helps an
 agent find instructions for conducting its work, such as writing documentation
-or validating a change. **The documentation index** helps any reader find
+or validating a change. **The [Journal README](../spikes/mandarin-journal/README.md)** helps any reader find
 knowledge about the application, such as scheduling behavior or persistence.
 A procedure can link to the application explanations needed to carry it out.
 
@@ -79,10 +79,10 @@ explanations describe the current realization, including gaps and changeable
 mechanisms. An architecture diagram can serve either role; its title or folder
 does not establish whether it describes the code or constrains future designs.
 
-For example, preserving the exact content of an active vocabulary session is a
-product promise. Deriving learning effects from an acknowledged action boundary
-is an architectural constraint. A connection-scoped cache, its capacity, and the
-queries used to hydrate it describe the current implementation. Exact UI layout,
+For example, a learner being able to return to a saved moment is a product
+promise. Committing an event with its associated state change is an architectural
+constraint. The queries that read the moment describe the implementation.
+Exact UI layout,
 key bindings, reserve sizes, and model-routing weights normally belong to the
 current behavior account unless a deliberate requirement makes them binding.
 Moving such a detail out of a contract does not authorize a behavior change.
@@ -175,10 +175,8 @@ documents rather than an accumulating list of speculative work in the spec.
 Maintained explanations describe the model directly for readers who do not know
 the task history. Avoid release-relative wording such as "now", "still",
 "remains", "continues to", or "no longer" when it implicitly compares the
-documented behavior with an earlier implementation. Write "Connections is a
-Home reader" instead of "Connections remains a Home reader". Write "Word-owned
-cues accept only the target word" instead of "Word-owned cues now accept only
-the target word". Put change comparisons in pull requests, release notes, or
+documented behavior with an earlier implementation. Write "The fixture uses the offline tutor" instead of
+"The fixture still uses the offline tutor". Put change comparisons in pull requests, release notes, or
 explicitly dated/versioned historical and migration explanations.
 
 Temporal language is useful when it describes a relationship within the model:
@@ -195,13 +193,6 @@ proportional to the change. Report which explanations were checked and which
 meaningful gaps remain. Documentation completeness alone is not a blanket merge
 gate; task-specific correctness, data-safety, and release requirements still
 apply.
-
-Record current adoption evidence in the
-[index's dated gap inventory](README.md#known-adoption-gaps): the observed gap,
-the affected documents, and what would close it. Update or remove each entry
-when its evidence changes or its closure condition is met. Remove the temporary
-inventory once its listed gaps are closed. Detailed work belongs with the
-relevant document or existing issue/PR.
 
 Future custodial work should complement ordinary development in two ways:
 

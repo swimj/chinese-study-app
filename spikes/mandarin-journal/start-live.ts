@@ -11,7 +11,7 @@ const cwd = fileURLToPath(new URL('.', import.meta.url));
 const journal = fork(join(cwd, 'server.ts'), [], {
   cwd,
   env: { ...process.env, JOURNAL_PROFILE: 'live' },
-  execArgv: ['--env-file-if-exists=../../.env', '--env-file-if-exists=.env'],
+  execArgv: ['--env-file-if-exists=.env.keys', '--env-file-if-exists=.env'],
 });
 let tunnel: ChildProcess | undefined;
 let stopping = false;

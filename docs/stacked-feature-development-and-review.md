@@ -26,7 +26,7 @@ belongs in that implementation's pull request.
 The initiating prompt or task spec must provide the task-specific contract:
 
 - the product outcome and done criteria;
-- authoritative specs, plans, frontier sections, and required inputs;
+- authoritative specs, plans, and required inputs;
 - required implementation coverage and explicit non-goals;
 - decisions or orientation gates that require human confirmation;
 - focused, full-suite, manual, migration, and data-safety verification;
@@ -39,8 +39,8 @@ validation across review branches, publication mechanics, and handoff.
 Graphite-specific setup and commands apply only to a multi-branch stack.
 
 The task prompt and subsequent clarifications supply execution scope. Canonical
-specs and accepted architecture contracts describe intended behavior; the
-frontier summarizes safe assumptions and unsettled decisions. Surface conflicts
+specs and accepted architecture contracts describe intended behavior.
+Identify safe assumptions and unsettled decisions. Surface conflicts
 with instructions or verified implementation rather than silently resolving them
 by document rank. Old planning prose does not veto a direct task. This model
 supplies workflow defaults; explicit task-specific workflow rules may override
@@ -205,7 +205,7 @@ that apply to its change, inspect its one diff, and leave the worktree clean.
 That is one ordinary testing pass, not stack validation multiplied by one.
 
 Use the [development principles](development-principles.md#make-verification-evidence-match-the-claim)
-and [testing map](testing.md) to assess the evidence for the change. Include that
+and [Journal checks](../spikes/mandarin-journal/README.md#checks) to assess the evidence for the change. Include that
 evidence and its limits in the review description.
 
 For a stack, in addition:
@@ -370,7 +370,7 @@ with draft/ready state. For a stack, also report:
 
 > Follow `docs/stacked-feature-development-and-review.md` as the delivery and
 > review model, composed with `<task-spec-path>` as the task-specific execution
-> contract. Use canonical specs and the frontier for intended behavior and safe
+> contract. Use product and architecture contracts for intended behavior and safe
 > assumptions; surface material conflicts with the task or code. State whether
 > the implementation is one cohesive
 > pull request or likely needs a stack, honoring any orientation gates. Publish

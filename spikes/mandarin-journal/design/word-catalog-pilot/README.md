@@ -46,8 +46,8 @@ From `spikes/mandarin-journal`, reproduce the published counts offline or collec
 ```sh
 node design/word-catalog-pilot/score.mjs
 npm ci
-node --env-file-if-exists=../../.env lookup-experiment/catalog-pilot-run.ts /tmp/catalog-first.jsonl
-node --env-file-if-exists=../../.env lookup-experiment/catalog-pilot-run.ts /tmp/catalog-extension.jsonl --extension
+node --env-file-if-exists=.env.keys lookup-experiment/catalog-pilot-run.ts /tmp/catalog-first.jsonl
+node --env-file-if-exists=.env.keys lookup-experiment/catalog-pilot-run.ts /tmp/catalog-extension.jsonl --extension
 ```
 
 For an interrupted run, append `--resume` with the same inputs and runner version. If the process died while holding the output lock, confirm it has exited before removing its leftover `.lock` file. The checked-in traces preserve the original decisions. Fresh calls can return different probabilities.
