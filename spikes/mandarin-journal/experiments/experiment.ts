@@ -1,27 +1,48 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { readerDecisionPolicy } from '../decision-policy.ts';
-import { decisionCases } from '../lookup-experiment/decision-cases.ts';
+import { decisionCases, type DecisionCase } from '../lookup-experiment/decision-cases.ts';
 import { comparisonArms, decisionArms } from '../lookup-experiment/decision-provider.ts';
+import { probeArms, probeTargets, probeTimeoutMs, timing, type Probe, type ProbeArm } from '../lookup-experiment/decision-probes.ts';
 import { decisionQuestion, questionTypes } from '../lookup-experiment/decision-questions.ts';
 
 export const projectName = 'mandarin-experiments';
 export const serviceName = 'one-shot';
 export const region = 'asia-southeast1-eqsg3a';
 export const limits = { calls: 264, milliseconds: 360_000 };
-
-// As in decision-run.ts, ask both questions even when the unit gate says no.
 export const experiments = {
-  lookup: { arms: comparisonArms, fixtures: decisionCases, policy: readerDecisionPolicy },
-};
+  lookup: { arms: comparisonArms, limits },
+  'lookup-timing': { arms: ['d1-ultra'], limits: { calls: 132, milliseconds: 21 * 60_000 } },
+  'lookup-candidates': { arms: probeArms, limits: { calls: 462, milliseconds: 48 * 60_000 } },
+} as const;
 export const manifest = z.strictObject({
-  experiment: z.enum(['lookup']), revision: z.string().regex(/^[a-f0-9]{40}$/), nonce: z.uuid(),
+  experiment: z.enum(['lookup', 'lookup-timing', 'lookup-candidates']),
+  revision: z.string().regex(/^[a-f0-9]{40}$/), nonce: z.uuid(),
 });
 export type Run = z.infer<typeof manifest>;
 
 export function trials(name: Run['experiment']) {
-  const { arms, fixtures, policy: { presentation, threshold, timeoutMs } } = experiments[name];
-  return arms.flatMap(arm => fixtures.flatMap(fixture => questionTypes.map(question => ({
+  const { presentation, threshold, timeoutMs } = readerDecisionPolicy;
+  const n = decisionCases.length;
+  function sense(arm: ProbeArm, fixture: DecisionCase, experiment: Probe['experiment'], requested: Probe['requested']) {
+    const { model, route } = probeTargets[arm];
+    return { caseId: fixture.id, arm, model, question: 'sense', repeat: 1, repeats: 1, presentation, threshold,
+      timeoutMs: probeTimeoutMs, probe: { experiment, route, requested }, input: decisionQuestion(fixture, 'sense', presentation) };
+  }
+  if (name === 'lookup-timing') {
+    // Both positions see the entire panel without asking the same question twice in a row.
+    return decisionCases.flatMap((fixture, i) => [
+      sense('d1-ultra', fixture, name, 'new'),
+      sense('d1-ultra', decisionCases[(i + Math.floor(n / 2)) % n], name, 'reuse'),
+    ]);
+  }
+  if (name === 'lookup-candidates') {
+    // Interleave options over the same time span. Offset the cases to separate identical d1 prompts.
+    return decisionCases.flatMap((_, i) => probeArms.map((arm, j) =>
+      sense(arm, decisionCases[(i + Math.floor(j * n / probeArms.length)) % n], name, 'new')));
+  }
+  // As in decision-run.ts, ask both questions even when the unit gate says no.
+  return comparisonArms.flatMap(arm => decisionCases.flatMap(fixture => questionTypes.map(question => ({
     caseId: fixture.id, arm, model: decisionArms[arm].model, question, repeat: 1, repeats: 1,
     presentation, threshold, timeoutMs, input: decisionQuestion(fixture, question, presentation),
   }))));
@@ -40,4 +61,5 @@ export const observation = z.strictObject({
   confidence: probability.nullable(), providerConfidence: probability.nullable(),
   costUsd: z.number().nonnegative().nullable(),
   error: z.string().regex(/^(Decision timed out|Decision transport failed|Invalid decision|HTTP \d{3})$/).nullable(),
+  timing: timing.optional(),
 });
