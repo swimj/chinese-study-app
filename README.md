@@ -1,48 +1,30 @@
 # Chinese Study App
 
-A Mandarin study app used through an invite-only hosted beta, implemented with
-a React/Vite frontend and Express backend.
-
-This repository contains the application and its product, implementation, and
-operations documentation. Learners use the hosted service. Contributor setup
-and testing are separate from that learner experience.
+The invite-only hosted study app is retired. The
+[hosted-study-final](https://github.com/swimj/chinese-study-app/tree/hosted-study-final)
+tag preserves the React and Express app, its Fly configuration and recovery
+guides. For the current app, start with the
+[Mandarin Journal](spikes/mandarin-journal/README.md).
 
 ## Where to start
 
-- [Documentation index](docs/README.md): routes to product models, current
-  implementation, operations, and the documentation target and known gaps.
-  For hosted release and maintenance, this route leads to the
-  [hosted operations runbook](docs/ops/hosted-beta-deployment.md).
+- [Study app documentation](docs/README.md) covers the retired app's design,
+  implementation and former operations.
 - [Contributor guidance](AGENTS.md): task scope, conventions, safety,
   verification, and review delivery.
 
-**README adoption status, 2026-10-07:** the orientation above has been updated.
-The remaining sections below are legacy material pending reconciliation,
-including former local-study workflows and French experimentation. They are
-not current learner onboarding or an endorsed operating procedure. See the
-[bounded adoption gap](docs/README.md#known-adoption-gaps)
-and remove this notice when the retained material has been reconciled with
-the README's orientation-only role and the relevant owning guides.
+The remaining sections describe the study app and its historical workflows.
+For Journal setup, see the [Journal runbook](spikes/mandarin-journal/RUNBOOK.md).
 
 ## Architecture Direction
 
-The implementation still supports fast local iteration, but the primary
-dogfood history now runs in the invite-only hosted Mandarin service. The
-accepted beta boundary includes explicit learner ownership, shared content,
-Clerk identity, Fly/Litestream operation, and deterministic dogfood cutover.
-The current emphasis is polish, maturity, and debt in the existing learner
-experience, building confidence for test-learner invitations and future additions.
-Operational readiness still needs evidence; this direction does not declare
-all release, recovery, or support concerns resolved.
+The hosted beta used Clerk identity, shared vocabulary content and
+learner-specific study histories on Fly.
 
 See [`STABILITY_FRONTIER.md`](./STABILITY_FRONTIER.md) for safe architectural assumptions,
 invariants, and unsettled decisions, and
 [`docs/private-beta-service-boundary.md`](./docs/private-beta-service-boundary.md)
-for the accepted hosted architecture contract. The first beta deliberately uses
-one shared embedded SQLite database; Postgres remains an evidence-triggered
-later migration rather than a prerequisite for hosting.
-
-When making changes, prefer designs that avoid unnecessary coupling to single-machine assumptions.
+for the hosted architecture contract. The beta used one shared SQLite database.
 
 ## Current Status
 
@@ -153,8 +135,8 @@ We recommend keeping study data outside the cloned repo, even though this versio
 
 ### Hosted beta
 
-The bounded hosted deployment uses Clerk auth, one Fly Machine and encrypted
-volume, and Litestream replication to versioned S3. See the
+The hosted deployment used a separate Fly backup receiver for SQLite
+copies and short-lived S3 backups. See the
 [hosted beta release and maintenance runbook](docs/ops/hosted-beta-deployment.md)
 and the [hosted observability runbook](docs/ops/hosted-observability.md).
 
