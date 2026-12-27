@@ -130,7 +130,10 @@ mean number of distinct tutor-picked openings on the last five practice
 days with such openings, counting ten for each missing day. Scheduled
 reviews, requests, follow-ups and retries contribute nothing to the supply
 or its daily average.
-Below one day’s worth, the next check outside a sitting prompts a refill.
+Below one day’s worth, the tutor can refill between sittings. If a
+comparison leaves few or no picks, the next one waits for the next
+practice day, a session end, a practice request or three newly open
+subjects. A failed comparison gets one delayed retry.
 [A valid card](design/practice-curation.md#background-comparison-local-serving)
 keeps its place through temporary holds. Cards still blocked after seven
 local days retire with a reason.

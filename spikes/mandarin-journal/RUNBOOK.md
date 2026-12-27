@@ -566,13 +566,15 @@ survive. Earlier sessions have no retroactive assignments.
 The [worker](design/practice-curation.md#background-comparison-local-serving)
 checks supply locally on restart, at the 4 a.m. rollover, after a session
 and after about ten quiet minutes following a change. Below one day's
-worth outside a sitting, it compares open subjects once, up to two days of stock.
+worth outside a sitting, it can compare open subjects for up to two days of stock.
 With no open subjects or requests the worker records a local check without
 a **Compare practice** call. A normal break can follow.
-A short batch or failure waits for another
-check. Explicit requests trigger a comparison even when full. The worker
-prepares them first, outside the budget. Routine reading admission also
-waits for a comparison.
+After a short or empty selection, a quiet check needs three newly open
+subjects. The next practice day or a session end can prompt another
+comparison sooner. A failed comparison gets one retry five minutes
+later if still needed. Explicit requests trigger a comparison even when
+full. The worker prepares them first, outside the budget. Routine reading
+admission also waits for a comparison.
 
 [Scheduled reviews](design/practice-curation.md#scheduled-reviews) can
 trigger writers at local midnight, between sittings or as the deck advances.
@@ -582,21 +584,22 @@ review writer can run alongside a refill.
 
 For example, with three tutor-picked openings yesterday and no other history,
 a day's worth is (3 + 4 × 10) / 5 = 8.6. Nine prepared openings suffice.
-Eight trigger a refill toward 18. Count a lesson and its quiz once and
+Eight leave room for a refill toward 18. Count a lesson and its quiz once and
 ignore resumed copies, requests, owed cards and retries.
 Valid cards on hold count. Subtract pending selections from vacancies.
 On upgrade the worker keeps supported validated cards, including old reserves,
 and sets aside the unwritten tail of earlier rankings.
 
 In [Model activity](#inspect-model-activity), open a **Curate practice**
-action. Its label says what started the pass, such as **after a session**
-or **quiet after changes**. When the live tutor compares the pool, open
+action. Its label says what started the pass, such as **after a session**,
+**quiet after changes** or **retry after failed comparison**.
+When the live tutor compares the pool, open
 **Show call details** and look under the **Curate practice** job for
 **Compare practice**. This call
 counts once toward the action and page totals, including any usage reported
 for a failed or incomplete comparison. The trace also shows **Reading admission**
 reviews. Writer labels show the introduction only, such as
-**Prepare curated practice · direct**. Retries stay linked to the
+**Prepare curated practice · direct**. Writer retries stay linked to the
 original selection across restarts. Plans selected before the journal
 recorded these links can still appear under **Previously queued**.
 

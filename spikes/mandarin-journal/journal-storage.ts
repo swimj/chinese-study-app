@@ -10,5 +10,5 @@ export type JournalWorkspace = {
   lookupRevision: bigint;
   image?: Content['image'];
   continuation?: Continuation;
-  park?: () => Continuation;
+  park?: () => Continuation & { retryAt?: number };
 };

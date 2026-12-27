@@ -1,4 +1,4 @@
-import { groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery } from '../../test/practice-list.ts';
+import { comparisonRetry, comparisonTiming, groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery } from '../../test/practice-list.ts';
 import { demo, idle } from '../../test/curation.ts';
 import { reminder, reminderDeck } from '../../test/legacy-reminders.ts';
 import { catalogue } from '../../practice.ts';
@@ -224,7 +224,7 @@ test('restart retires unanswered reminders and fences a late PostgreSQL writer',
   reopened.close();
 });
 
-for (const run of [groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery]) {
+for (const run of [comparisonRetry, comparisonTiming, groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery]) {
   test('PostgreSQL practice list · ' + run.name, async t => {
     const { worker, migrator } = await database(t);
     const id = randomUUID();
@@ -233,9 +233,10 @@ for (const run of [groupedSubjects, historyAndSenses, scheduledMistake, stockAnd
     const load = (initialized: boolean) => scoped(worker, scope, client => hydrate(client, id, 'UTC', initialized, { workingSet: true }));
     let path = await load(false);
     await run({ db: path.db, path }, async () => {
-      await scoped(worker, scope, detach(path)!);
+      const save = detach(path);
+      if (save) await scoped(worker, scope, save);
       path = await load(true);
       return { db: path.db, path };
-    });
+    }, t);
   });
 }

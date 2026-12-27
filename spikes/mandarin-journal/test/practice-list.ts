@@ -1,10 +1,11 @@
 import { scheduledWord } from './preparation-run.ts';
 import { setImmediate as turn } from 'node:timers/promises';
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { collectCuration } from '../curation-pool.ts';
 import { honorRequests, type Group } from '../curation-report.ts';
-import { preparationHistory, recordRequest } from '../curation-storage.ts';
+import { latestComparison, preparationHistory, recordRequest } from '../curation-storage.ts';
 import { curationView, type CurationView } from '../curation-view.ts';
 import { invalidatePlans } from '../curation-worker.ts';
 import { demoCuration } from '../demo-curation.ts';
@@ -36,6 +37,120 @@ function grade(db: Store, form: string, correct: boolean) {
 }
 
 // The same tests run against a local journal and a rehydrated hosted working set.
+export async function comparisonTiming(copy: Copy, reopen: Reopen, t: TestContext) {
+  const clock = t.mock.timers;
+  clock.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  const inputs: CurationView[] = [];
+  const backend: Backend = { ...demo, async compare(input) { inputs.push(input); return []; } };
+  let j = openJournal(copy.path, backend);
+  const add = (form: string) => upsertTarget(copy.db, { form, origin: 'noticed', at: at() });
+  async function restart() {
+    j.close();
+    copy = await reopen();
+    j = openJournal(copy.path, backend);
+    await idle(j);
+  }
+  async function advance(ms: number) {
+    clock.tick(ms);
+    await idle(j);
+  }
+  try {
+    await j.act({ type: 'timeZone', timeZone: 'America/New_York', id: randomUUID() });
+    await idle(j);
+    assert.equal(inputs.length, 0);
+    add('车票');
+    await advance(15_000);
+    await advance(600_000);
+    assert.equal(inputs.length, 1, 'the empty startup check did not start a wait');
+    const first = latestComparison(copy.db)!.id;
+    assert.equal((await start(j)).practice.session?.availability, 'empty');
+    add('机场');
+    await restart();
+    assert.equal(j.getPractice()!.practice.session?.availability, 'empty');
+    add('出口');
+    // Already practised, and due on the next calendar day.
+    scheduledWord(copy.db, '窗台', 'windowsill', '2026-12-12');
+    const documentId = j.get().reading.documents[0].id;
+    for (const { id: paragraphId } of j.readingParagraphs(documentId)!.slice(1, 5)) {
+      await j.act({ id: randomUUID(), type: 'readingPosition', documentId, paragraphId });
+    }
+    await advance(600_000);
+    assert.equal(latestComparison(copy.db)!.id, first, 'two new choices plus reading progress');
+    assert.equal(inputs.length, 1);
+    add('乘客');
+    await advance(15_000);
+    await advance(585_000);
+    assert.equal(inputs.length, 1);
+    await advance(15_000);
+    assert.equal(inputs.length, 2);
+    assert.equal(latestComparison(copy.db)?.trigger, 'quiet');
+    assert.deepEqual(inputs[1].candidates.filter(c => c.target).map(c => c.label), ['车票', '机场', '出口', '乘客']);
+    for (const form of ['入口', '行李', '护照']) add(form);
+    await restart();
+    await advance(585_000);
+    assert.equal(inputs.length, 2, 'a cold restart observes quiet before comparing new choices');
+    await advance(15_000);
+    assert.equal(inputs.length, 3);
+    clock.setTime(Date.parse('2026-12-13T08:59:30Z'));
+    await advance(15_000);
+    assert.equal(ready(copy).length, 1, 'calendar rollover still prepares the scheduled review');
+    assert.equal(inputs.length, 3);
+    await advance(15_000);
+    assert.equal(inputs.length, 4, '4 a.m. in the learner’s zone');
+    await restart();
+    assert.equal(inputs.length, 4);
+    clock.setTime(Date.parse('2026-12-14T09:00:00Z'));
+    await restart();
+    await restart();
+    assert.equal(inputs.length, 5, 'one comparison across a missed rollover and two restarts');
+  } finally { j.close(); }
+}
+
+export async function comparisonRetry(copy: Copy, reopen: Reopen, t: TestContext) {
+  const clock = t.mock.timers;
+  clock.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  let calls = 0;
+  const backend: Backend = { ...demo, async compare() {
+    calls++;
+    if (calls < 3) throw new Error('Provider unavailable');
+    return [];
+  } };
+  let j = openJournal(copy.path, backend);
+  async function restart() {
+    j.close();
+    copy = await reopen();
+    j = openJournal(copy.path, backend);
+    await idle(j);
+  }
+  try {
+    upsertTarget(copy.db, { form: '机场', origin: 'noticed', at: at() });
+    await idle(j);
+    assert.equal((await start(j)).practice.session?.availability, 'failed');
+    clock.tick(120_000);
+    await restart();
+    assert.equal(j.getPractice()!.practice.session?.availability, 'failed');
+    clock.tick(165_000);
+    await idle(j);
+    assert.equal(calls, 1);
+    clock.tick(15_000);
+    await idle(j);
+    assert.equal(calls, 2);
+    const attempt = latestComparison(copy.db)!;
+    assert.equal(attempt.trigger, 'retry');
+    assert.equal(attempt.failure, 'Provider unavailable');
+    await restart();
+    upsertTarget(copy.db, { form: '出口', origin: 'noticed', at: at() });
+    clock.tick(15_000);
+    clock.tick(3_600_000);
+    await idle(j);
+    assert.equal(calls, 2, 'a change and a restart cannot replenish the retry');
+    assert.equal(j.get().practice.session?.availability, 'failed');
+    await j.curate();
+    assert.equal(calls, 3);
+    assert.equal(j.get().practice.session?.availability, 'empty');
+  } finally { j.close(); }
+}
+
 export async function stockAndRecovery(copy: Copy, reopen: Reopen) {
   const inputs: CurationView[] = [];
   let pause = true, reject = false, decline = false;

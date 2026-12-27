@@ -154,10 +154,11 @@ of 30, replenishing one per second. Only connection intake shares that limit.
    commit checks the account generation and claim token. A replacement
    can take over after expiry. A late result from the displaced worker
    cannot be published. After five idle seconds with no jobs running, the
-   worker saves the next quiet check, schedules a wake for the earliest
-   of that check, local midnight and 4 a.m., and releases the working set.
-   An ordinary return resumes the saved schedule. Crash recovery instead
-   rechecks unfinished work.
+   worker saves the quiet deadline and schedules a wake for the earliest
+   of that check, a [comparison retry](practice-curation.md#when-another-comparison-is-due),
+   local midnight and 4 a.m. It then releases the working set. An ordinary
+   return resumes the saved schedule. Crash recovery rechecks unfinished
+   work. Both paths recover the retry limit and deadline from pass history.
 4. Multiple actions can proceed while one waits on a provider. The
    Journal checks revisions, expected turns, request fingerprints and
    card identities. It returns a conflict for a stale operation that

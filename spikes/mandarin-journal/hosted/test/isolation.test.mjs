@@ -3,6 +3,7 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
+import { unavailable } from '../../scenarios/setup/models.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
 import { send } from '../../scenarios/conversation.mjs';
 import { image } from './fixture.ts';
@@ -281,4 +282,48 @@ test('an idle handoff keeps the photo behind a Talk follow-up and does not repea
   await app.act({...chat,message:'Again',expectedLastTurnId:last});
   assert.deepEqual(app.calls('chat').at(-1).images,['data:image/jpeg;base64,'+image(9).toString('base64')]);
   assert.equal(await count(),before);
+});
+
+test('a sleeping journal keeps its comparison across a bookmark and wakes for rollover and retry', async t => {
+  let comparisons = 0;
+  const app = await hostedJournal(t, { chat: 'Nice trip.',
+    practice_curation: () => ++comparisons === 1 ? { additions: [] } : unavailable });
+  const query = async sql => (await app.pools.admin.query(sql, [app.ids.A])).rows;
+  const parked = () => eventually('worker released the journal', async () => (await query(`
+    select continuation, wake_at <= clock_timestamp() + interval '5 minutes' as soon
+    from journal.settings where learner_id=$1 and not resume and claim is null`))[0]);
+  // The harness controls the worker clock. Make the corresponding PostgreSQL
+  // deadline due so discovery can wake the journal without an HTTP request.
+  async function wake(at, expected) {
+    await app.at(at);
+    await query('update journal.settings set wake_at=clock_timestamp() where learner_id=$1');
+    await eventually('automatic comparison ' + expected, () => comparisons === expected);
+  }
+  const threadId = randomUUID();
+  await app.act({ type: 'newThread', quick: true, title: 'A trip', id: threadId });
+  await app.act({ type: 'chat', target: 'thread', threadId, source: 'A trip', message: '明天我坐火车。', expectedLastTurnId: null });
+  assert.ok((await parked()).continuation.quietAt);
+  await wake('2026-02-10T15:11:00Z', 1);
+  await app.act({ type: 'readingPosition', documentId: 'after-the-show', paragraphId: 'street' });
+  assert.ok((await parked()).continuation.quietAt);
+  await app.at('2026-02-10T15:22:00Z');
+  await app.state();
+  assert.equal((await parked()).continuation.quietAt, undefined);
+  assert.equal(comparisons, 1);
+
+  await wake('2026-02-11T04:00:00Z', 2);
+  const failure = await parked();
+  assert.equal(failure.soon, true);
+  assert.equal(failure.continuation.day, '2026-02-11');
+  await wake('2026-02-11T04:05:00Z', 3);
+  const rows = await eventually('retry persisted', async () => {
+    const passes = await query(`select trigger, failure from journal.curation_passes
+      where learner_id=$1 and trigger != 'schedule' order by seq`);
+    return passes.at(-1)?.trigger === 'retry' && passes;
+  });
+  assert.deepEqual(rows.slice(-3).map(r => [r.trigger, !!r.failure]), [
+    ['quiet', false], ['rollover', true], ['retry', true],
+  ]);
+  const activity = await app.json('/api/operator/activity');
+  assert.equal(activity.actions.find(a => a.label.includes('retry after failed comparison')).outcome, 'error');
 });

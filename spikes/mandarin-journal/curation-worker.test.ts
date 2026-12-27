@@ -730,6 +730,36 @@ test('full supply survives prompt change, restart, rollover, quiet, manual and s
     kept: 20, held: 0, retired: 0, written: 0, retried: 0, rejected: 0 });
 });
 
+for (const picks of [0, 1]) test('a reading position after ' + picks + ' picks cannot repeat a comparison', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  const writer = recallWriter();
+  let comparisons = 0;
+  const backend: Backend = { ...demo, tutor: writer.tutor, async compare(input) {
+    comparisons++;
+    return (await demoCuration(input)).slice(0, picks);
+  } };
+  const { db, j, path } = fixture(t, backend);
+  seedTargets(db, 5);
+  await idle(j);
+  assert.equal(comparisons, 1);
+  t.mock.timers.tick(15_000);
+  t.mock.timers.tick(600_000);
+  assert.equal(j.busy(), false, 'publishing selections and writing cards alone did not restart the timer');
+  const documentId = j.get().reading.documents[0].id;
+  await j.act({ id: randomUUID(), type: 'readingPosition', documentId, paragraphId: j.readingParagraphs(documentId)![1].id });
+  t.mock.timers.tick(11 * 60_000);
+  await idle(j);
+  assert.equal(comparisons, 1, 'after moving through a reading');
+  // A journal from before independent review claims is upgraded on open.
+  j.close();
+  db.exec('ALTER TABLE curation_worker DROP COLUMN review_pid; ALTER TABLE curation_worker DROP COLUMN review_owner');
+  const reopened = openJournal(path, backend);
+  try { await idle(reopened); } finally { reopened.close(); }
+  assert.equal(comparisons, 1, 'after restart');
+  assert.equal(writer.count(), picks);
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
+});
+
 test('a quiet interval starts again at the last change and fills only two vacancies despite over-selection', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
   const writer = recallWriter();
@@ -755,6 +785,79 @@ test('a quiet interval starts again at the last change and fills only two vacanc
   assert.deepEqual(inputs[1].candidates.map(c => c.label), words.slice(18, 29).map(([form]) => form));
   assert.equal(writer.count(), 20);
   assert.equal(db.prepare("SELECT count(DISTINCT plan->>'$.members[0].key') n FROM curation_preparations").get()?.n, 20);
+});
+
+test('lookup admission belongs to its comparison and the next small change cannot start more model work', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  const calls: string[] = [];
+  const { db, j, path } = fixture(t, { ...demo, async compare() { calls.push('compare'); return []; },
+    async tutor(ctx) {
+      calls.push(ctx.trigger);
+      if (ctx.trigger === 'admit') return { admission: { decisions: [{ form: '散场', admit: true, reason: 'Useful.' }] } };
+      return demoTutor(ctx);
+    } });
+  const lookup = (documentId: string) => readerLedger(path).record({
+    documentId, blockId: 'p', endBlockId: 'p', sourceEnd: 1, startedAt: new Date().toISOString(),
+    input: { kind: 'tap', text: '散场以后', start: 0, end: 1 },
+    result: { route: 'context', start: 0, end: 2, evidence: {},
+      answer: { span: '散场', pinyin: 'sànchǎng', gloss: 'The show ends.' } },
+  });
+  lookup('one');
+  lookup('two');
+  await idle(j);
+  assert.deepEqual(calls, ['admit', 'compare']);
+  assert.equal(db.prepare('SELECT form FROM targets').get()?.form, '散场');
+  t.mock.timers.tick(15_000);
+  t.mock.timers.tick(600_000);
+  assert.equal(j.busy(), false, 'the admission and its new target are in the frozen snapshot');
+  lookup('three');
+  t.mock.timers.tick(15_000);
+  t.mock.timers.tick(600_000);
+  await idle(j);
+  assert.deepEqual(calls, ['admit', 'compare']);
+});
+
+test('wrapping up permits one new comparison even if the previous one chose nothing', async t => {
+  let calls = 0;
+  const { j, db } = fixture(t, { ...demo, async compare() { calls++; return []; } });
+  seedTargets(db);
+  await idle(j);
+  seedQueued(db, [catalogue[0]]);
+  const { practice } = await start(j);
+  await j.act({ type: 'answer', id: randomUUID(), cardId: practice.card!.id, answer: catalogue[0].answer });
+  await j.act({ type: 'wrapPractice', id: randomUUID(), sessionId: practice.session!.id });
+  await idle(j);
+  assert.equal(calls, 2);
+  assert.equal(db.prepare('SELECT trigger FROM curation_passes ORDER BY seq DESC LIMIT 1').get()?.trigger, 'session end');
+});
+
+test('restart recovers a refill after assignments took stock below one day', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T14:00:00Z') });
+  const inputs: CurationView[] = [];
+  const backend: Backend = { ...demo, async compare(input) {
+    inputs.push(input);
+    return (await demoCuration(input)).slice(0, 10);
+  } };
+  const { j, db, path } = fixture(t, backend);
+  seedTargets(db, 15);
+  await idle(j);
+  t.mock.timers.tick(60_000);
+  const { practice } = await start(j);
+  for (let i = 0; i < 2; i++) {
+    const cardId = j.get().practice.card!.id;
+    await j.act({ type: 'answer', id: randomUUID(), cardId, answer: words[i][0] });
+    if (!i) await j.act({ type: 'next', id: randomUUID(), cardId });
+  }
+  await j.act({ type: 'wrapPractice', id: randomUUID(), sessionId: practice.session!.id });
+  j.close(); // Session committed, background check has not taken the claim yet.
+  assert.equal(inputs.length, 1);
+  const resumed = openJournal(path, backend);
+  try {
+    await idle(resumed);
+    assert.equal(inputs.length, 2);
+    assert.equal(inputs[1].vacancies, 5);
+    assert.equal(db.prepare("SELECT count(*) n FROM curation_preparations WHERE status='ready'").get()?.n, 13);
+  } finally { resumed.close(); }
 });
 
 test('restart finishes an interrupted batch with the original activity links, counting pending picks once', async t => {
@@ -886,14 +989,61 @@ test('a failed comparison retains every valid card and waits for another check',
   assert.equal(calls, 2);
   assert.equal(db.prepare('SELECT failure FROM curation_passes ORDER BY seq DESC LIMIT 1').get()?.failure, 'Provider unavailable');
   const failed = activity.report(1).actions.find(a => a.label === 'Curate practice · started manually')!;
+  assert.equal(activity.trace(failed.id)?.action.outcome, 'error');
   assert.partialDeepStrictEqual(activity.trace(failed.id)?.preparation, { failure: 'Provider unavailable', cards: [] });
   assert.deepEqual(db.prepare('SELECT * FROM curation_preparations').all(), before);
 });
 
+test('a second local handle can finish the retry after the failed owner closes', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  let calls = 0;
+  const backend: Backend = { ...demo, async compare() {
+    if (++calls === 2) throw new Error('Connection failed');
+    return [];
+  } };
+  const { j, db, path } = fixture(t, backend);
+  seedTargets(db);
+  await idle(j);
+  const other = openJournal(path, backend);
+  try {
+    await idle(other);
+    await other.curate();
+  } finally { other.close(); }
+  assert.equal(calls, 2);
+  t.mock.timers.tick(300_000);
+  await idle(j);
+  assert.equal(calls, 3);
+  assert.equal(db.prepare("SELECT count(*) n FROM curation_passes WHERE trigger='retry'").get()?.n, 1);
+});
+
+test('closing during a comparison leaves no failure or retry and releases the tutor claim', async t => {
+  const entered = gate(), release = gate();
+  const { j, db, path, activity } = fixture(t, { ...demo, async compare() {
+    entered.resolve();
+    await release.promise;
+    throw new Error('Disconnected after close');
+  } });
+  seedTargets(db);
+  await entered.promise;
+  j.close();
+  release.resolve();
+  await turn();
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 0);
+  assert.ok(!activity.report(1).actions.some(a => 'outcome' in a && a.outcome === 'error'));
+  const resumed = openJournal(path, demo);
+  try {
+    await idle(resumed);
+    assert.equal(db.prepare('SELECT trigger FROM curation_passes').get()?.trigger, 'restart');
+    assert.equal(db.prepare('SELECT status FROM curation_preparations').get()?.status, 'ready');
+  } finally { resumed.close(); }
+});
+
 test('a saved standalone revision is deferred on restart without generating a substitute', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T14:00:00Z') });
   const { db, j, path } = contrastFixture(t, () => repaired);
   await idle(j);
-  // A low supply triggers comparison. If it fails, the saved pick still reaches preparation.
+  // Restart on a new practice day so comparison is due. If it fails, the saved pick still reaches preparation.
+  t.mock.timers.tick(86_400_000);
   db.exec(`UPDATE curation_worker SET compared='older prompt';
     UPDATE curation_preparations SET status='selected', card=NULL, attempts='[]',
       plan=json_set(plan, '$.group.introduction', 'revision', '$.group.value', 'high')`);
@@ -1336,6 +1486,42 @@ test('all requests get an attempt and a failed comparison leaves them open', asy
   offline = false;
   await j.curate();
   assert.equal(requestRows(db).filter(row => row.status === 'ready').length, 9);
+});
+
+for (const stock of [0, 20]) test('a fresh request bypasses the retry limit with ' + stock + ' cards', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  let calls = 0;
+  const backend: Backend = { ...demo, async compare(input) {
+    calls++;
+    if (calls === 2 || calls === 3) throw new Error('Offline');
+    return stock && calls === 1 ? demoCuration(input) : [];
+  } };
+  const { j, db, path } = fixture(t, backend);
+  seedTargets(db, stock || 1);
+  await idle(j);
+  assert.equal(db.prepare("SELECT count(*) n FROM curation_preparations WHERE status='ready'").get()?.n, stock);
+  await j.act(ask('Queue practice for 挪.'));
+  await idle(j);
+  assert.equal(calls, 2, 'the first request runs immediately');
+  j.close();
+  const resumed = openJournal(path, backend);
+  try {
+    await idle(resumed);
+    assert.equal(calls, 2);
+    t.mock.timers.tick(300_000);
+    await idle(resumed);
+    assert.equal(calls, 3);
+    seedTargets(db);
+    t.mock.timers.tick(15_000);
+    t.mock.timers.tick(600_000);
+    await idle(resumed);
+    assert.equal(calls, 3);
+    assert.equal(requestRows(db)[0].status, null);
+    await resumed.act(ask('Queue practice for 被认为是.'));
+    await idle(resumed);
+    assert.equal(calls, 4, 'immediate after a failed comparison');
+    assert.deepEqual(requestRows(db).map(r => r.status), ['ready', 'ready']);
+  } finally { resumed.close(); }
 });
 
 test('a withdrawn expression remains excluded even when requested in a comparison', async t => {
