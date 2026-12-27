@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Run from the Journal directory. Neither Git metadata nor local state ships.
+# Run from the repository root. Neither Git metadata nor local state ships.
 set -euo pipefail
-out=${1:?Specify a new output directory}
+app=${1:?Specify a new output directory}
 [[ $(node -v) == v24.24.0 ]] || { echo 'Use Node 24.24.0' >&2; exit 1; }
-mkdir "$out"
-
-app="$out/spikes/mandarin-journal"
-mkdir -p "$app"
+mkdir "$app"
 cp "$(node -p process.execPath)" "$app/node"
 cp hosted/deploy/{Caddyfile,journal@.service,worker-network.conf} "$app/"
 for file in package.json package-lock.json *.ts situations/*.ts \

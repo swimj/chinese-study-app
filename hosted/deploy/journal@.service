@@ -4,9 +4,9 @@ After=postgresql.service
 
 [Service]
 User=journal-%i
-WorkingDirectory=/opt/journal/spikes/mandarin-journal
+WorkingDirectory=/opt/journal
 EnvironmentFile=/etc/journal/%i.env
-ExecStart=/opt/journal/spikes/mandarin-journal/node --no-experimental-sqlite hosted/%i.ts
+ExecStart=/opt/journal/node --no-experimental-sqlite hosted/%i.ts
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes

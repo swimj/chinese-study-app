@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run from spikes/mandarin-journal. No Railway access or provider keys.
+# Run from the repository root. No Railway access or provider keys.
 set -eu
 context=$(mktemp -d)
 trap 'rm -rf "$context"' EXIT

@@ -2,9 +2,13 @@ name: Journal composer browser tests
 on:
   pull_request:
     paths:
-      - 'spikes/mandarin-journal/**'
-      - '!spikes/mandarin-journal/**/*.md'
-      - '!spikes/mandarin-journal/design/**'
+      - '**'
+      - '!docs/**'
+      - '!.agents/**'
+      - '!.claude/**'
+      - '!.github/**'
+      - '!**/*.md'
+      - '!design/**'
       - '.github/workflows/journal-composers.yml'
   # The main workflow waits for these same checks before publishing.
   workflow_call:
@@ -15,16 +19,13 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: spikes/mandarin-journal
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
           cache: npm
-          cache-dependency-path: spikes/mandarin-journal/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps firefox
       - run: npm run test:scenarios
@@ -46,12 +47,12 @@ jobs:
         # Compare the PR merge to its base. A rename out of the suite still counts.
         run: |
           if git diff --quiet --no-renames HEAD^1 HEAD -- \
-            'spikes/mandarin-journal' \
-            '.github/workflows/journal-composers.yml' \
-            ':(exclude)spikes/mandarin-journal/*.md' ':(exclude)spikes/mandarin-journal/design' \
-            ':(exclude)spikes/mandarin-journal/hosted/recovery' ':(exclude)spikes/mandarin-journal/hosted/update' \
-            ':(exclude)spikes/mandarin-journal/hosted/test' ':(exclude)spikes/mandarin-journal/scenarios' \
-            ':(exclude,glob)spikes/mandarin-journal/*.test.*'; then
+            . \
+            ':(exclude)*.md' ':(exclude)docs' ':(exclude)design' \
+            ':(exclude).agents' ':(exclude).claude' ':(exclude).github/workflows/journal-postgres.yml' \
+            ':(exclude)hosted/recovery' ':(exclude)hosted/update' \
+            ':(exclude)hosted/test' ':(exclude)scenarios' \
+            ':(exclude,glob)*.test.*'; then
             echo 'screens=false' >> "$GITHUB_OUTPUT"
           else
             test "$?" = 1
@@ -64,19 +65,15 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: spikes/mandarin-journal
     steps:
       - name: Start job timer
         run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
-        working-directory: .
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
           cache: npm
-          cache-dependency-path: spikes/mandarin-journal/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps webkit
       - run: npm run test:browser -- --reporter=dot,json
@@ -86,13 +83,12 @@ jobs:
         if: always()
         with:
           name: journal-composers
-          path: spikes/mandarin-journal/.local/browser-results
+          path: .local/browser-results
           include-hidden-files: true
           retention-days: 7
 
       - name: Report browser budget
         if: always()
-        working-directory: .
         env:
           # Follow README.md#where-journal-tests-belong. Trim overlapping coverage
           # first and explain essential overruns in the PR before splitting suites.
@@ -110,7 +106,7 @@ jobs:
             ' "$RUNNER_TEMP/browser.json"
           fi
           summary=$(printf '%d tests in %dm %02ds against a %d-minute target' "$count" "$((elapsed / 60))" "$((elapsed % 60))" "$BUDGET_MINUTES")
-          guide="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/spikes/mandarin-journal/README.md#where-journal-tests-belong"
+          guide="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#where-journal-tests-belong"
           echo "### Browser job — $summary" >> "$GITHUB_STEP_SUMMARY"
           echo "[Where Journal tests belong]($guide)" >> "$GITHUB_STEP_SUMMARY"
           if (( elapsed > BUDGET_MINUTES * 60 )); then
