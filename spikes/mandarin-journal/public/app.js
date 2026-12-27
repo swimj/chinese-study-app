@@ -1682,24 +1682,30 @@ function renderState() {
   markBusy(busy);
   loadReadingPreviews();
 }
-function focusTarget(el) {
+function focusTarget(el, scrollTarget = el) {
   if (!el) return;
   if (!el.matches('summary, a[href], button, input, textarea, select')) el.tabIndex = -1;
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ block: 'center' });
+  scrollTarget.scrollIntoView({ block: 'center' });
 }
 function focusScrapbookTarget(target) {
-  focusTarget(target);
-  // Photos, reading excerpts and larger type can reflow everything above a
-  // link. Keep it visible until the learner moves away or scrolls elsewhere.
-  let top = window.scrollY;
+  // Keep focus on the piece even when its notes are taller than the screen.
+  const destination = target.querySelector('.saved-photo') || target;
+  focusTarget(target, destination);
+  let scrollTop = window.scrollY;
+  let pieceTop = target.getBoundingClientRect().top;
   const observer = new ResizeObserver(() => {
-    if (document.activeElement !== target || window.scrollY !== top) {
+    // Browser scroll anchoring can change scrollY as excerpts load above
+    // the piece while leaving it in place (up to pixel rounding).
+    const scrolledAway = window.scrollY !== scrollTop &&
+      Math.abs(target.getBoundingClientRect().top - pieceTop) > 1;
+    if (document.activeElement !== target || scrolledAway) {
       observer.disconnect();
       return;
     }
-    target.scrollIntoView({ block: 'nearest' });
-    top = window.scrollY;
+    destination.scrollIntoView({ block: 'nearest' });
+    scrollTop = window.scrollY;
+    pieceTop = target.getBoundingClientRect().top;
   });
   observer.observe(get('scrapbook'));
   target.addEventListener('blur', () => observer.disconnect(), { once: true });
