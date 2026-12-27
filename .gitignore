@@ -4,6 +4,9 @@ friend-bundles/
 .env
 .env.keys
 .local/
+# Keep downloads and Python caches ignored while a checkout's language assets move.
+**/language-assets/**/.cache/
+**/language-assets/**/__pycache__/
 .DS_Store
 # Retired study checkouts may contain private databases, backups and sources.
 /data/
