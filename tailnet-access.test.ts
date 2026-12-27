@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -23,26 +23,26 @@ const tailnetHost = 'journal-host.bird-tailnet.ts.net';
 const tailnetOrigin = `https://${tailnetHost}`;
 
 let root: string;
-let spike: string;
+let app: string;
 let tailscale: string;
 before(() => {
   root = mkdtempSync(join(tmpdir(), 'journal-tailnet-'));
-  spike = join(root, 'spikes', 'mandarin-journal');
+  app = join(root, 'checkout');
   // A disposable primary checkout exercises the real live-profile startup guard.
-  cpSync(checkout, spike, {
-    recursive: true,
-    filter: (path) => !['node_modules', '.git', '.env', '.env.keys', '.local', '.cache', 'language-assets'].includes(basename(path)),
-  });
-  writeReleaseFixture(join(spike, 'language-assets'));
-  symlinkSync(join(checkout, 'node_modules'), join(spike, 'node_modules'));
-  execFileSync('git', ['init', '-q', '--template=', root]);
+  // Copy only app inputs. The repository root can also hold private data.
+  const inputs = ['*.ts', 'package.json', 'start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
+    'situations/*.ts', 'lookup-experiment/*.ts', 'lookup-experiment/*.sample.*'];
+  for (const file of globSync(inputs, { cwd: checkout })) cpSync(join(checkout, file), join(app, file));
+  writeReleaseFixture(join(app, 'language-assets'));
+  symlinkSync(join(checkout, 'node_modules'), join(app, 'node_modules'));
+  execFileSync('git', ['init', '-q', '--template=', app]);
   tailscale = join(root, 'tailscale');
   writeFileSync(tailscale, `#!/bin/sh
 test "$TAILSCALE_BE_CLI" = 1 && test "$*" = 'status --json --peers=false' || exit 1
 printf '%s\\n' "$TAILSCALE_TEST_STATUS"
 `, { mode: 0o755 });
-  mkdirSync(join(spike, '.local'));
-  writeFileSync(join(spike, '.local', 'live-copy.sqlite'), '');
+  mkdirSync(join(app, '.local'));
+  writeFileSync(join(app, '.local', 'live-copy.sqlite'), '');
 });
 after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -61,7 +61,7 @@ async function freePort() {
 async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: string, status: string, extensionToken?: string, wireLog = false) {
   const port = await freePort();
   const server = spawn(process.execPath, ['server.ts'], {
-    cwd: spike,
+    cwd: app,
     env: {
       PATH: process.env.PATH,
       JOURNAL_HOME: root,
@@ -170,14 +170,14 @@ health.listen(0, '127.0.0.1', () => {
   fs.writeFileSync(args[args.indexOf('--health.url-file') + 1], 'http://127.0.0.1:' + health.address().port);
 });
 `, { mode: 0o755 });
-  writeFileSync(join(spike, '.env'), 'JOURNAL_PRIVATE_TEST_SETTING=journal-only\n');
-  t.after(() => rmSync(join(spike, '.env'), { force: true }));
+  writeFileSync(join(app, '.env'), 'JOURNAL_PRIVATE_TEST_SETTING=journal-only\n');
+  t.after(() => rmSync(join(app, '.env'), { force: true }));
   const port = await freePort();
   function launch() {
-    const child = spawn(process.execPath, ['start-live.ts'], { cwd: spike, env: {
+    const child = spawn(process.execPath, ['start-live.ts'], { cwd: app, env: {
       PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir, JOURNAL_HOME: dir,
       JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_DEMO: '1', JOURNAL_TAILSCALE_BIN: tailscale,
-      JOURNAL_PORT: String(port), JOURNAL_TUNNEL_CLIENT_BIN: fakeClient, EXPECTED_CHECKOUT: spike,
+      JOURNAL_PORT: String(port), JOURNAL_TUNNEL_CLIENT_BIN: fakeClient, EXPECTED_CHECKOUT: app,
       TEST_TUNNEL_PIDS: pidFile,
     } });
     const exited = once(child, 'close');
@@ -242,7 +242,7 @@ test('JSON negotiates compression for state and errors and reports its encoded l
 
 test('stale picture controls cannot change the journal or claim a receipt', async t => {
   const { port } = await start(t, 'copy', tailscale, '');
-  const db = new DatabaseSync(join(spike, '.local', 'live-copy.sqlite'), { readOnly: true });
+  const db = new DatabaseSync(join(app, '.local', 'live-copy.sqlite'), { readOnly: true });
   t.after(() => db.close());
   const snapshot = () => db.prepare('SELECT body, revision, (SELECT count(*) FROM receipts) AS receipts FROM journal').get();
   const before = snapshot();
@@ -281,7 +281,7 @@ test('practice actions and revision polls return only the displayed exercise and
   assert.equal(afterThread.practiceRevision, full.practiceRevision);
   assert.deepEqual(await request('/api/practice?revision=' + full.practiceRevision), { status: 304, text: '' });
   assert.equal((await request('/api/practice?revision=bad')).status, 400);
-  seedCatalogue(join(spike, '.local', 'live-copy.sqlite'));
+  seedCatalogue(join(app, '.local', 'live-copy.sqlite'));
   const startSession = await request('/api/action', { id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.ok(JSON.parse(startSession.text).reading);
   const before = await compact('/api/practice?revision=' + full.practiceRevision);
@@ -320,7 +320,7 @@ test('practice actions and revision polls return only the displayed exercise and
   assert.equal(final.revision - final.practiceRevision, afterThread.revision - afterThread.practiceRevision,
     'the practice session, reveal hook, skip and rule answer all left the journal blob alone');
 
-  const db = new DatabaseSync(join(spike, '.local', 'live-copy.sqlite'), { readOnly: true });
+  const db = new DatabaseSync(join(app, '.local', 'live-copy.sqlite'), { readOnly: true });
   t.after(() => db.close());
   const evidence = () => db.prepare(`SELECT revision, body, (SELECT revision FROM practice_state) AS practiceRevision,
     (SELECT count(*) FROM events) AS events,
@@ -413,7 +413,7 @@ test('stdio saves distinct tutoring examples and keeps one note and activity ent
     params: { name: 'save_learning_moment', arguments: args },
   }) + '\n').join('');
   const response = execFileSync(process.execPath, ['tutor-mcp.ts'], {
-    cwd: spike, env: { PATH: process.env.PATH, JOURNAL_PORT: String(port) }, timeout: 15_000, encoding: 'utf8', input,
+    cwd: app, env: { PATH: process.env.PATH, JOURNAL_PORT: String(port) }, timeout: 15_000, encoding: 'utf8', input,
   });
   const replies = response.trimEnd().split('\n').map(line => JSON.parse(line));
   assert.deepEqual(replies.map(reply => reply.id), ids);
@@ -491,7 +491,7 @@ test('the live server discovers its HTTPS host and enforces the matching origin'
   const localHost = `localhost:${port}`;
   const localOrigin = `http://${localHost}`;
   assert.ok(stdout.includes(tailnetOrigin));
-  const pinned = JSON.parse(readFileSync(join(spike, 'language-assets/releases/index.json'), 'utf8'));
+  const pinned = JSON.parse(readFileSync(join(app, 'language-assets/releases/index.json'), 'utf8'));
   assert.ok(stdout.includes('language release ' + pinned.default + ' · SHA-256 '));
   assert.equal(await send(port, tailnetHost), 200);
   assert.equal(await send(port, tailnetHost, { origin: tailnetOrigin, write: true }), 200);
