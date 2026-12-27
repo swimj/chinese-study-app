@@ -49,11 +49,12 @@ capture classification or long conversations.
 
 Run [compare.mjs](compare.mjs) from each revision’s Journal directory
 after `npm ci`. Use this trial directory’s absolute path for `TRIAL_DIR`.
-Set `OPENAI_API_KEY` for paid calls. Convert the existing [fixture screenshot](../../../../design/grid-home/read-phone.png)
+Set `OPENAI_API_KEY` for paid calls. Convert the existing [fixture screenshot](https://github.com/swimj/chinese-study-app/blob/9dc0fa2cba1428c2eb8536ec919515ca55444862/design/grid-home/read-phone.png)
 once on macOS and use the same JPEG for both runs.
 
 ```sh
-sips -s format jpeg design/grid-home/read-phone.png --out /tmp/journal-reading.jpg
+git show 9dc0fa2cba1428c2eb8536ec919515ca55444862:design/grid-home/read-phone.png > /tmp/journal-reading.png
+sips -s format jpeg /tmp/journal-reading.png --out /tmp/journal-reading.jpg
 node "$TRIAL_DIR/compare.mjs" /tmp/journal-reading.jpg
 ```
 

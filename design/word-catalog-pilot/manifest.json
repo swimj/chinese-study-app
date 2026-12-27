@@ -16,7 +16,7 @@
     "snapshot": null,
     "samplingSettings": null,
     "method": "Authored in-session from the ranked spellings and generation brief. Mechanical serialization assigned batch-local IDs, expanded form restrictions, checked marked examples, and recorded provenance. No catalog content was delegated.",
-    "brief": "../word-catalog-calibration/generate-v1.md",
+    "brief": "https://github.com/swimj/chinese-study-app/blob/9dc0fa2cba1428c2eb8536ec919515ca55444862/design/word-catalog-calibration/generate-v1.md",
     "briefSha256": "719a71709206449b7a62cfd4d1de1d45bba9ede5fda4a4c445f0808687e928b1",
     "instructions": "Prioritize defensible readings, English labels and exact lexical ownership over completeness. Hold uncertain material. Name the counted unit. When an input is already covered by an earlier script alias, record that relationship and emit only additional readings. The raw experiment ends after the first generation attempt.",
     "output": "generation.jsonl",
