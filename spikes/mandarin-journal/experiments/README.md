@@ -1,4 +1,8 @@
-# Run a lookup experiment in Singapore
+# Diagnose slow lookup decisions from Singapore
+
+Use the first run to measure connection setup and the second to compare
+correct cards, mistakes and speed on fresh connections. Neither changes the
+Journal. Only the private operator runs these commands.
 
 From a clean checkout in `spikes/mandarin-journal` use Node 24.24+, Git and tar.
 The private **mandarin-experiments** project runs one **one-shot** service in
@@ -26,12 +30,49 @@ chmod 600 ~/.config/mandarin-experiments/owner.env
 vi ~/.config/mandarin-experiments/owner.env
 ```
 
-## Set up and run
+## Decide how to read the results before running
+
+Use these as screening rules for a follow-up. **A fast wrong card is worse
+than a fallback.** Keep the live [0.85 cutoff and 1,200 ms target](../decision-policy.ts).
+
+1. **Check for failures first.** A quick HTTP error earns no speed credit.
+   Investigate authorization, rate limits, invalid responses or a dead route
+   before attributing misses to distance. If fresh d1-ultra already gives
+   ≥90% valid answers on time, the slowdown may be intermittent. Check the
+   hosted path before changing it.
+2. **Test keeping connections open** if fresh d1-ultra misses that target,
+   confirmed reuse reaches it and improves the on-time share by at least
+   15 percentage points, and setup accounts for most of the median gap.
+   Require at least 50 confirmed reuses. Frequent reconnects make this
+   comparison inconclusive. Check whether a connection can survive real idle
+   gaps before relying on it.
+3. **Consider another route or model** if it delivers ≥90% on time on new
+   connections and beats fresh live-route d1-ultra by ≥15 points. Prefer
+   the same model if it qualifies. Require at most as many wrong cards and
+   at most three fewer right cards than d1-ultra on the full 66, including
+   late answers. Also require no extra wrong cards and more right cards
+   **within** 1,200 ms. If the live route fails too often to judge accuracy,
+   use the [earlier 37 right, 1 wrong](../lookup-experiment/README.md) as
+   a provisional reference and confirm against a working baseline.
+4. **Test another execution region** if successful replies still commonly
+   arrive late on reused sockets, most time is spent after setup and no
+   accurate alternative clears the target. Include the extra hop back to
+   Singapore in that test. These runs alone cannot isolate geography from
+   routing, queuing or model time.
+
+Treat near ties and borderline cutoffs as inconclusive. Repeat a promising
+comparison at another time before acting. These are small samples on fixed,
+provisionally labelled cases. They can reveal large gaps and recurring errors,
+but cannot establish typical traffic, stable tail latency or equal accuracy.
+
+## Run in order
+
+From the Journal directory, install once per checkout. Skip setup if this
+operator already has the experiment project's receipt.
 
 ```sh
 npm ci
 node experiments/main.ts setup
-node experiments/main.ts run lookup
 ```
 
 Setup checks capacity, previews the target and waits for `create`. It provisions
@@ -40,16 +81,56 @@ Keep the private ownership receipt `target.json` beside `owner.env`. Run and
 fetch use only the receipt. The commands ignore Railway CLI links and never
 adopt projects by name. Don't add other resources to this project.
 
-Each run uploads a [small build](Dockerfile) for [one Singapore replica](railway.json).
-Both `d1-ultra` and `luna-decisions` get both questions for all
-[66 cases](../lookup-experiment/decision-cases.ts) with the [live policy](../decision-policy.ts)
-(sentence, inline, 1,200 ms, 0.85). **264 sequential calls maximum, no retries,
-six minutes of worker time.** The [provider](../lookup-experiment/decision-provider.ts)
-times each call separately from startup. Timeouts can still cost money.
+```sh
+node experiments/main.ts run lookup-timing
+node experiments/main.ts run lookup-candidates
+```
 
-Run waits for exit, saves two `.local/experiments/lookup-…/*.jsonl` files and
-prints the exact [scoring command](../lookup-experiment/decision-metrics.ts).
-Read sense p50/p90 in ms alongside errors. Failed calls stay in the denominator.
+Each run uploads a [small build](Dockerfile) for [one Singapore replica](railway.json),
+waits for exit and saves the panel under `.local/experiments/`. The two
+commands above print their scores automatically. Every run prints the exact
+[scoring command](../lookup-experiment/decision-metrics.ts) to replay that
+directory offline. Only `run` spends provider credit. Calls are sequential
+without retries. Builds and retrieval are outside the worker limit.
+
+| Run | Maximum calls | Per call | Worker limit | Likely model cost |
+| --- | ---: | ---: | ---: | ---: |
+| `lookup-timing` | 132 | 6 s | 21 min | $0.002 OpenRouter |
+| `lookup-candidates` | 462 | 6 s | 48 min | $0.004 OpenRouter + $0.002 OpenAI |
+| Optional original `node experiments/main.ts run lookup` | 264 | 1.2 s | 6 min | $0.002 OpenRouter + $0.004 OpenAI |
+
+Estimates use about 300 input tokens per call and December 26, 2026
+[OpenRouter rates](https://openrouter.ai/api/v1/models?output_modalities=decisions)
+($0.02–0.042 per million) and [Luna Decisions pricing](https://developers.openai.com/api/docs/guides/decisions#pricing-and-availability)
+($0.10 per million). Allow for tokenization, price changes and billable
+timeouts. Check balances for actual charges.
+
+Both new runs use the [66 cases](../lookup-experiment/decision-cases.ts)
+and only the live sense question, with sentence context and inline focus.
+
+- **Timing** sends 66 pairs to the live d1-ultra route. The worker waits
+  six seconds between pairs and 50 ms inside each pair. Each pair starts
+  with a new single-socket HTTPS agent with no TLS session cache. Its second request
+  asks about the case half a panel away so it cannot immediately repeat
+  the first prompt. Each case occurs once in each position. A second
+  request that opens another socket is reported separately. This controls
+  the socket explicitly. It does not measure how often the Journal's default
+  fetch pool reuses connections, simulate minutes of idleness or clear DNS caches.
+- **Candidates** interleaves all seven options on new connections. Compare
+  the live OpenRouter alpha path with [v1](https://openrouter.ai/docs/guides/features/decisions#migrating-from-the-alpha-routes)
+  for d1-ultra, v1 for Perplexity Decider v1.2, Jev 1.14, d1.2 and
+  [Clef Flash](https://openrouter.ai/cloudflare/clef-flash) (Cloudflare only),
+  and direct OpenAI Luna Decisions.
+- **Original lookup** still asks both unit and sense questions for
+  d1-ultra and Luna with the live deadline and default fetch behavior.
+
+Read the new tables in milliseconds. Percentiles include failed attempts.
+The on-time count includes only valid decisions, including deferrals, by
+1,200 ms. Compare all right/wrong cards with those that could actually
+appear by then. A six-second timeout is a lower bound. Setup runs through
+DNS, TCP and TLS readiness. The remainder includes sending, waiting and
+reading the answer. A failed handshake has no split. Medians need not add up.
+Cost sums available charges and flags unpriced calls.
 
 Ctrl-C stops local waiting. The worker retains its deadline. To retry retrieval
 of the last acknowledged upload, use the same Git revision before starting
@@ -65,10 +146,9 @@ spending again. A dashboard restart repeats calls.
 
 ## Extend or remove
 
-Add a name to [experiment.ts](experiment.ts) and its manifest enum. For example,
-reuse the lookup entry with just the Luna arm. Keep the bounds. A different
-protocol also needs compatible collection, scoring and tests. Verify offline
-with Docker before committing the reviewed code.
+Keep [experiment.ts](experiment.ts), collection, scoring, limits and tests
+in sync. Stay below the 500-line log retrieval limit. Verify offline with
+Node, OpenSSL and Docker.
 
 ```sh
 node --test experiments/*.test.ts

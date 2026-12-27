@@ -23,7 +23,7 @@ export function collect(run: Run, deployment: string, messages: string[]) {
 }
 
 export function saveResults(root: string, run: Run, rows: NonNullable<ReturnType<typeof collect>>) {
-  const { arms, fixtures } = experiments[run.experiment];
+  const { arms } = experiments[run.experiment];
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const temp = mkdtempSync(join(root, '.partial-'));
   try {
@@ -33,10 +33,11 @@ export function saveResults(root: string, run: Run, rows: NonNullable<ReturnType
       writeFileSync(path, lines.join('\n') + '\n', { flag: 'wx', mode: 0o600 });
       return path;
     });
-    exportDecisions(files, fixtures); // The scorer checks the complete panel and each answer against its options.
+    // Check the complete panel and each answer against its options before publishing.
+    const { rows: scored } = exportDecisions(files);
     const name = run.experiment + '-' + new Date().toISOString().replaceAll(':', '-');
     renameSync(temp, join(root, name));
-    return name;
+    return { name, scored };
   } catch (error) {
     rmSync(temp, { recursive: true, force: true });
     throw error;

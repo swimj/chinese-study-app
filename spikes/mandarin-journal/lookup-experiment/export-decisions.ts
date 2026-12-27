@@ -7,6 +7,7 @@ import { decisionCases, missingSenseCases } from './decision-cases.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
 import { readPresentation } from './decision-presentation-args.ts';
 import { candidateText, decisionQuestion, questionTypes, type DecisionPresentation, type QuestionType } from './decision-questions.ts';
+import { probe, probeTargets, probeTimeoutMs, timing, type ProbeArm, type Probe, type Timing } from './decision-probes.ts';
 import { decisionArms, isComparisonArm } from './decision-provider.ts';
 
 const probability = z.number().min(0).max(1);
@@ -15,6 +16,7 @@ const rawRow = z.object({
   repeats: z.number().int().positive(), input: z.unknown(), model: z.string(), selectedId: z.string().nullable(),
   presentation: z.object({ window: z.string(), format: z.string() }).optional(),
   timeoutMs: z.number().optional(), threshold: probability.optional(),
+  probe: probe.optional(), timing: timing.optional(),
   probabilities: z.record(z.string(), probability).nullable(), confidence: probability.nullable(),
   elapsedMs: z.number().nonnegative(), costUsd: z.number().nonnegative().nullable(), error: z.string().nullable(),
 });
@@ -26,14 +28,31 @@ export type ReplayDecision = {
   gold: string; confidence: number | null; probabilities: Record<string, number> | null;
   latencyMs: number; costUsd: number | null; error?: string;
   threshold?: number;
+  probe?: Probe & Timing;
   sent?: DecisionPresentation & { start: number; end: number };
 };
+
+function validateProbe(r: z.infer<typeof rawRow>) {
+  const target = probeTargets[r.arm as ProbeArm];
+  const p = r.probe, t = r.timing;
+  if (!p || !t || !Object.hasOwn(probeTargets, r.arm) || r.model !== target.model || p.route !== target.route ||
+      (p.experiment === 'lookup-timing' ? r.arm !== 'd1-ultra' : p.requested !== 'new') ||
+      r.question !== 'sense' || r.repeats !== 1 || r.timeoutMs !== probeTimeoutMs ||
+      r.threshold !== readerDecisionPolicy.threshold || !isDeepStrictEqual(r.presentation, readerDecisionPolicy.presentation) ||
+      (t.connection === 'reused' && (p.requested !== 'reuse' || t.setupMs !== 0)) ||
+      (t.connection === 'unknown' && t.setupMs !== null) || (t.setupMs !== null && t.setupMs > r.elapsedMs) ||
+      (r.error === null && (t.setupMs === null || r.confidence === null || !r.probabilities))) {
+    throw new Error('Unexpected decision probe');
+  }
+  return { ...p, ...t };
+}
 
 export function exportDecisions(paths: string[], fixtures = decisionCases) {
   const rows: ReplayDecision[] = [];
   const models = new Set<string>();
   const casesById = new Map(fixtures.map(c => [c.id, c]));
   let threshold: number | undefined;
+  let protocol: Probe['experiment'] | 'paired' | undefined;
   for (const path of paths) {
     const keys = new Set<string>();
     let arm: string | undefined;
@@ -41,19 +60,24 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
     for (const line of readFileSync(path, 'utf8').split('\n').filter(Boolean)) {
       const r = rawRow.parse(JSON.parse(line));
       const presentation = r.presentation && readPresentation(r.presentation);
-      const name = presentation ? `${r.arm} · ${presentation.window}/${presentation.format}` : r.arm;
+      const measured = r.probe || r.timing ? validateProbe(r) : undefined;
+      const kind = measured?.experiment ?? 'paired';
+      protocol ??= kind;
+      if (protocol !== kind || (measured && fixtures !== decisionCases)) throw new Error('Mixed decision protocols');
+      const name = measured ? `${r.model} · ${measured.route}`
+        : presentation ? `${r.arm} · ${presentation.window}/${presentation.format}` : r.arm;
       arm ??= name;
       repeats ??= r.repeats;
       threshold ??= r.threshold;
       const fixture = casesById.get(r.caseId);
-      const config = decisionArms[r.arm as keyof typeof decisionArms];
-      if (presentation && (!isComparisonArm(r.arm) || r.timeoutMs !== readerDecisionPolicy.timeoutMs ||
+      const config = measured ? probeTargets[r.arm as ProbeArm] : decisionArms[r.arm as keyof typeof decisionArms];
+      if (!measured && presentation && (!isComparisonArm(r.arm) || r.timeoutMs !== readerDecisionPolicy.timeoutMs ||
           r.threshold !== threshold || (r.threshold !== 0.90 && r.threshold !== readerDecisionPolicy.threshold))) {
         throw new Error('Unexpected reader decision policy in ' + path);
       }
       if (!fixture || name !== arm || !config || r.model !== config.model || (!presentation && repeats < 5) ||
           r.repeats !== repeats || r.repeat > repeats) throw new Error('Unexpected arm or fixture in ' + path);
-      const key = [r.repeat, r.caseId, r.question].join('/');
+      const key = [r.repeat, r.caseId, r.question, measured?.requested].filter(Boolean).join('/');
       if (keys.has(key)) throw new Error('Duplicate trial ' + key);
       keys.add(key);
 
@@ -79,11 +103,13 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
       // diagnostics belong in the private JSONL, never in the offline page.
       rows.push({ caseId: r.caseId, model: arm, question: r.question, repeat: r.repeat, prediction,
         gold: input.gold, confidence: r.confidence, probabilities, latencyMs: r.elapsedMs, costUsd: r.costUsd,
+        ...(measured && { probe: measured }),
         ...(presentation && { threshold: r.threshold, sent: { window: effectiveWindow, format: effectiveFormat,
           start: fixture.occurrence.start - passage.before.length, end: fixture.occurrence.end + passage.after.length } }),
         ...(r.error === null ? {} : { error: 'Request failed' }) });
     }
-    if (!arm || !repeats || keys.size !== fixtures.length * questionTypes.length * repeats) {
+    const perCase = protocol === 'lookup-candidates' ? 1 : protocol === 'lookup-timing' ? 2 : questionTypes.length;
+    if (!arm || !repeats || keys.size !== fixtures.length * perCase * repeats) {
       throw new Error('Incomplete trial panel in ' + path);
     }
     if (models.has(arm)) throw new Error('Duplicate arm ' + arm);

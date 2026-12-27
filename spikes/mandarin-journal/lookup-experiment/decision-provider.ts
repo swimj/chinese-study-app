@@ -168,9 +168,15 @@ function openAIRequest(model: string, question: string, criteria: Record<string,
   return { model, input: [{ role: 'user', content: [{ type: 'input_json', data: state }] }], questions: [selection] };
 }
 
+export type DecisionPost = (url: string, headers: Record<string, string>, request: object, signal: AbortSignal) =>
+  Promise<Pick<Response, 'ok' | 'status' | 'text'>>;
+
+const postDecision: DecisionPost = (url, headers, request, signal) =>
+  fetch(url, { method: 'POST', headers, body: JSON.stringify(request), signal });
+
 export async function runNativeDecision(
   model: string, question: string, options: readonly DecisionOption[], state: DecisionState, timeoutMs: number,
-  provider: Trace['provider'] = 'openrouter',
+  provider: Trace['provider'] = 'openrouter', post: DecisionPost = postDecision,
 ): Promise<DecisionResult> {
   const criteria = decisionCriteria(question, options, state);
   const ids = Object.keys(criteria);
@@ -189,10 +195,7 @@ export async function runNativeDecision(
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const url = openAI ? 'https://api.openai.com/v1/decisions' : 'https://openrouter.ai/api/alpha/decisions';
-    const response = await fetch(url, {
-      method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify(request), signal,
-    });
+    const response = await post(url, { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' }, request, signal);
     const body = (await response.text()).replaceAll(key, '[redacted]');
     try { raw = JSON.parse(body); } catch { raw = body; }
     if (!response.ok) return result(trace(), noAnswer, `HTTP ${response.status}`);

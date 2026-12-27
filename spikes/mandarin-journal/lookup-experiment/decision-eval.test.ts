@@ -7,7 +7,7 @@ import { readerDecisionPolicy } from '../decision-policy.ts';
 import { decisionCases } from './decision-cases.ts';
 import { decisionQuestion, questionTypes, type DecisionPresentation } from './decision-questions.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
-import { jointMetrics, questionMetrics, selectorByCategory, selectorRoutes } from './decision-metrics.ts';
+import { jointMetrics, probeSummary, questionMetrics, selectorByCategory, selectorRoutes } from './decision-metrics.ts';
 import { exportDecisions, type ReplayDecision } from './export-decisions.ts';
 
 test('replay maps binary and choice probabilities back to catalog IDs, keeps all repeats and omits provider traces', t => {
@@ -121,4 +121,20 @@ test('a one-call selector gets route credit for deferring on a missing sense or 
     { category: 'missing-sense', ...selectorRoutes(misses, .9) },
     { category: 'compound-component', ...selectorRoutes(fits, .9) },
   ]);
+});
+
+test('the live limit excludes fast failures and late cards while the full probe retains them', () => {
+  const trial = (latencyMs: number, prediction: string | null, confidence = .85): ReplayDecision => ({
+    caseId: 'example', model: 'measured', question: 'sense', repeat: 1, gold: 'right', prediction,
+    confidence: prediction ? confidence : null, probabilities: null, latencyMs, costUsd: prediction ? .01 : null,
+    ...(!prediction && { error: 'Request failed' }),
+    probe: { experiment: 'lookup-candidates', route: 'alpha', requested: 'new', connection: 'new', setupMs: 10 },
+  });
+  const [m] = probeSummary([trial(20, null), trial(100, 'wrong'), trial(200, 'right', .849), trial(250, 'none'),
+    trial(1200, 'right'), trial(1201, 'right'), trial(5000, 'wrong')]);
+  assert.deepEqual([m.total, m.errors, m.onTime], [7, 1, 4]);
+  assert.deepEqual([m.right, m.wrong, m.liveRight, m.liveWrong], [2, 2, 1, 1]);
+  assert.deepEqual([m.p50, m.p90, m.setup, m.after], [250, 5000, 10, 240]);
+  assert.equal(m.unpriced, 1);
+  assert.equal(m.cost?.toFixed(2), '0.06');
 });

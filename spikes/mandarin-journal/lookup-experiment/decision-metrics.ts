@@ -98,10 +98,62 @@ export function jointMetrics(rows: ReplayDecision[], threshold: number | null) {
   return { total: units.length, accepted, hits, p50: quantile(times, .50), p90: quantile(times, .9) };
 }
 
+function price(m: ReturnType<typeof questionMetrics>) {
+  return (m.cost?.toFixed(6) ?? 'unknown') + (m.cost !== null && m.unpriced ? ` + ${m.unpriced} unpriced` : '');
+}
+
+export function probeSummary(rows: ReplayDecision[]) {
+  const groups = new Map<string, ReplayDecision[]>();
+  for (const row of rows) {
+    const p = row.probe;
+    if (!p) throw new Error('Expected a measured decision');
+    const condition = p.requested === 'new' ? 'new' : p.connection === 'new' ? 'reconnected' : p.connection;
+    const name = row.model + ' · ' + condition;
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name)!.push(row);
+  }
+  const { timeoutMs, threshold } = readerDecisionPolicy;
+  return Array.from(groups, ([name, group]) => {
+    const onTime = group.filter(r => !r.error && r.latencyMs <= timeoutMs);
+    const all = selectorRoutes(group, threshold);
+    const live = selectorRoutes(onTime, threshold);
+    const split = group.flatMap(r => {
+      const setup = r.probe!.setupMs;
+      return setup === null ? [] : [{ setup, after: r.latencyMs - setup }];
+    });
+    return { name, ...questionMetrics(group, threshold), errors: all.errors, onTime: onTime.length,
+      right: all.rightCards, wrong: all.wrongOnFit + all.wrongOnMiss,
+      liveRight: live.rightCards, liveWrong: live.wrongOnFit + live.wrongOnMiss,
+      split: split.length, setup: quantile(split.map(t => t.setup), .5), after: quantile(split.map(t => t.after), .5) };
+  });
+}
+
+export function printProbes(rows: ReplayDecision[]) {
+  const { threshold, timeoutMs } = readerDecisionPolicy;
+  console.log(`Sense cards at ≥${threshold} · provisional labels · live limit ${timeoutMs} ms · times in ms`);
+  const lines = [['Option · route · socket', 'Right/wrong', 'On-time right/wrong', 'Errors',
+    'Valid on time', 'p50/p90', 'Setup/after p50 (n)', 'USD']];
+  // Keep the same readout when the shell expands the result files in a different order.
+  for (const m of probeSummary(rows).sort((a, b) => a.name.localeCompare(b.name))) {
+    lines.push([m.name, m.right + '/' + m.wrong, m.liveRight + '/' + m.liveWrong, String(m.errors),
+      `${m.onTime}/${m.total} (${fraction(m.onTime, m.total)}%)`, m.p50 + '/' + m.p90,
+      `${m.setup ?? '—'}/${m.after ?? '—'} (${m.split})`, price(m)]);
+  }
+  const widths = lines[0].map((_, i) => Math.max(...lines.map(line => line[i].length)));
+  for (const line of lines) {
+    console.log(line.map((s, i) => i ? s.padStart(widths[i]) : s.padEnd(widths[i])).join('  '));
+  }
+}
+
 if (import.meta.main) {
   const { fixtures, positionals: paths } = decisionPanelArgs(process.argv.slice(2));
   if (!paths.length) throw new Error('Usage: decision-metrics.ts [--panel original|missing-senses] ARM.jsonl [ARM.jsonl ...]');
   const { rows } = exportDecisions(paths, fixtures);
+  if (rows[0]?.probe) printProbes(rows);
+  else printPaired(rows, fixtures);
+}
+
+function printPaired(rows: ReplayDecision[], fixtures: readonly DecisionCase[]) {
   const models = [...new Set(rows.map(r => r.model))];
   for (const model of models) {
     const panel = rows.filter(r => r.model === model);
@@ -114,9 +166,8 @@ if (import.meta.main) {
         const p = questionMetrics(q, t);
         return t !== null && !hasScores ? '—' : precisionCoverage(p.accepted, p.hits, p.total);
       });
-      const cost = (m.cost?.toFixed(6) ?? 'unknown') + (m.cost !== null && m.unpriced ? ` + ${m.unpriced} unpriced` : '');
       console.log('|', [model, question, m.correct + '/' + m.total, ...points,
-        m.p50 + ' / ' + m.p90, cost].join(' | '), '|');
+        m.p50 + ' / ' + m.p90, price(m)].join(' | '), '|');
     }
   }
   console.log('\nSelector alone (intended route = correct card or correct deferral)');

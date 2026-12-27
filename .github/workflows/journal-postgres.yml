@@ -30,6 +30,9 @@ jobs:
       - run: python3 language-assets/tools/fetch_release.py v1
       - run: command -v zsh || (sudo apt-get update && sudo apt-get install -y zsh)
       - run: npm test
+      - name: Smoke-test the offline Singapore experiment containers
+        if: github.event_name == 'pull_request'
+        run: sh experiments/smoke.sh
   isolation:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -2,13 +2,16 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
+import { probeSummary } from '../lookup-experiment/decision-metrics.ts';
+import { decisionCases } from '../lookup-experiment/decision-cases.ts';
 import { exportDecisions } from '../lookup-experiment/export-decisions.ts';
 import { collect } from './results.ts';
 import { execute } from './worker.ts';
-import { limits, region, projectName, serviceName, trials, type Run } from './experiment.ts';
+import { experiments, limits, region, projectName, serviceName, trials, type Run } from './experiment.ts';
 import { command, storage } from './main.ts';
 import { runner } from './railway.ts';
 
@@ -49,6 +52,9 @@ function harness(t: TestContext) {
       const definition = JSON.parse(readFileSync(join(dir, 'railway.json'), 'utf8'));
       assert.deepEqual(definition.deploy, { restartPolicyType: 'NEVER', multiRegionConfig: { [region]: { numReplicas: 1 } } });
       const worker = join(dir, 'worker.mjs');
+      if (JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')).experiment !== 'lookup') {
+        execFileSync('sh', ['experiments/stand-in-cert.sh', join(dir, 'stand-in.pem')]);
+      }
       const text = execFileSync(process.execPath, ['--no-experimental-sqlite', '--import', join(import.meta.dirname, 'stand-in.mjs'), worker],
         { env: {}, timeout: 30_000 }).toString();
       publicText(text);
@@ -233,4 +239,114 @@ test('the worker fails closed off Railway, beyond its call budget and before sta
   await assert.rejects(execute(run, { ...limits, milliseconds: 2000 }), /Time limit/);
   assert.equal(requests.mock.callCount(), 1);
   assert.equal(log.mock.callCount(), 1);
+});
+
+for (const experiment of ['lookup-timing', 'lookup-candidates'] as const) {
+  test(experiment + ' confirms real TLS connections, preserves slow answers and scores every attempt', async t => {
+    const { call, state, store, output, publicText } = harness(t);
+    await call(['setup']);
+    await call(['run', experiment]);
+    const { deploymentId, ...uploaded } = store.load()!.last!;
+    const { logs } = state;
+    assert.equal(collect(uploaded, deploymentId!, logs.slice(0, -1)), undefined);
+    assert.equal(collect(uploaded, deploymentId!, logs.slice(1)), undefined);
+    const rows = collect(uploaded, deploymentId!, logs)!;
+    const pairs = experiment === 'lookup-timing';
+    assert.equal(rows.length, pairs ? 132 : 462);
+    assert.equal(rows[0].error, 'HTTP 503');
+    assert.equal(rows[1].error, null);
+    assert.ok(rows[1].elapsedMs > 1200 && rows[1].elapsedMs < 6000);
+    const errors = pairs ? 1 : 2;
+    assert.equal(rows.filter(r => r.error).length, errors);
+    if (!pairs) {
+      assert.equal(rows[4].error, 'Decision timed out');
+      assert.ok(rows[4].elapsedMs >= 5900);
+    }
+    for (const [i, row] of rows.entries()) {
+      assert.ok('probe' in row);
+      assert.equal(row.probe.experiment, experiment);
+      const reuse = pairs && i % 2 === 1;
+      assert.equal(row.probe.requested, reuse ? 'reuse' : 'new');
+      // The server checks socket identity independently and closes after the third call.
+      assert.equal(row.timing!.connection, reuse && i !== 3 ? 'reused' : 'new');
+      assert.ok(row.timing!.setupMs !== null && row.timing!.setupMs <= row.elapsedMs);
+      assert.equal(row.timeoutMs, 6000);
+      assert.equal(row.threshold, 0.85);
+      assert.equal(row.question, 'sense');
+      assert.deepEqual(row.presentation, { window: 'sentence', format: 'inline' });
+      assert.equal(row.region, region);
+      assert.equal(row.revision, run.revision);
+    }
+    const dir = join(output, readdirSync(output)[0]);
+    const files = readdirSync(dir).map(file => join(dir, file));
+    assert.equal(files.length, pairs ? 1 : 7);
+    const text = files.map(p => readFileSync(p, 'utf8')).join('');
+    publicText(text);
+    assert.doesNotMatch(text, /Bearer|secret|provider":|request":|raw":|\b[0-9a-f]{8}-[0-9a-f]{4}-/);
+    const scored = exportDecisions(files).rows;
+    const summary = probeSummary(scored);
+    assert.equal(summary.reduce((sum, r) => sum + r.total, 0), rows.length);
+    assert.equal(summary.reduce((sum, r) => sum + r.onTime, 0), rows.length - errors - 1);
+    assert.equal(summary.reduce((sum, r) => sum + r.errors, 0), errors);
+    if (pairs) {
+      assert.deepEqual(summary.map(r => [r.name, r.total]), [
+        ['liquid/d1-ultra · alpha · new', 66], ['liquid/d1-ultra · alpha · reused', 65], ['liquid/d1-ultra · alpha · reconnected', 1],
+      ]);
+    } else {
+      assert.equal(summary.length, 7);
+      for (const arm of experiments[experiment].arms) {
+        assert.deepEqual(rows.filter(r => r.arm === arm).map(r => r.caseId).sort(), decisionCases.map(c => c.id).sort());
+      }
+    }
+    const report = execFileSync(process.execPath, ['lookup-experiment/decision-metrics.ts', ...files]).toString();
+    assert.match(report, /On-time right\/wrong.*Errors.*Valid on time.*p50\/p90.*USD/);
+    assert.ok(state.output.join('\n').endsWith(report.trimEnd()));
+    assert.match(report, /65\/66 \(98.5%\)/);
+    assert.doesNotMatch(report, /Joint catalog/);
+    const [first, ...rest] = readFileSync(files[0], 'utf8').split('\n');
+    const bad = JSON.parse(first);
+    bad.timing = { connection: 'reused', setupMs: 0 };
+    writeFileSync(files[0], [JSON.stringify(bad), ...rest].join('\n'));
+    assert.throws(() => exportDecisions(files), /Unexpected decision probe/);
+    writeFileSync(files[0], rest.join('\n'));
+    assert.throws(() => exportDecisions(files), /Incomplete trial panel/);
+  });
+}
+
+test('all-slow runs fit their budgets including gaps, and a cut-short worker never signals completion', async t => {
+  const original = process.env;
+  process.env = { RAILWAY_PROJECT_NAME: projectName, RAILWAY_SERVICE_NAME: serviceName,
+    RAILWAY_REPLICA_REGION: region, RAILWAY_REPLICA_ID: randomUUID(), RAILWAY_DEPLOYMENT_ID: 'offline',
+    OPENROUTER_API_KEY: randomUUID(), OPENAI_API_KEY: randomUUID() };
+  t.after(() => { process.env = original; });
+  let now = 0;
+  const logs: string[] = [];
+  const pause = async (ms: number) => { now += ms; };
+  t.mock.method(console, 'log', (line: string) => logs.push(line));
+  t.mock.method(performance, 'now', () => now);
+  const calls = t.mock.method(https, 'request', () => {
+    now += 6000;
+    throw new DOMException('expired', 'TimeoutError');
+  });
+  for (const experiment of ['lookup-timing', 'lookup-candidates'] as const) {
+    const { limits } = experiments[experiment];
+    const current = { ...run, experiment };
+    logs.length = 0;
+    calls.mock.resetCalls();
+    now = 0;
+    await assert.rejects(execute(current, { ...limits, calls: limits.calls - 1 }, pause), /panel size/);
+    assert.equal(calls.mock.callCount(), 0);
+    await execute(current, limits, pause);
+    assert.equal(calls.mock.callCount(), limits.calls);
+    assert.equal(now, limits.calls * 6000 + (experiment === 'lookup-timing' ? 65 * 6000 + 66 * 50 : 0));
+    assert.ok(now < limits.milliseconds);
+    const rows = collect(current, 'offline', logs)!;
+    assert.equal(rows.length, limits.calls);
+    assert.ok(rows.every(row => row.elapsedMs === 6000 && row.error === 'Decision timed out'));
+
+    logs.length = 0;
+    await assert.rejects(execute(current, { ...limits, milliseconds: 11999 }, pause), /Time limit/);
+    assert.equal(logs.length, 1);
+    assert.equal(collect(current, 'offline', logs), undefined);
+  }
 });

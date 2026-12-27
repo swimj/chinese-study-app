@@ -5,13 +5,14 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
+import { printProbes } from '../lookup-experiment/decision-metrics.ts';
 import { bundle, revision } from './build.ts';
-import { manifest, projectName, region, serviceName } from './experiment.ts';
+import { experiments, manifest, projectName, region, serviceName } from './experiment.ts';
 import { credentials, receipt, runner, setup, Stop, teardown, type Target } from './railway.ts';
 import { collect, saveResults } from './results.ts';
 
 const incomplete = 'Incomplete experiment. No result published. Check Railway and use fetch to retry without new calls.';
-const usage = 'Use setup, run lookup, fetch or teardown.';
+const usage = 'Use setup, run lookup|lookup-timing|lookup-candidates, fetch or teardown.';
 const destination = '.local/experiments';
 
 export function storage(directory: string) {
@@ -90,15 +91,17 @@ export async function command(args: string[], store: ReturnType<typeof storage>,
   if (last.revision !== code) throw new Stop('Use a clean checkout at the run revision ' + last.revision + ' to fetch.');
   const { deploymentId, ...run } = last;
   // The build is outside the worker deadline. Never redeploy on a polling failure.
-  for (let attempt = 0; attempt < 90; attempt++) {
+  const polls = Math.ceil((experiments[run.experiment].limits.milliseconds + 9 * 60_000) / 10_000);
+  for (let attempt = 0; attempt < polls; attempt++) {
     if (await client.stopped(deploymentId)) {
       for (let read = 0; read < 4; read++) {
         const rows = collect(run, deploymentId, await client.logs(deploymentId));
         if (rows) {
-          const name = saveResults(output, run, rows);
+          const { name, scored } = saveResults(output, run, rows);
           const errors = rows.filter(r => r.error).length;
           console.log(`Fetched ${rows.length} attempts including ${errors} errors. Score with`);
           console.log(`node lookup-experiment/decision-metrics.ts ${destination}/${name}/*.jsonl`);
+          if (run.experiment !== 'lookup') printProbes(scored);
           return;
         }
         await pause();
