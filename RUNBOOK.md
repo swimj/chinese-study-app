@@ -14,10 +14,18 @@ devices on its tailnet. For hosted study see the [Railway Journal](hosted/README
 | **Copy**: a snapshot of the live journal | `<checkout>/.local/live-copy.sqlite` | A branch checkout that needs real data | `npm run journal:copy-live`, then `npm run start:copy` (port 4319) |
 
 The live journal lives outside every checkout, so merging a PR, removing a
-worktree or rebooting can't delete it. `.local/` inside a checkout is
-disposable. `npm run journal:where` prints every path for the current checkout.
+worktree or rebooting can't delete it. Preserve any [Singapore experiment](experiments/README.md)
+results you need from `.local/experiments/` before removing a checkout.
+`npm run journal:where` prints every path for the current checkout.
 On Linux the journal home is `$XDG_DATA_HOME/mandarin-journal`.
 `JOURNAL_HOME` overrides it.
+
+When moving from a nested checkout, finish and fetch any experiment at its
+original Git revision before pulling. Git leaves ignored files behind. With
+local processes stopped, move the Journal’s `.env`, `.env.keys`, `.local/`
+and `language-assets/.cache/` to the same relative paths at the repository
+root. Save any existing destinations privately first, especially the retired
+app’s `.env`. Leave its `data/` alone. Run `npm ci` at the root.
 
 ## Run the real journal from main
 
@@ -29,8 +37,7 @@ without the paired ChatGPT tunnel. It can write to the original files
 and call models on startup. Later hosted study stays on the service.
 
 Keep provider keys for live and copy runs in the ignored `.env.keys` at the
-repository root. If a retired app left a `.env` there, move it somewhere
-private before starting the Journal. Transfer only the settings you need.
+repository root. Transfer only the Journal settings you need.
 `start:live`, `start:copy` and the model-backed CLI commands read `.env.keys`
 first, then `.env` for overrides. Plain `npm start` reads only `.env`.
 Exported environment variables take priority over both files.
