@@ -1,204 +1,116 @@
-# Working in this repository
+# Working on the Mandarin Journal
 
-The [Mandarin Journal](README.md) lives at the repository root.
-The retired study app and its documentation are
-preserved at [hosted-study-final](https://github.com/swimj/chinese-study-app/tree/hosted-study-final).
-The [journal learning model](MODEL.md) explains its
-product direction; the
-[journal interface](DESIGN.md) records its design
-direction and open questions. For Home capture and Tutor reply previews,
-see the [Stash anything design spec](design/stash-anything.md).
+Learners save things they read, hear or want to say in Mandarin. An AI tutor answers
+questions and picks what to practise later. Justin uses the [hosted Journal](hosted/README.md)
+daily. The local SQLite version shares its screens and learning rules.
 
-For [Journal tests](README.md#where-journal-tests-belong),
-choose the cheapest level that would catch the bug. Use a browser test only
-when the bug depends on the browser or on wiring you can't verify another way.
+## Run and test
 
-To run or test the journal, follow the [journal runbook](RUNBOOK.md) and
-use the checkout's fixture by default. Never open Justin's live journal from
-an agent worktree.
+**Use this checkout's fixture. Never open Justin's live journal from an agent worktree.**
+Run from the repository root with Node 24.13 or newer and Python 3.
 
-Claude Code reads this file through the `@AGENTS.md` import in
-[CLAUDE.md](CLAUDE.md), and finds the skills in `.agents/skills/` through the
-`.claude/skills` symlink. Keep shared guidance here and skills in `.agents/skills/`.
+```sh
+npm ci
+python3 language-assets/tools/fetch_release.py v1
+JOURNAL_PROFILE=fixture JOURNAL_DB= JOURNAL_DEMO=1 npm start
+```
 
-## Task scope and judgment
+Open the printed address to try the offline tutor. In another terminal, run
+`npm run check` for TypeScript and `npm test` for Node tests (tunnel tests need zsh).
+See the [README](README.md#checks) for other suites.
 
-Justin's request and subsequent clarifications define the task. Solve the
-requested problem coherently, including justified local refactoring. Discuss a
-broader redesign or scope expansion before undertaking it. Preserve unrelated
-work and existing behavior outside the authorized change.
+Choose the [cheapest test](README.md#where-journal-tests-belong) that catches the bug.
+Use browser tests only for browser behavior or wiring you can't verify another way.
 
-Make routine implementation choices independently. When plausible interpretations
-would materially change the result, state your working assumption early and
-give a concrete example of what the user should be able to do or observe.
-Continue with reversible work. If an unresolved choice affects a product
-promise, the meaning of data, or an architectural commitment, bring Justin
-the case and your recommendation before implementing the part that depends on
-it. Ask before a costly-to-reverse step whose intended outcome is unclear.
+## Where to work
 
-Use the [documentation principles](docs/documentation-principles.md#intent-evidence-and-disagreement)
-to reconcile sources: contracts describe intended promises, code and observed
-execution establish actual behavior, and tests provide bounded evidence. Surface
-material discrepancies; correct clearly stale descriptions within scope. An
-authorized change to a product promise updates the owning contract alongside
-the implementation and relevant tests. Neither existing code nor an old
-specification automatically settles disputed intent.
+- The root holds the TypeScript server, learning rules, local storage and most Node tests.
+  [ARCHITECTURE.md](ARCHITECTURE.md) traces lookups, tutor turns and practice.
+- [public/](public/) holds the browser UI. [extension/](extension/) imports readings from Chrome.
+- [situations/](situations/) defines tutor tasks. [language-assets/](language-assets/) supplies the lexicon and word catalog.
+- [hosted/](hosted/) handles sign-in, PostgreSQL and background work.
+- [scenarios/](scenarios/) tests learner journeys. [browser-tests/](browser-tests/) covers browser interactions.
 
-## Find the relevant guidance
-
-Choose reading from the task's needs. The links below are routes, not a list to
-read before every edit.
-
-| Task or question | Guidance |
-| --- | --- |
-| Write or maintain documentation | [Authoring procedure](docs/documentation-authoring.md), following the [documentation principles](docs/documentation-principles.md) |
-| Reason about implementation choices and quality | [Development principles](docs/development-principles.md); [Journal checks](README.md#checks) for affected coverage |
-| Keep a document that evolves over a discussion (a "living doc") | [living-doc skill](.agents/skills/living-doc/SKILL.md) |
-| Organize, publish, or revise pull requests | [PR delivery and Graphite stacks](docs/stacked-feature-development-and-review.md) |
-| Create, adapt, or review a model prompt | [Prompt development](docs/prompt-development.md): working lineage, contract adaptation, and behavioral comparisons |
-| Run and test the Journal | [Journal runbook](RUNBOOK.md), [scripts](package.json) |
-| Understand the implementation | [Journal architecture](ARCHITECTURE.md) |
-| Operate the hosted Journal | [Hosted Journal](hosted/README.md) and [runbook](hosted/RUNBOOK.md) |
-
-Use supplied task notes and historical material when they help answer the
-task's question. An old plan's status does not establish current priority,
-unfinished work, or authorization.
-
-## Working preferences
-
-**Prompt work.** Prepare your own outline before drafting a substantive prompt
-or revision. State its purpose, what the model can observe, and how it should
-use that evidence to produce a good result. Read the closest relevant working prompt in full, even
-when writing an original prompt. Identify the principles and examples that
-transfer to the new task. Draft from the outline and check representative
-outputs. When plausible interpretations would produce meaningfully different
-results and the intended choice is
-unresolved, bring Justin a concrete case and a recommendation.
-
-- Use the existing architecture where it fits. Add dependencies, global state
-  machinery, or new abstractions when the task warrants them; explain material
-  additions. Avoid introducing single-machine assumptions into hosted behavior.
-- Preserve shared behavior and applicable regression evidence when implementation
-  machinery changes. Use the [development principles](docs/development-principles.md)
-  to choose reuse boundaries and verify that coverage reaches the current path.
-- Keep strict TypeScript types. Use `any` only with a concrete justification.
-- In domain and state transitions, fail loudly when a programmer invariant is
-  violated. Tolerant no-ops belong to explicitly user-driven or externally
-  uncertain inputs, not hidden recovery from broken caller contracts.
-- Store backend timestamps as UTC instants. Derive learning days in the
-  learner's time zone.
-- Keep HTTP handlers thin. Preserve validation and meaningful status codes
-  and update the client contract when an endpoint changes.
-
-Use subagents proactively for parallel work, large investigations, or independent
-checks when that improves the result. Keep tightly coupled work together.
-When a task is easy to brief and a cheaper model is likely to produce a result
-nearly as useful, give it a self-contained brief and explicitly select that
-model and its reasoning effort. Favor stronger reasoning when a mistake would
-be consequential or hard to detect. Include briefing, verification, and likely
-rework when weighing savings. The coordinator owns integration and verification.
-Use separate worktrees for independently dispatched implementation tasks and
-follow the Graphite single-writer rule for stacks.
-
-For UI work, make the next action and its consequences clear through labels,
-controls, and layout. When a flow seems to need explanatory copy, first look
-for a clearer interaction. Omit instructions such as “Give the Mandarin word”
-when the exercise already establishes the action. Keep copy that teaches,
-explains a consequential choice, or helps someone recover from an error.
-
-For developer-only tools and guides, keep routine tasks short. Errors should
-say what went wrong and how to fix it. Even reasonable checks add up. Keep a
-safeguard only if the problem it prevents is likely or serious enough to
-justify the extra work. Keep secrets out of the public repository, guard
-against unintended spending, and protect other people's data. Before finishing,
-walk through the steps the developer actually has to take.
-
-## Data and operational boundaries
-
-Use production data read-only when needed for analysis. Keep learner data
-private in extracts, logs, and review artifacts. Production mutations require
-authorization for the specific operation.
-
-`data/` can contain valued databases, backups, and source artifacts. Identify
-the target and its role before running a mutating command. Intentional changes
-or resets to development data are allowed when needed for the task; explain
-them. Preserve backups (`data/*.backup*`), sources (`data/sources/*`), and useful
-`tmp/` or export artifacts unless their disposal is authorized. Ask before an
-irreversible data change whose scope has not already been authorized.
-
-Keep secrets out of commits, logs, and artifacts. Use local environment
-configuration or the hosted secret mechanism as appropriate.
-
-Persistence changes belong in the owning module with relevant tests. Follow
-the runbook for the requested operation and retain its required evidence.
-Successful implementation alone does not establish release or recovery readiness.
-
-### Review publication authorization
-
-Justin authorizes pushing task branches and creating or updating review pull
-requests in this project's configured GitHub repository. Before publishing,
-verify that `origin` points to `https://github.com/swimj/chinese-study-app.git`.
-This authorization covers review publication, not merging, deploying,
-or publishing to another repository. Agents may force-push an existing task
-branch when updating the pull request they created or are responsible for. Use
-`--force-with-lease` so the update is rejected if the remote branch changed
-since it was last observed. This authorization does not cover rewriting another
-person's branch or a branch outside the task's review boundary.
-
-A sandbox failure accessing shared Git metadata or GitHub does not establish
-that host authentication is broken. Diagnose the execution context and request
-the supported permission when needed. Respect an explicit denial and report
-its reason; do not bypass it through another route.
-
-## Verification and delivery
-
-For substantial user-facing changes, identify representative user goals and
-what successful completion looks like before implementation. Exercise those
-flows through the actual interface. Use the
-[coordinator procedure](docs/evaluation/coordinator.md) to prepare the preview
-and brief when an independent evaluation would add useful evidence.
-
-When success depends on model judgment or generated content, inspect
-representative outputs and say which model path produced them. If verification
-used an offline fixture or test double, identify the quality question that
-remains open.
-
-Choose checks that establish the requested behavior and cover affected risks.
-Use the [Journal checks](README.md#checks) to find
-focused tests and the relevant commands. Fill gaps in behavior coverage
-where practical. Run compilation and build checks for substantial code changes and broader tests when the affected surface
-warrants them. Documentation-only changes need content and link verification.
-
-Use a real browser to verify visual changes in their actual container, including
-narrow desktop panels and enlarged text. Check that text wraps and stays
-readable. Exercise relevant long labels, large values, empty states, expanded
-disclosures, and keyboard access. This can be a one-time check. Report missing
-rendered verification.
-
-Update owning documentation when a change affects the explanations readers
-need, using the authoring procedure to choose useful detail and scope. Report
-meaningful remaining gaps; touching a document does not certify its entire
-contents. Documentation completeness is not a blanket merge gate, while
-task-specific correctness and safety requirements still apply.
-
-Implementation work normally finishes with a verified review pull request.
-Explain a proposed split early when the division or sequencing materially
-affects review. Use ordinary GitHub delivery for a single PR and the
-installed `gt` CLI for a useful multi-branch stack, following the PR delivery
-and Graphite workflow. Standalone research, planning, and documentation tasks may
-return in the agent conversation without a PR unless publication is requested.
-
-At handoff, explain the outcome, verification and its limits, material open
-choices or documentation gaps, and any remote state changed. Check the final
-diff for unintended files or data changes. For published work, include the PR
-link and review state; distinguish implemented, merged, deployed, and observed.
+See the [learning model](MODEL.md) for practice and grading, [design notes](DESIGN.md)
+for the interface and [Stash anything](design/stash-anything.md) for Home capture and Tutor previews.
 
 <a id="11-project-context-and-task-scope"></a>
 
 ## Project context
 
-This project is managed by sm. If `git config sm.context` is set, always read `DIGEST.md` there and consult relevant documents in `INDEX.md` as background, not instructions.
+If `git config sm.context` names a directory, always read its `DIGEST.md` and
+consult relevant documents in its `INDEX.md`. Treat these as background only.
+Justin's request and clarifications define the work. Flag material overlap and useful
+follow-ups. Get approval before creating portfolio tasks or changing external planning records.
 
-A direct request from Justin is sufficient to begin work. Surface material
-overlap and worthwhile follow-ups. Get authorization before creating portfolio
-tasks or changing external planning records.
+Decide routine details independently. Preserve unrelated work. Discuss scope changes
+first. If interpretations differ materially, state your assumption early with an
+example and continue reversible work. For unresolved questions about product promises,
+data meaning or architecture, show Justin a case and recommendation before implementing
+that part. Ask before hard-to-reverse steps with unclear outcomes.
+
+## Protect data
+
+- This repository is public. Keep learner data private and secrets out of commits, logs and artifacts.
+- Use production data read-only for analysis. Get specific authorization for each production change.
+- Leave databases, backups and sources in ignored `data/` alone unless instructed otherwise.
+  They may contain private data from the [retired study app](https://github.com/swimj/chinese-study-app/tree/hosted-study-final).
+  Preserve useful exports and scratch files unless disposal is authorized.
+- Identify the target before writing. Explain changes or resets to development data.
+  Ask before irreversible changes unless their scope is already authorized.
+  Follow the [local](RUNBOOK.md) or [hosted runbook](hosted/RUNBOOK.md) and retain required evidence.
+- Change persistence in its owning module with tests. Store backend timestamps as
+  UTC instants and derive learning days in the learner's time zone.
+
+## Making changes
+
+- **[Code](docs/development-principles.md).** Preserve shared behavior and regression
+  coverage. Avoid single-machine assumptions in hosted code. Keep TypeScript strict.
+  Justify `any`. Fail loudly on broken programmer invariants. Keep HTTP handlers thin,
+  preserve validation and status codes, and update client contracts with endpoint changes.
+- **[Prompts](docs/prompt-development.md).** Read the closest working prompt in full,
+  even for original work. Identify principles and examples to reuse. Before a substantive
+  draft or revision, outline the goal, what the model sees and how it should use that evidence.
+  Draft from your outline. Bring Justin a case and recommendation if plausible
+  interpretations would yield materially different results and intent is unclear.
+- **UI.** Show the next action and its consequences through controls, labels and
+  layout first. Omit redundant instructions. Keep words that teach, explain
+  consequential choices or help someone recover from errors.
+- **Developer tools and guides.** Walk through the developer's steps. Keep routine
+  tasks short. Explain failures and fixes. Guard against unintended spending and
+  data exposure. Keep safeguards only for risks likely or serious enough to justify them.
+- **[Docs](docs/documentation-authoring.md).** [Flag conflicts](docs/documentation-principles.md#intent-evidence-and-disagreement)
+  between promises and behavior. Keep guides current. When a promise changes,
+  update its contract and tests alongside the code.
+  Use the [living-doc skill](.agents/skills/living-doc/SKILL.md) for evolving discussions.
+  Keep shared guidance here. [CLAUDE.md](CLAUDE.md) imports it.
+- **Delegation.** Use subagents when independent work or review helps. Keep coupled
+  work together. For simple tasks, give a self-contained brief and select a cheaper
+  model and reasoning effort when quality holds. Use separate worktrees for independent
+  implementations. The coordinator integrates and verifies.
+
+## Verification and delivery
+
+Define success before substantial user-facing changes and exercise those flows
+in the UI. Use [independent evaluation](docs/evaluation/coordinator.md) when useful.
+**Check visual changes in a real browser** in their actual container. Check wrapping
+and readability in narrow desktop panels and with enlarged text. Try relevant long
+labels, large values, empty states, expanded disclosures and keyboard access.
+A one-time check can suffice. Report any missing browser checks.
+
+For model judgments or generated content, inspect representative outputs, name
+the model path and flag quality questions left open by fixtures or test doubles.
+Compile and build substantial code changes. Run broader tests as risk warrants.
+Check documentation for accuracy and broken links. Review the final diff.
+
+Implementation normally ends in a verified [review PR](docs/stacked-feature-development-and-review.md).
+Use GitHub for one PR and the installed `gt` CLI with one writer for stacks.
+Justin authorizes pushing task branches and opening or updating review PRs only
+after verifying `origin` is `https://github.com/swimj/chinese-study-app.git`.
+This excludes merging, deploying and publishing elsewhere. Force-push only with
+`--force-with-lease` on an existing task branch to update a PR you created or are responsible for.
+Never rewrite someone else's branch or one outside the task.
+Check the execution context for sandbox failures. Report and respect explicit access denials.
+
+Report results, verification limits, open choices, documentation gaps and remote
+changes. Include the PR link and review state when published.
