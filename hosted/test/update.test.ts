@@ -35,28 +35,32 @@ test('only exact image changes on the two existing services are allowed in a pin
 
 test('updater decisions with a small target, synthetic registry, Railway stand-in and PostgreSQL 17', async t => {
   const repo = repository(t);
-  const { app, commit } = repo;
-  cpSync('hosted/test/update-target', app, { recursive: true });
+  const { main, commit } = repo;
+  const nested = join(main, 'spikes/mandarin-journal');
+  cpSync('hosted/test/update-target', nested, { recursive: true });
+  writeFileSync(join(main, 'package.json'), '{"name":"retired-app"}');
   // The rollback target needs both libraries from the former repository layout.
   for (const dir of ['scripts/lib', 'src/lib']) {
-    mkdirSync(join(repo.main, dir), { recursive: true });
-    writeFileSync(join(repo.main, dir, 'legacy.ts'), 'export {};');
+    mkdirSync(join(main, dir), { recursive: true });
+    writeFileSync(join(main, dir, 'legacy.ts'), 'export {};');
   }
-  const legacy = join(app, 'hosted/language.ts');
+  const legacy = join(nested, 'hosted/language.ts');
   const original = readFileSync(legacy, 'utf8');
   writeFileSync(legacy, `import '../../../scripts/lib/legacy.ts';
 import '../../../src/lib/legacy.ts';
 ${original}`);
   const adopted = commit('Original', 'fixture/hand-built');
-  repo.git('rm', '-r', 'scripts/lib', 'src/lib');
+  repo.git('rm', '-r', 'scripts/lib', 'src/lib', 'package.json');
   writeFileSync(legacy, original);
+  const selfContained = commit('Move the libraries into the Journal');
+  repo.git('mv', join(nested, 'hosted'), join(nested, '.railway'), '.');
   const ordinary = commit('Show the saved word');
-  writeFileSync(join(app, 'hosted/storage/999_test.sql'), 'create table control.once_only(id int)');
+  writeFileSync(join(main, 'hosted/storage/999_test.sql'), 'create table control.once_only(id int)');
   const schema = commit('Add the test migration');
-  writeFileSync(join(app, 'hosted/storage/999_test_next.sql'), 'alter table control.once_only add column label text');
+  writeFileSync(join(main, 'hosted/storage/999_test_next.sql'), 'alter table control.once_only add column label text');
   const future = commit('Checks still running');
   const { db, file, folder, initial, read, write, invoke, missingRailway, interruptAtPrompt } =
-    await updater(t, repo, [adopted, ordinary, schema, future], hostedManifest().identity.id);
+    await updater(t, repo, [adopted, ordinary, selfContained, schema, future], hostedManifest().identity.id);
 
   // Only the login, history and two indexes that the updater inspects.
   await db.query(`
@@ -181,6 +185,16 @@ ${original}`);
     assert.deepEqual(invoke('', ['--previous']).mutations, ['apply']);
     assert.equal(read().web, adopted.ref);
     assert.equal(read().worker, adopted.ref);
+
+    // Cross the directory move, resume the pinned image, then go back.
+    write({ ...initial, web: selfContained.ref, worker: selfContained.ref });
+    assert.deepEqual(invoke('apply', [], 'yes\n', false).mutations, ['apply']);
+    assert.match(invoke().output, /Resuming.*[\s\S]*Worker ready/);
+    assert.equal(read().web, ordinary.ref);
+    assert.equal(read().worker, ordinary.ref);
+    assert.deepEqual(invoke('', ['--previous']).mutations, ['apply']);
+    assert.equal(read().web, selfContained.ref);
+    assert.equal(read().worker, selfContained.ref);
   });
   await t.test('a failed service, stale digest, missing ready event or bad health cannot report success', () => {
     for (const [problem, reason] of [['crash', /worker failed/], ['digest', /worker.*digest/],
@@ -231,7 +245,7 @@ ${original}`);
     assert.match(resumed.output, /Resuming.*[\s\S]*Worker ready/);
   });
   await t.test('interruption during stop, failed SQL, committed migration and source applied without restart', async () => {
-    write({ ...initial, web: ordinary.ref, worker: ordinary.ref, tags: [schema.commit, ordinary.commit] });
+    write({ ...initial, web: selfContained.ref, worker: selfContained.ref, tags: [schema.commit, ordinary.commit] });
     await db.query('create table control.once_only(id int)');
     assert.deepEqual(invoke('stopping', [schema.commit.slice(0, 9)], 'yes\n', false).mutations,
       ['stop web', 'stop worker']);

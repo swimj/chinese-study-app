@@ -106,7 +106,7 @@ async function update(work: string, args: string[]) {
   console.log('Target ' + to.commit.slice(0, 12) + ' for web and worker');
   const backwards = await main.describe(from, to);
   const contract = await main.prepare(to.commit);
-  const { changes, apply } = await rail.plan(contract.app, start, to.image);
+  const { changes, apply } = await rail.plan(contract.app, start, to.image, join(work, 'plan.json'));
   await withDatabase(rail.env, directory, target.migratorPassword, contract, async db => {
     const before = await db.inspect();
     const offline = before.pending > 0 || before.install;

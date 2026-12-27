@@ -177,7 +177,7 @@ export function railway(directory: string, target: Settings) {
     return pair;
   }
 
-  async function plan(app: string, services: Services, image: string) {
+  async function plan(app: string, services: Services, image: string, file: string) {
     // The throwaway entry point also works with a pre-updater graph. Never
     // write a hostname, an image or credentials into the Git checkout.
     const entry = '.railway/update.ts';
@@ -185,7 +185,6 @@ export function railway(directory: string, target: Settings) {
 const { image, profile, domain, volumeSizeMB } = JSON.parse(process.env.JOURNAL_GRAPH!);
 export default definitionFor(image, profile, domain, volumeSizeMB);
 `, { flag: 'wx' });
-    const file = join(app, '..', '..', '..', 'plan.json');
     const output = await run(app, 'railway', ['config', 'plan', '--file', entry, '--json', '--out', file],
       'Railway could not plan this release. Check the CLI version, private profile, domain and volume size.',
       { ...env, JOURNAL_GRAPH: JSON.stringify({ image, profile, domain, volumeSizeMB }) });

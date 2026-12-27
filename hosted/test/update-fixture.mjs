@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { syncBuiltinESMExports } from 'node:module';
 import timers from 'node:timers/promises';
@@ -92,6 +92,8 @@ if (process.argv[1].endsWith('main.ts')) {
     });
     process.on('SIGINT', () => { log('closed'); server.close(); });
   } else if (args[0] === 'config' && args[1] === 'plan') {
+    // Keep the private plan beside the clone, regardless of the app's depth.
+    assert.match(relative(process.env.HOME, value('--out')), /^journal-update-[^/]+\/plan\.json$/);
     const { default: graph } = await import(pathToFileURL(join(process.cwd(), value('--file'))));
     const { createRailwayContext, project } = await import(pathToFileURL(join(process.cwd(), 'node_modules/railway/dist/iac/index.js')));
     const definition = await graph(createRailwayContext({ command: 'plan' }), project);

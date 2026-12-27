@@ -29,8 +29,7 @@ export function repository(t: TestContext) {
   const home = mkdtempSync(join(tmpdir(), 'journal-operator-'));
   t.after(() => rmSync(home, { force: true, recursive: true }));
   const main = join(home, 'main');
-  const app = join(main, 'spikes/mandarin-journal');
-  mkdirSync(app, { recursive: true });
+  mkdirSync(main);
   const git = (...args: string[]) => execFileSync('git', args, { cwd: main, encoding: 'utf8' }).trim();
   git('init', '--quiet', '--initial-branch=main');
   git('config', 'user.name', 'Fixture');
@@ -40,12 +39,12 @@ export function repository(t: TestContext) {
     git('commit', '--allow-empty', '--quiet', '--no-gpg-sign', '-m', subject);
     return image(git('rev-parse', 'HEAD'), name);
   }
-  return { home, main, app, git, commit };
+  return { home, main, git, commit };
 }
 
 type Image = ReturnType<typeof image>;
 
-export async function updater(t: TestContext, { home, main, app, git }: ReturnType<typeof repository>,
+export async function updater(t: TestContext, { home, main, git }: ReturnType<typeof repository>,
                               [adopted, ordinary, ...later]: [Image, Image, ...Image[]], dictionary: string) {
   const folder = join(home, '.config/mandarin-journal'), bin = join(home, 'bin');
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -60,7 +59,7 @@ exec "${binary}" "$@"`);
 case " $* " in *" --ignore-scripts "*) ;; *) exit 1 ;; esac
 ln -s "$HOME/modules" node_modules`);
   // Keep the selected commit's assets offline. A wrong or missing download must fail migration.
-  if (existsSync(join(app, 'language-assets'))) symlinkSync(resolve('language-assets/.cache'), join(home, 'cache'));
+  if (existsSync(join(main, 'language-assets'))) symlinkSync(resolve('language-assets/.cache'), join(home, 'cache'));
   shell('python3', `test "$#" = 2
 test "$1" = language-assets/tools/fetch_release.py
 test "$2" = "${dictionary}"
@@ -95,7 +94,7 @@ fi`);
   const write = (state: typeof initial) => writeFileSync(stateFile, JSON.stringify(state));
   write(initial);
   writeFileSync(join(main, 'uncommitted'), 'untouched', { flag: 'wx' });
-  const target = join(app, '.railway/target.ts');
+  const target = join(main, '.railway/target.ts');
   rmSync(target, { force: true });
   writeFileSync(target, 'throw new Error("Do not read the private target");', { flag: 'wx' });
   const dirty = () => git('status', '--porcelain');

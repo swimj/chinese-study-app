@@ -12,13 +12,13 @@ test('the updater prepares this checkout and runs its operator, migrations and d
   const repo = repository(t);
   const adopted = repo.commit('Previous release', 'fixture/hand-built');
   // Include tracked files as edited and new TypeScript modules before staging.
-  // Only copy Journal files. Leave ignored files and private data out.
+  // Leave ignored files and private data out.
   const files = (...args: string[]) => execFileSync('git', ['ls-files', '-z', ...args],
     { encoding: 'utf8' }).split('\0').filter(Boolean);
   for (const path of [...files(), ...files('--others', '--exclude-standard', '--', '*.ts')]) {
     const stat = lstatSync(path, { throwIfNoEntry: false });
     if (stat?.isFile() || stat?.isSymbolicLink())
-      cpSync(path, join(repo.app, path), { recursive: true, verbatimSymlinks: true });
+      cpSync(path, join(repo.main, path), { recursive: true, verbatimSymlinks: true });
   }
   const release = repo.commit('Current checkout');
   const { identity } = hostedManifest();

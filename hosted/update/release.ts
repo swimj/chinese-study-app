@@ -130,11 +130,19 @@ export async function history(directory: string) {
     return backwards;
   }
   async function prepare(commit: string) {
-    // Earlier main revisions import dictionary and pinyin modules from the
-    // two root libraries. Git tolerates absent directories on newer revisions.
-    await git('sparse-checkout', 'set', 'spikes/mandarin-journal', 'scripts/lib', 'src/lib');
+    // Inspect the selected tree, not main or the operator's checkout. The
+    // retired study app also had a root package.json.
+    const nested = 'spikes/mandarin-journal';
+    const admin = 'hosted/storage/admin.ts';
+    const path = await git('ls-tree', '--name-only', commit, '--', admin, join(nested, admin));
+    requireThat(path === admin || path === join(nested, admin),
+      'Cannot locate the Journal in the selected commit.');
+    const app = path === admin ? directory : join(directory, nested);
+    if (path !== admin) {
+      // The earliest nested releases also import dictionary and pinyin libraries.
+      await git('sparse-checkout', 'set', nested, 'scripts/lib', 'src/lib');
+    }
     await git('checkout', '--detach', commit);
-    const app = join(directory, 'spikes/mandarin-journal');
     await run(app, 'npm', ['ci', '--ignore-scripts', '--no-fund', '--no-audit'],
       'Could not install the locked release dependencies. Check npm and retry.');
     // Read the release's own contract, including releases predating this updater.
