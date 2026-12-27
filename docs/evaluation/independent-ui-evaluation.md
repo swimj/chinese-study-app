@@ -2,9 +2,8 @@
 
 This procedure gives a coordinator a reusable way to ask a fresh agent whether
 meaningful user tasks work through the UI. It owns the evaluator assignment and
-brief interface. It can use any existing or task-specific preview; the
-[preview testbed](../preview-testbed.md) is an optional setup aid, not a runtime
-dependency. Deterministic tests and human product judgment remain separate.
+brief interface. Use the [Journal fixture](../../spikes/mandarin-journal/RUNBOOK.md#where-journals-live)
+or a task-specific preview. Deterministic tests and human product judgment remain separate.
 
 ## Prepare and invoke
 

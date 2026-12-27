@@ -39,10 +39,13 @@ python3 language-assets/tools/fetch_release.py v1
 npm run start:live
 ```
 
-`start:live` and `start:copy` read `OPENAI_API_KEY` from the repository root
-`.env`, then from `spikes/mandarin-journal/.env` if present (ignored by Git;
-it wins). Plain `npm start` reads only the latter, so fixture servers in agent
-worktrees, which receive a copy of the root `.env`, stay on the offline tutor. Without a key the live journal opens with the offline demo
+Keep provider keys for live and copy runs in the Journal directory’s ignored
+`.env.keys`. If you used the repository root `.env`, transfer only the Journal
+settings you need to `.env.keys` before restarting. Keep the file private.
+`start:live`, `start:copy` and the model-backed CLI commands read `.env.keys`
+first, then `.env` for overrides. Plain `npm start` reads only `.env`.
+Exported environment variables take priority over both files.
+Without a key the live journal opens with the offline demo
 tutor. The startup line names the journal, the tutor mode, the path and the
 snapshot it just took.
 
@@ -812,7 +815,8 @@ Shadow results appear alongside the grade when available.
 
 After merge, [restart the journal from main](#run-the-real-journal-from-main).
 In sm’s private config, approve the origin `http://127.0.0.1:4317` and
-[ops/diagnostics.toml](../../ops/diagnostics.toml) from `main`. Resume the agent
+[ops/diagnostics.toml](../../ops/diagnostics.toml) from `main`. Keep this sm entry point identical to the
+[Journal declaration](ops/diagnostics.toml) exercised by the diagnostics tests. Resume the agent
 and check each of these four diagnostics. Use direct loopback with no token,
 Origin or forwarding headers. The tailnet route is refused.
 
@@ -1085,20 +1089,15 @@ Keep both the private decision directory (for example, `.local/fixture.sqlite.lo
 
 ## Bring in hosted history
 
-The hosted app's vocabulary can seed the journal's targets: each word's form,
+Vocabulary from the retired [study app](https://github.com/swimj/chinese-study-app/tree/hosted-study-final) can seed the journal's targets: each word's form,
 gloss, schedule, production-recall counts and latest wrong answers. Hosted
 answers are mostly single-word recall. The tutor can weigh them alongside
 journal encounters. Raw attempts stay in the hosted database.
 
-1. Export one learner from the hosted machine. The script opens the database
-   read-only and prints JSON; `EXPORT_LEARNER` defaults to the dogfood learner.
-
-   ```sh
-   B=$(base64 < hosted-export.cjs | tr -d '\n')
-   fly ssh console --app <app-name> --command \
-     "sh -c 'echo $B | base64 -d > /tmp/hx.cjs && node /tmp/hx.cjs 2>/dev/null; rm /tmp/hx.cjs'" \
-     | grep '^{' > .local/hosted-export.json
-   ```
+1. To export from a preserved study database, use the [read-only exporter](hosted-export.cjs)
+   on a private machine. Set `EXPORT_DB` to the database path and `EXPORT_LEARNER`
+   to the learner ID (defaults to the dogfood learner). From the Journal directory run
+   `mkdir -p .local && node hosted-export.cjs > .local/hosted-export.json`.
 
 2. Import into a copy first: `npm run journal:import-hosted -- .local/hosted-export.json --copy`,
    then `npm run journal:priority -- --copy` to inspect the target evidence. Importing again

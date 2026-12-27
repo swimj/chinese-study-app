@@ -5,11 +5,6 @@ on:
       - 'spikes/mandarin-journal/**'
       - '!spikes/mandarin-journal/**/*.md'
       - '!spikes/mandarin-journal/design/**'
-      # Shared dependencies of the reader dictionary, typed recall and lessons.
-      - 'scripts/lib/cc-cedict.ts'
-      - 'scripts/lib/canonical-words.ts'
-      - 'src/lib/align-vocabulary-pinyin.ts'
-      - 'src/lib/pinyin-syllable.js'
       - '.github/workflows/journal-composers.yml'
   # The main workflow waits for these same checks before publishing.
   workflow_call:
@@ -51,8 +46,7 @@ jobs:
         # Compare the PR merge to its base. A rename out of the suite still counts.
         run: |
           if git diff --quiet --no-renames HEAD^1 HEAD -- \
-            'spikes/mandarin-journal' 'scripts/lib/cc-cedict.ts' 'scripts/lib/canonical-words.ts' \
-            'src/lib/align-vocabulary-pinyin.ts' 'src/lib/pinyin-syllable.js' \
+            'spikes/mandarin-journal' \
             '.github/workflows/journal-composers.yml' \
             ':(exclude)spikes/mandarin-journal/*.md' ':(exclude)spikes/mandarin-journal/design' \
             ':(exclude)spikes/mandarin-journal/hosted/recovery' ':(exclude)spikes/mandarin-journal/hosted/update' \

@@ -68,7 +68,7 @@ Use a clean checkout at the tested revision. Run the [local checks](RUNBOOK.md)
 or verify the corresponding [CI run](../../../.github/workflows/journal-postgres.yml).
 Use the official Node 24.24.0 distribution for the operator checkout. Install
 Docker Buildx, authenticate to a registry the project can pull from and set
-`image` to its repository name. From the **repository root**, build and push
+`image` to its repository name. From the **Journal directory**, build and push
 the reviewed code.
 
 ```sh
@@ -76,7 +76,7 @@ image=ghcr.io/REPLACE/mandarin-journal
 rev=$(git rev-parse HEAD)
 docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
   --label "org.opencontainers.image.revision=$rev" \
-  --file spikes/mandarin-journal/Dockerfile --tag "$image:$rev" --push .
+  --tag "$image:$rev" --push .
 docker buildx imagetools inspect "$image:$rev"
 ```
 
@@ -103,9 +103,9 @@ belong in the build or its arguments.
 
 The [Dockerfile](../Dockerfile) uses its
 [own allowlist](../Dockerfile.dockerignore) for the
-[repository-root context](https://docs.docker.com/build/concepts/context/#dockerignore-files).
+[Journal build context](https://docs.docker.com/build/concepts/context/#dockerignore-files).
 The [build script](build.sh) installs locked production dependencies,
-includes the language manifests and shared pinyin and dictionary helpers,
+includes the language manifests and pinyin and dictionary helpers,
 and checks module loading with SQLite disabled. The operator installs the
 verified dictionary in PostgreSQL before starting the services. The final image runs as
 `node` from `/journal/spikes/mandarin-journal`. The following commands run

@@ -1,10 +1,10 @@
 # Working in this repository
 
-This repository contains the [hosted Mandarin study app](README.md) and its
-intended successor, the scrapbook journal in `spikes/mandarin-journal/`.
-For hosted work, start with the [documentation index](docs/README.md).
+The [Mandarin Journal](spikes/mandarin-journal/README.md) lives in
+`spikes/mandarin-journal/`. The retired study app and its documentation are
+preserved at [hosted-study-final](https://github.com/swimj/chinese-study-app/tree/hosted-study-final).
 The [journal learning model](spikes/mandarin-journal/MODEL.md) explains its
-product direction and which hosted ideas carry forward; the
+product direction; the
 [journal interface](spikes/mandarin-journal/DESIGN.md) records its design
 direction and open questions. For Home capture and Tutor reply previews,
 see the [Stash anything design spec](spikes/mandarin-journal/design/stash-anything.md).
@@ -52,21 +52,17 @@ read before every edit.
 | Task or question | Guidance |
 | --- | --- |
 | Write or maintain documentation | [Authoring procedure](docs/documentation-authoring.md), following the [documentation principles](docs/documentation-principles.md) |
-| Reason about implementation choices and quality | [Development principles](docs/development-principles.md); [testing map](docs/testing.md) for affected coverage |
+| Reason about implementation choices and quality | [Development principles](docs/development-principles.md); [Journal checks](spikes/mandarin-journal/README.md#checks) for affected coverage |
 | Keep a document that evolves over a discussion (a "living doc") | [living-doc skill](.agents/skills/living-doc/SKILL.md) |
 | Organize, publish, or revise pull requests | [PR delivery and Graphite stacks](docs/stacked-feature-development-and-review.md) |
 | Create, adapt, or review a model prompt | [Prompt development](docs/prompt-development.md): working lineage, contract adaptation, and behavioral comparisons |
-| Set up a contributor environment or find a command | [Contributor setup and scripts](docs/scripts.md#contributor-setup-and-local-checks); [package.json](package.json) for command definitions |
-| Understand hosted product behavior or current implementation | [Documentation index](docs/README.md), then the owning contracts, implementation explanations, relevant code, and tests |
-| Hosted work affecting architectural assumptions or invariants | [Stability frontier](STABILITY_FRONTIER.md) for preserved assumptions and unresolved decisions, then the relevant contracts |
-| Change hosted persistence or schema | [Database map](docs/server-db.md) and [migration guide](docs/ops/schema-migrations.md#writing-the-next-migration) |
-| Operate or release the hosted service | [Release and maintenance runbook](docs/ops/hosted-beta-deployment.md), including its agent terminal-driver procedure; [offline migrations](docs/ops/schema-migrations.md) for schema-changing work |
-| Find hosted configuration | [Configuration reference](docs/architecture.md#configuration), [.env.example](.env.example), and the relevant operations guide |
+| Run and test the Journal | [Journal runbook](spikes/mandarin-journal/RUNBOOK.md), [scripts](spikes/mandarin-journal/package.json) |
+| Understand the implementation | [Journal architecture](spikes/mandarin-journal/ARCHITECTURE.md) |
+| Operate the hosted Journal | [Hosted Journal](spikes/mandarin-journal/hosted/README.md) and [runbook](spikes/mandarin-journal/hosted/RUNBOOK.md) |
 
-Existing documents are sources to reconcile against the documentation target;
-the index records known adoption gaps. Read supplied task notes and historical
-material when they help answer the task's question. An old plan's `active` label
-does not establish current priority, unfinished work, or authorization.
+Use supplied task notes and historical material when they help answer the
+task's question. An old plan's status does not establish current priority,
+unfinished work, or authorization.
 
 ## Working preferences
 
@@ -89,13 +85,10 @@ unresolved, bring Justin a concrete case and a recommendation.
 - In domain and state transitions, fail loudly when a programmer invariant is
   violated. Tolerant no-ops belong to explicitly user-driven or externally
   uncertain inputs, not hidden recovery from broken caller contracts.
-- Store backend timestamps as UTC instants. Hosted date keys use UTC
-  (`YYYY-MM-DD`). The journal derives learning days in the learner's time zone.
-- In the hosted app, keep HTTP handlers thin and place domain and persistence
-  logic in `server/db/` or the owning subsystem. Centralize frontend API calls
-  in `src/services/api.ts`.
-  Endpoint changes preserve validation and meaningful status codes and update
-  the client contract where needed. Use the [API map](docs/api.md) for navigation.
+- Store backend timestamps as UTC instants. Derive learning days in the
+  learner's time zone.
+- Keep HTTP handlers thin. Preserve validation and meaningful status codes
+  and update the client contract when an endpoint changes.
 
 Use subagents proactively for parallel work, large investigations, or independent
 checks when that improves the result. Keep tightly coupled work together.
@@ -127,15 +120,11 @@ them. Preserve backups (`data/*.backup*`), sources (`data/sources/*`), and usefu
 irreversible data change whose scope has not already been authorized.
 
 Keep secrets out of commits, logs, and artifacts. Use local environment
-configuration or the hosted secret mechanism as appropriate; `.env.example`
-documents names without real credentials.
+configuration or the hosted secret mechanism as appropriate.
 
-Persistence changes belong in the owning module with relevant tests. Hosted schema
-changes follow the versioned migration procedure, not edits to startup
-constructors or previously applied migrations. A hosted code-only release
-permits no schema or data migration. Follow the runbook for the requested
-operation and retain its required evidence; successful implementation alone
-does not establish release or recovery readiness.
+Persistence changes belong in the owning module with relevant tests. Follow
+the runbook for the requested operation and retain its required evidence.
+Successful implementation alone does not establish release or recovery readiness.
 
 ### Review publication authorization
 
@@ -168,11 +157,9 @@ used an offline fixture or test double, identify the quality question that
 remains open.
 
 Choose checks that establish the requested behavior and cover affected risks.
-Use the [testing map](docs/testing.md) to find focused Node tests and
-[contributor commands](docs/scripts.md#contributor-setup-and-local-checks) to run
-them. Fill gaps in behavior coverage where practical. For hosted scheduling or session
-changes, start with composition and completion coverage. Run compilation/build
-checks for substantial code changes and broader tests when the affected surface
+Use the [Journal checks](spikes/mandarin-journal/README.md#checks) to find
+focused tests and the relevant commands. Fill gaps in behavior coverage
+where practical. Run compilation and build checks for substantial code changes and broader tests when the affected surface
 warrants them. Documentation-only changes need content and link verification.
 
 Use a real browser to verify visual changes in their actual container, including

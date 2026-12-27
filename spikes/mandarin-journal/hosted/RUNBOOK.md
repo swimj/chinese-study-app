@@ -108,7 +108,7 @@ and tell them this is a beta and their data could be lost.
 Send the email from an operator checkout after deploying the Journal.
 [Clerk Dashboard invitations](https://clerk.com/docs/guides/users/inviting)
 open Clerk's Account Portal by default. The repository's
-[invitation command](../../../scripts/invite-hosted-learner.ts) sets the
+[invitation command](invite-hosted-learner.ts) sets the
 destination on each new invitation so the recipient completes signup on
 the Journal site.
 
@@ -116,12 +116,12 @@ In a private terminal, prepare a mode 0600 file outside Git at
 `/etc/journal/invite.env`. Include only the Journal instance's
 `CLERK_SECRET_KEY`, `CLERK_AUTHORIZED_PARTY` set to the exact HTTPS
 `JOURNAL_ORIGIN` and one `HOSTED_INVITE_EMAIL`. Keep the key off Railway
-and the address out of shell history. From the repository root run
+and the address out of shell history. From the Journal directory run
 
 ```sh
 npm ci
 env -i PATH="$PATH" HOME="$HOME" node --env-file=/etc/journal/invite.env \
-  --import tsx scripts/invite-hosted-learner.ts --email-env=HOSTED_INVITE_EMAIL
+  hosted/invite-hosted-learner.ts --email-env=HOSTED_INVITE_EMAIL
 ```
 
 An existing email keeps its original destination. If a Dashboard invitation

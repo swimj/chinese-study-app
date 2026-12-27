@@ -1,4 +1,4 @@
-import { isPinyinSyllable } from '../../../src/lib/pinyin-syllable.js';
+import { isPinyinSyllable } from './pinyin-syllable.js';
 
 // Each reachable source offset holds its unique match, or null if two
 // paths got there. No later syllable can disambiguate paths that converged.

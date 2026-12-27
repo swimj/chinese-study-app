@@ -8,7 +8,7 @@ across features and delivery methods.
 [AGENTS.md](../AGENTS.md) defines task scope, execution rules, and repository
 conventions. The [PR delivery and Graphite workflow](stacked-feature-development-and-review.md)
 explains how to organize, publish, and revise review units. The
-[testing map](testing.md) routes to concrete verification tools and coverage;
+[Journal test guide](../spikes/mandarin-journal/README.md#where-journal-tests-belong) routes to concrete verification tools and coverage;
 [documentation principles](documentation-principles.md) guide the explanations
 maintained alongside the code.
 
@@ -71,8 +71,8 @@ paragraph is sufficient for a narrow change.
 Choose checks that exercise the behavior and risks affected by the change.
 Evidence from a shared policy, an adapter, and a running interaction answers
 different questions. Establish that the current application connects the tested
-parts correctly, using the testing map's
-[active-path coverage guidance](testing.md#verify-coverage-through-the-current-application-path).
+parts correctly. Trace a real entry point through the code under test and
+check where fixtures or test doubles replace production behavior.
 Aggregate passing test counts cannot establish that connection.
 
 Keep verification proportional to the change and explicit about its limits.

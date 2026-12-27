@@ -4,8 +4,9 @@ Use this procedure when coordinating substantial work that changes user-facing
 behavior. It explains when to plan evaluation, how to prepare a usable preview
 and brief, and how to carry findings through delivery. The
 [independent evaluator procedure](independent-ui-evaluation.md) owns the role and
-shared [brief interface](brief-template.md); the [preview testbed](../preview-testbed.md)
-owns fixture selection and operation. Existing or custom previews also work.
+shared [brief interface](brief-template.md). Use the
+[Journal fixture](../../spikes/mandarin-journal/RUNBOOK.md#where-journals-live)
+or a task-specific preview with disposable data.
 
 ## Plan early enough to steer
 
@@ -22,11 +23,9 @@ early enough for Justin to correct your assumption. Prepare the brief yourself.
 
 For example:
 
-> I’ll exercise selecting, saving, restoring, and applying senses through the
-> normal operator entry. I’ll use a real isolated backend for persistence and a
-> simulated failure for recovery. A fresh evaluator will inspect whether the
-> consequences are understandable. One unresolved expectation: should adding an
-> ungenerated sense save immediately or wait for generation?
+> I’ll save a passage, ask the Tutor about a word and reopen the passage
+> after a restart. I’ll use a temporary journal and scripted Tutor replies.
+> A fresh evaluator will check whether they can find their question again.
 
 Reporting the approach is not an approval gate. Continue settled implementation
 while Justin can steer. Resolve consequential product ambiguities before the

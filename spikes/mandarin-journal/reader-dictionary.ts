@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { parseCedictFile, type CedictEntry } from '../../scripts/lib/cc-cedict.ts';
+import { parseCedictFile, type CedictEntry } from './cc-cedict.ts';
 
 export type LookupInput = { kind: 'tap' | 'selection'; text: string; start: number; end: number };
 export type LookupAnswer = { span: string; pinyin: string; gloss: string; chunks?: string[] };

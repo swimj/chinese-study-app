@@ -35,7 +35,7 @@ The frequency lexicon supplies a ranked spelling. The generator supplies all lin
 
 **Give a meaning to the expression that owns it.** 有所 contributes unspecified extent in 有所改善. 蜘 has no corresponding independent animal sense. A whole chengyu such as 画蛇添足 earns its conventional meaning. Its literal image alone earns no additional card. Require a convincing occurrence for a rare or literary use. Record a reason for holding an uncertain reading or an entire spelling.
 
-The generation brief adapts the hosted inventory's contrasting-use examples and the growth judge's exact-span test at revision `8982708a`. Here the author must infer the readings and compose its own examples from a bare spelling. [Generation brief](word-catalog-calibration/generate-v1.md) · [Hosted inventory prompt](../../../server/vocabulary/reflection-prompts/sense-inventory.md) · [Growth judge](../reader-growth.ts)
+The generation brief adapts the hosted inventory's contrasting-use examples and the growth judge's exact-span test at revision `8982708a`. Here the author must infer the readings and compose its own examples from a bare spelling. [Generation brief](word-catalog-calibration/generate-v1.md) · [Hosted inventory prompt](https://github.com/swimj/chinese-study-app/blob/hosted-study-final/server/vocabulary/reflection-prompts/sense-inventory.md) · [Growth judge](../reader-growth.ts)
 
 ## Serving the base and preserving journal history
 

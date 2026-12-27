@@ -29,8 +29,7 @@ export function repository(t: TestContext) {
   const home = mkdtempSync(join(tmpdir(), 'journal-operator-'));
   t.after(() => rmSync(home, { force: true, recursive: true }));
   const main = join(home, 'main');
-  const prefix = execFileSync('git', ['rev-parse', '--show-prefix'], { encoding: 'utf8' }).trim();
-  const app = join(main, prefix);
+  const app = join(main, 'spikes/mandarin-journal');
   mkdirSync(app, { recursive: true });
   const git = (...args: string[]) => execFileSync('git', args, { cwd: main, encoding: 'utf8' }).trim();
   git('init', '--quiet', '--initial-branch=main');

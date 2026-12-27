@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { chmodSync, cpSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { checkPlan, type Services } from '../update/railway.ts';
@@ -37,7 +37,19 @@ test('updater decisions with a small target, synthetic registry, Railway stand-i
   const repo = repository(t);
   const { app, commit } = repo;
   cpSync('hosted/test/update-target', app, { recursive: true });
+  // The rollback target needs both libraries from the former repository layout.
+  for (const dir of ['scripts/lib', 'src/lib']) {
+    mkdirSync(join(repo.main, dir), { recursive: true });
+    writeFileSync(join(repo.main, dir, 'legacy.ts'), 'export {};');
+  }
+  const legacy = join(app, 'hosted/language.ts');
+  const original = readFileSync(legacy, 'utf8');
+  writeFileSync(legacy, `import '../../../scripts/lib/legacy.ts';
+import '../../../src/lib/legacy.ts';
+${original}`);
   const adopted = commit('Original', 'fixture/hand-built');
+  repo.git('rm', '-r', 'scripts/lib', 'src/lib');
+  writeFileSync(legacy, original);
   const ordinary = commit('Show the saved word');
   writeFileSync(join(app, 'hosted/storage/999_test.sql'), 'create table control.once_only(id int)');
   const schema = commit('Add the test migration');

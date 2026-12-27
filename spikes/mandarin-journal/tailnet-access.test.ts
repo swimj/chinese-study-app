@@ -31,12 +31,10 @@ before(() => {
   // A disposable primary checkout exercises the real live-profile startup guard.
   cpSync(checkout, spike, {
     recursive: true,
-    filter: (path) => !['node_modules', '.env', '.local', '.cache', 'language-assets'].includes(basename(path)),
+    filter: (path) => !['node_modules', '.git', '.env', '.env.keys', '.local', '.cache', 'language-assets'].includes(basename(path)),
   });
   writeReleaseFixture(join(spike, 'language-assets'));
   symlinkSync(join(checkout, 'node_modules'), join(spike, 'node_modules'));
-  symlinkSync(join(checkout, '../../scripts'), join(root, 'scripts'));
-  symlinkSync(join(checkout, '../../src'), join(root, 'src'));
   execFileSync('git', ['init', '-q', '--template=', root]);
   tailscale = join(root, 'tailscale');
   writeFileSync(tailscale, `#!/bin/sh

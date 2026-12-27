@@ -1,4 +1,4 @@
-import type { CedictEntry } from '../../scripts/lib/cc-cedict.ts';
+import type { CedictEntry } from './cc-cedict.ts';
 import type { Dictionary, LocalResult, LookupInput } from './reader-dictionary.ts';
 
 // Reuse the legacy dictionary entries across catalog revisions. Catalog forms

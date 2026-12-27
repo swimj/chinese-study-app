@@ -23,7 +23,7 @@ explicit controls, and stale learner edits still fence conversational revisions.
 
 ## Live regression evidence
 
-All five suites in the [55-case catalog](../vocabulary-intake.md) ran once on
+All five suites in the [55-case catalog](https://github.com/swimj/chinese-study-app/blob/hosted-study-final/docs/evaluation/vocabulary-intake.md) ran once on
 `gpt-6-sol`, low reasoning, with synthetic local databases and no preparation
 worker. The retained manifests record revision `f6ed72767827440fc921e2a0821c2eb101ba55e0`
 and the exact prompt, schemas and provider requests/outputs. Later retry/UI test
