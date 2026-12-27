@@ -5,7 +5,7 @@ behavior. It explains when to plan evaluation, how to prepare a usable preview
 and brief, and how to carry findings through delivery. The
 [independent evaluator procedure](independent-ui-evaluation.md) owns the role and
 shared [brief interface](brief-template.md). Use the
-[Journal fixture](../../spikes/mandarin-journal/RUNBOOK.md#where-journals-live)
+[Journal fixture](../../RUNBOOK.md#where-journals-live)
 or a task-specific preview with disposable data.
 
 ## Plan early enough to steer

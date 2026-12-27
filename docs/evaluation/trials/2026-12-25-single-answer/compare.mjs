@@ -1,4 +1,4 @@
-// Run from each revision's spikes/mandarin-journal. Paid SDK calls, no journal.
+// Run from each revision's Journal directory. Paid SDK calls, no journal.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 

@@ -2,7 +2,7 @@
 
 ## Criteria set before requesting outputs
 
-Start from [curation-report.ts](../../../spikes/mandarin-journal/curation-report.ts)
+Start from [curation-report.ts](../../../curation-report.ts)
 at `22dfd2aa`. In both arms drop standalone revision and tell the tutor to
 keep an unsupported intention out of the order with its objective and reason.
 Preserve the sequence of reading the encounter, grouping related evidence,
@@ -49,7 +49,7 @@ The journal's `--dry-run --api` path used OpenAI Responses,
 temporary source copy with the dry run's `curationPool` date pinned to
 `2026-12-19T08:50:00.000Z`. Only the Zod `value` line differed between
 the two requests' schema sources. Costs below are USD estimates from
-[the journal meter](../../../spikes/mandarin-journal/activity-pricing.ts)
+[the journal meter](../../../activity-pricing.ts)
 using returned token counts, rounded per row. The excluded SQLite-only
 pilot cost $0.0596 (29 candidates, 8 selected).
 
@@ -175,7 +175,7 @@ for predicting savings from changing the schema.
 
 ## Repeating the comparison
 
-Use the [dry-run procedure](../../../spikes/mandarin-journal/RUNBOOK.md#preview-tutor-led-practice-curation)
+Use the [dry-run procedure](../../../RUNBOOK.md#preview-tutor-led-practice-curation)
 in two temporary checkouts with the same dependencies. Start with the
 `curate-v7` schema and the instructions from `22dfd2aa`. In both, replace
 the last two sentences of the paragraph starting “Choose the introduction”

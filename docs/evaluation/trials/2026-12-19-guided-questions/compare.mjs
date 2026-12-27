@@ -1,4 +1,4 @@
-// Run from spikes/mandarin-journal in each checkout, with the same JPEG.
+// Run from the Journal directory in each checkout, with the same JPEG.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

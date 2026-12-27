@@ -1,6 +1,6 @@
 # Does the answer fit the visible cue?
 
-Compare [typed recall grading](../../../../spikes/mandarin-journal/situations/feedback.ts) on main (`a5e27a98`, feedback-v15) and feedback-v18. All cases are synthetic. Check the validated `valid_alternative` and read the feedback. A successful answer should echo the submission exactly and leave retry and callback empty.
+Compare [typed recall grading](../../../../situations/feedback.ts) on main (`a5e27a98`, feedback-v15) and feedback-v18. All cases are synthetic. Check the validated `valid_alternative` and read the feedback. A successful answer should echo the submission exactly and leave retry and callback empty.
 
 ## Expectations before sampling
 

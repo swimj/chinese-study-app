@@ -31,7 +31,7 @@ The [second draft](draft2.jsonl) still agreed on credit but slipped back to “Y
 
 ## Review
 
-I reviewed one live `gpt-6.2-sol` response per case per prompt through the Journal SDK and validators. [Before](before.jsonl) used `feedback-v12` at `37c5f265`. [After](after.jsonl) used [feedback-v13](../../../../spikes/mandarin-journal/situations/feedback.ts). The two development drafts also carry the candidate version string. Each file retains its own exact instructions. One sample per case cannot establish a rate. The cases informed the edits, and some overlap with prompt examples.
+I reviewed one live `gpt-6.2-sol` response per case per prompt through the Journal SDK and validators. [Before](before.jsonl) used `feedback-v12` at `37c5f265`. [After](after.jsonl) used [feedback-v13](../../../../situations/feedback.ts). The two development drafts also carry the candidate version string. Each file retains its own exact instructions. One sample per case cannot establish a rate. The cases informed the edits, and some overlap with prompt examples.
 
 **All ten credit decisions agreed across versions.** Both credited tracked, meaning-only and transfer. Both withheld credit on the other seven. Tracked was the one surprise against the predictions.
 
@@ -49,9 +49,9 @@ The retry proposals varied despite unchanged retry instructions. For opened, rel
 
 ## Does a skipped target count as untested?
 
-The [current policy](../../../../spikes/mandarin-journal/MODEL.md#typed-recall-and-choice) accepts listed forms directly. For unlisted wording the [feedback tutor](../../../../spikes/mandarin-journal/situations/feedback.ts) can credit a meaning-equivalent answer when the cue leaves wording open. It also asks for evidence of the intended skill, even when inferred from the reference. Its own example withholds credit for 一概而论 because it skips 把…看得太绝对. A listed target alone doesn't reliably predict that judgment. The [offline test](../../../../spikes/mandarin-journal/situations.test.ts) withholds credit for the reverse substitution when 毫无关系 is tracked. The live trial credited 毫无关系 for 毫不相关.
+The [current policy](../../../../MODEL.md#typed-recall-and-choice) accepts listed forms directly. For unlisted wording the [feedback tutor](../../../../situations/feedback.ts) can credit a meaning-equivalent answer when the cue leaves wording open. It also asks for evidence of the intended skill, even when inferred from the reference. Its own example withholds credit for 一概而论 because it skips 把…看得太绝对. A listed target alone doesn't reliably predict that judgment. The [offline test](../../../../situations.test.ts) withholds credit for the reverse substitution when 毫无关系 is tracked. The live trial credited 毫无关系 for 毫不相关.
 
-There is a gap between that binary decision and the principle that a privately hoped-for form left unused should remain untested. For an unlisted answer, [applyGradedFeedback](../../../../spikes/mandarin-journal/journal.ts) uses a validated `valid_alternative` for credit. An ambiguity label or a released retry doesn't change the grade. For cards with tracked targets, `recordAttempt` attaches the same grade to all of them. [signalsFrom](../../../../spikes/mandarin-journal/priority.ts) reads each as correct or missed. Even granting credit for a synonym can therefore overstate evidence for an unused word.
+There is a gap between that binary decision and the principle that a privately hoped-for form left unused should remain untested. For an unlisted answer, [applyGradedFeedback](../../../../journal.ts) uses a validated `valid_alternative` for credit. An ambiguity label or a released retry doesn't change the grade. For cards with tracked targets, `recordAttempt` attaches the same grade to all of them. [signalsFrom](../../../../priority.ts) reads each as correct or missed. Even granting credit for a synonym can therefore overstate evidence for an unused word.
 
 For 食堂的主管把它说成升级了, the learner **did** use 把…说成…. 升级了 can suggest that an upgrade happened. 说成是一次升级 makes it clearer that the manager gave the change a label. That wording question is separate from whether the card asked for 全面 or 从外看不出来. If those details were private, their absence alone tells us nothing about retrieval. If the visible task required the fuller meaning, the omission could matter. We can't settle the original grade from the two sentences.
 
@@ -59,7 +59,7 @@ A grading checkup should separate success on the visible task from evidence for 
 
 ## Replay
 
-With dependencies installed and `OPENAI_API_KEY` set, run the [comparison script](compare.mjs) once from each revision's `spikes/mandarin-journal` directory. Keep `TRIAL_DIR` set to the absolute path to this folder in the candidate checkout and choose a fresh `OUTPUT` path for each run. Each run requests ten paid responses and opens no journal.
+With dependencies installed and `OPENAI_API_KEY` set, run the [comparison script](compare.mjs) once from each revision's Journal directory. Keep `TRIAL_DIR` set to the absolute path to this folder in the candidate checkout and choose a fresh `OUTPUT` path for each run. Each run requests ten paid responses and opens no journal.
 
 ```sh
 JOURNAL_MODEL=gpt-6.2-sol node "$TRIAL_DIR/compare.mjs" > "$OUTPUT"

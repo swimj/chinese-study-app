@@ -1,4 +1,4 @@
-// Run from spikes/mandarin-journal. All inputs are synthetic. No journal is opened.
+// Run from the Journal directory. All inputs are synthetic. No journal is opened.
 import { pathToFileURL } from 'node:url';
 const here = pathToFileURL(process.cwd() + '/');
 const { demoTutor } = await import(new URL('practice.ts', here));

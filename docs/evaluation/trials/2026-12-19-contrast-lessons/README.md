@@ -148,6 +148,6 @@ such as `reservation` runs a single pool. Run `node write.mjs` to generate
 lessons from the first two revised selections and the first
 selected 还是 comparison. Both commands
 make paid model calls and print JSON lines. Neither opens a journal.
-The [workflow tests](../../../../spikes/mandarin-journal/contrast-lesson-workflow.test.ts)
+The [workflow tests](../../../../contrast-lesson-workflow.test.ts)
 separately force unsupported selections, including one with zero matching
 lookups, and exercise the worker, retries and session behavior offline.

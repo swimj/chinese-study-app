@@ -1,4 +1,4 @@
-// Run from spikes/mandarin-journal at each revision. No journal or saved history.
+// Run from the Journal directory at each revision. No journal or saved history.
 import { pathToFileURL } from 'node:url';
 
 if (!process.env.OPENAI_API_KEY) throw new Error('Set OPENAI_API_KEY for this paid trial');

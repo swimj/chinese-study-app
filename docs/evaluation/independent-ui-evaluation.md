@@ -2,7 +2,7 @@
 
 This procedure gives a coordinator a reusable way to ask a fresh agent whether
 meaningful user tasks work through the UI. It owns the evaluator assignment and
-brief interface. Use the [Journal fixture](../../spikes/mandarin-journal/RUNBOOK.md#where-journals-live)
+brief interface. Use the [Journal fixture](../../RUNBOOK.md#where-journals-live)
 or a task-specific preview. Deterministic tests and human product judgment remain separate.
 
 ## Prepare and invoke

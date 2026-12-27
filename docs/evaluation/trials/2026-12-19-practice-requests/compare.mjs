@@ -1,4 +1,4 @@
-// Run from spikes/mandarin-journal in either revision. Paid, synthetic asks only.
+// Run from the Journal directory in either revision. Paid, synthetic asks only.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 const load = file => import(new URL(file, pathToFileURL(process.cwd() + '/')));

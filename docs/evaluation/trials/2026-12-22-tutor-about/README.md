@@ -17,7 +17,7 @@ This uses the local Journal’s live ask path with synthetic history and empty p
 
 ## Observed on 22 December 2026
 
-The [runner](compare.mjs) called `tutorTurn` and validated each [ask](../../../../spikes/mandarin-journal/situations/ask.ts) result with the local Journal’s default model, `gpt-6.2-sol`. The [four transcripts](results.jsonl) contain the replies and actions. Only the opening exchange and the first follow-up pair were scripted.
+The [runner](compare.mjs) called `tutorTurn` and validated each [ask](../../../../situations/ask.ts) result with the local Journal’s default model, `gpt-6.2-sol`. The [four transcripts](results.jsonl) contain the replies and actions. Only the opening exchange and the first follow-up pair were scripted.
 
 | Second message | Source on both later messages | What Tutor explained | Forms in the practice action |
 | --- | --- | --- | --- |

@@ -1,4 +1,4 @@
-// Run from each revision's spikes/mandarin-journal. Synthetic inputs only.
+// Run from each revision's Journal directory. Synthetic inputs only.
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 

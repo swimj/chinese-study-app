@@ -1,0 +1,380 @@
+# Run the hosted Journal
+
+Deploy web and worker from the same release against the dedicated
+PostgreSQL 17 database. Start fresh only on first installation.
+The [Railway checklist](RAILWAY.md) covers the
+image, database bootstrap, private connections, settings and startup order.
+This guide covers verification, identity, account operations and provider
+access. Keep the prototype and its data separate.
+The owner studies here daily. Treat the database as live and private.
+[Save on the Mini](RECOVERY.md) before the next database-changing update
+and every such update thereafter. [Later recovery work](../design/hosted-service.md#recovery-during-beta)
+does not block daily use or invitations.
+
+## Verify a release without outside services
+
+Use a clean checkout, official Node 24.24.0, npm, Python 3, zsh and PostgreSQL
+17 binaries on PATH. Run as an ordinary user. From the repository root
+prepare dependencies, Firefox and a new standalone package. Setup downloads
+the locked dependencies, browser and checked language assets. No credentials
+are required. Keep model keys unset. Never use a personal journal for tests.
+
+```sh
+unset OPENAI_API_KEY OPENROUTER_API_KEY JOURNAL_DB JOURNAL_PROFILE JOURNAL_DEMO JOURNAL_LANGUAGE_RELEASE
+npm ci
+npx playwright install --with-deps firefox
+out=$(mktemp -d)
+bash hosted/build.sh "$out/release"
+export JOURNAL_PACKAGE="$out/release"
+python3 language-assets/tools/fetch_release.py v1
+npm run check
+npm test
+npm run test:scenarios
+npm run test:hosted
+bash hosted/test/postgres.sh scenarios
+bash hosted/test/postgres.sh browser
+bash hosted/test/postgres.sh benchmark
+```
+
+The [PostgreSQL harness](test/postgres.sh) starts a disposable private
+socket cluster and drops it on exit. It refuses other major versions.
+The [launcher](../scenarios/setup/hosted.mjs) starts web and worker
+from the package, creates fresh accounts per test, signs short-lived
+fixture tokens and substitutes only the Clerk browser scripts and external
+requests. Local scenarios use the checkout's SQLite server. The automated
+suites never need an existing database or a provider.
+
+Before publishing on main, CI also requires the Journal Node tests and
+the [browser suite](../README.md#checks). To run the suite locally,
+install Google Chrome, run `npx playwright install --with-deps webkit`,
+then `npm run test:browser`. Chrome covers desktop and selected phone layouts.
+WebKit runs selected phone interactions. The optional `npm run benchmark:browser`
+measures local Chrome performance separately from the PostgreSQL benchmark
+above. See [scenario scope](../scenarios/README.md) and
+[timing limits](../design/hosted-service.md#size-and-timing-evidence).
+
+Expect Home, saved photos, Talk, Tutor, the reader and Practice to work
+through the existing UI. Confirm that signing out with another tab open
+clears both views, a new sign-in has an empty draft, and an already accepted
+turn still completes for its sender. Test losses of web and worker separately.
+The release contains no fixture credentials, provider stubs or SQLite
+databases. Both production entry points run with `--no-experimental-sqlite`.
+The test harness and the offline operator tools use the matching source
+checkout, which can read SQLite for conversion and local comparisons.
+Real Clerk interaction, model quality, public networking and Railway capacity
+still require operator observation in the intended environment.
+
+## Clerk setup
+
+Use a dedicated instance. Set up the production domain and Clerk DNS for
+invited use. Railway's [trial profile](RAILWAY.md#choose-the-deployment-profile)
+also allows the owner to use the generated address and development Clerk
+instance for their own journal for now, alongside disabled synthetic accounts.
+Choose [invite-only access](https://clerk.com/docs/guides/secure/restricting-access),
+single-session mode and a direct sign-in method such as email code. Use the
+exact public HTTPS origin with no trailing slash, redirect to `/` and keep
+server clocks synchronized. Do not log headers, query strings or bodies,
+including at the proxy. Development redirects can carry sensitive values.
+
+Use standard [v2 session tokens](https://clerk.com/docs/guides/sessions/session-tokens)
+with their short default lifetime. The server requires a matching Frontend
+API issuer and authorized party, session ID, subject and time claims, a
+token age of at most 90 seconds and an active session when status is present.
+Impersonation tokens are denied. No Clerk secret key belongs on either
+service. Get the active [public signing key](https://clerk.com/docs/guides/sessions/manual-jwt-verification)
+in PEM format. In a private terminal convert it to base64 DER and verify
+the SHA-256 fingerprint against an independently trusted copy. Repeat and
+restart web on key rotation.
+
+```sh
+openssl pkey -pubin -in clerk.pem -outform DER | openssl base64 -A
+openssl pkey -pubin -in clerk.pem -outform DER | openssl dgst -sha256
+```
+
+| Web setting | Value |
+| --- | --- |
+| `JOURNAL_ORIGIN` | Exact public HTTPS origin, also token `azp` |
+| `CLERK_ISSUER` | Exact HTTPS Frontend API origin, also token `iss` |
+| `CLERK_PUBLISHABLE_KEY` | Publishable key for that instance |
+| `CLERK_PUBLIC_DER` | Single-line output of the first command |
+| `CLERK_KEY_SHA256` | Lowercase hex digest alone |
+| `CLERK_INSTANCE` | Defaults to `production`. Use `development` with a trial instance and matching test key only. |
+
+## Create or suspend an account
+
+Before inviting beta learners, verify a successful [hosted save](RECOVERY.md)
+and tell them this is a beta and their data could be lost.
+
+Send the email from an operator checkout after deploying the Journal.
+[Clerk Dashboard invitations](https://clerk.com/docs/guides/users/inviting)
+open Clerk's Account Portal by default. The repository's
+[invitation command](invite-hosted-learner.ts) sets the
+destination on each new invitation so the recipient completes signup on
+the Journal site.
+
+In a private terminal, prepare a mode 0600 file outside Git at
+`/etc/journal/invite.env`. Include only the Journal instance's
+`CLERK_SECRET_KEY`, `CLERK_AUTHORIZED_PARTY` set to the exact HTTPS
+`JOURNAL_ORIGIN` and one `HOSTED_INVITE_EMAIL`. Keep the key off Railway
+and the address out of shell history. From the Journal directory run
+
+```sh
+npm ci
+env -i PATH="$PATH" HOME="$HOME" node --env-file=/etc/journal/invite.env \
+  hosted/invite-hosted-learner.ts --email-env=HOSTED_INVITE_EMAIL
+```
+
+An existing email keeps its original destination. If a Dashboard invitation
+is pending, revoke it in Clerk before sending a replacement. If the recipient
+already signed up, skip the email step and have them sign in at the Journal
+origin after you enable access.
+
+After acceptance verify the Clerk user ID and the learner's IANA time zone.
+The Journal asks the learner to contact you until you bind and enable the
+account. They can then reload. Keep the resulting Journal UUID and its
+mapping private.
+
+Use the [private operator tunnel](RAILWAY.md#owner-checklist-for-a-new-project)
+and a mode 0600 `/etc/journal/migrator.env` outside Git. Include the same
+`CLERK_ISSUER`, `JOURNAL_TUNNEL_PORT=15432` and the migrator's
+`JOURNAL_DB_PASSWORD`. Start with a clean environment. Set `SUBJECT` to
+the verified Clerk ID and `ZONE` to the confirmed zone. Run migration
+before starting either process. Use the root of the matching operator checkout
+with Node 24.24.0 and Python 3. Prepare the
+pinned assets in this checkout before migration. The command applies
+the SQL migrations and then loads and verifies the shared dictionary.
+If conversion fails, correct the source assets and repeat the migration
+before starting the services.
+
+```sh
+npm ci
+python3 language-assets/tools/fetch_release.py v1
+node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
+node --env-file=/etc/journal/migrator.env hosted/operator.ts invite "$SUBJECT" "$ZONE" --synthetic
+```
+
+The second command is for a **made-up test account**. The flag allows
+scripted demo answers and grades. Use distinct Clerk subjects for each
+test. To make the operator's test journal replace `invite` with `operator`.
+That role can open Model activity, dictionary tools and developer notes
+only for that account.
+
+For an actual learner create a disabled account first, without the
+synthetic flag. For existing material follow [Import](IMPORT.md) **instead**
+so the account stays empty until comparison. For a fresh learner run the
+following once. Use `operator` in place of `invite` only for the service
+operator.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts invite "$SUBJECT" "$ZONE" --disabled
+```
+
+Set `DEST` to the printed UUID. Verify the binding privately and start the
+live worker before enabling real accounts. To activate that binding, run
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts enable "$DEST"
+```
+
+To suspend that account later, run
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts disable "$DEST"
+```
+
+Disabling immediately fences that learner's web and worker operations.
+The issuer and Clerk user ID remain bound even while disabled. If an
+intended sign-in is already bound to a synthetic account, create a separate
+Clerk user in the same instance and verify the new ID.
+Re-enabling resumes accepted work for that same person and requires a new
+browser view. Never reassign a subject or reuse a journal for somebody else.
+Use the Journal's Sign out button for a shared browser. Revoking in Clerk
+alone may leave an issued token valid until expiry. Disable the Journal
+binding to cut access immediately.
+
+## Connect Chrome
+
+Use the root of the matching checkout and the
+[private operator tunnel](#create-or-suspend-an-account). Set `DEST` to the
+verified, enabled learner’s Journal UUID. In a private terminal create a
+connection for this Chrome profile.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection create "$DEST" import_article
+```
+
+Keep the connection ID for revocation. The next line shows the token once.
+Keep it out of shell commands, logs and chat. Close the tunnel.
+[Pair Chrome](../RUNBOOK.md#send-a-reading-from-chrome) with the exact
+`JOURNAL_ORIGIN` and that token, then clear the clipboard. When switching
+from local study, leave the local Journal stopped. Try a short passage
+and open it while signed in as the intended learner.
+
+**Replace or revoke.** For rotation, create a new article connection,
+replace the saved token in Chrome and test an import. Revoke the old ID.
+If a token may have leaked, revoke it first. Reopen the operator tunnel,
+list the learner’s connections and set `CONNECTION` to the relevant
+`import_article` ID. Close the tunnel when done.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection list "$DEST"
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection revoke "$DEST" "$CONNECTION"
+```
+
+To retire the pairing, also choose **Disconnect** in the extension settings.
+Revocation blocks new imports and replies on that token. A queued import
+can still finish for its owner. Other connections and sign-in stay active.
+
+## Connect ChatGPT from the Mini
+
+Keep the existing ChatGPT plugin and OpenAI tunnel. Leave the local Journal
+stopped. Run just **one** client for this tunnel. A second client, including
+one started by `npm run start:live`, could send notes to the wrong journal.
+
+1. After the release and its migration, use the root of the matching checkout
+   on the Mini with `npm ci` complete. If needed,
+   [save the existing tunnel ID and runtime key](../RUNBOOK.md#connect-the-live-journal-if-justin-chooses)
+   with `npm run journal:configure-tunnel`. Skip the local startup steps.
+2. In a private terminal open the [operator database tunnel](#create-or-suspend-an-account).
+   Set `DEST` to the verified, enabled Journal UUID from the import. Create a connection
+   and keep its ID for revocation. The next line is the **only** display of
+   the token. Keep it out of commands, logs and chat.
+
+   ```sh
+   node --env-file=/etc/journal/migrator.env hosted/operator.ts connection create "$DEST" save_learning_moment
+   npm run journal:tutor-tunnel -- --configure-hosted
+   ```
+
+   At the hidden prompts enter the exact HTTPS origin used for `JOURNAL_ORIGIN`
+   (no trailing slash), then paste the token. Clear the clipboard and close
+   the database tunnel. The adapter reads the owner-only file
+   `~/.config/mandarin-journal/tutor-hosted.credentials` (under
+   `XDG_CONFIG_HOME` when set).
+3. Start the standalone tunnel and leave it running. Repeat this command
+   after restarting the Mini.
+
+   ```sh
+   npm run journal:tutor-tunnel -- --hosted
+   ```
+
+**Check the first note.** In a fresh ChatGPT web or iPhone chat with the
+plugin selected, ask “What does 散场 mean after a movie? Please save this
+to my Mandarin Journal.” After the ✅ receipt, refresh the hosted Journal
+and open **Scrapbook**. Look for one **External tutor · ChatGPT** note with
+your wording. Review can follow later. If review fails, use **Retry note
+review** on the note. If ChatGPT cannot confirm a save within 45 seconds,
+check Scrapbook again after service resumes before retrying. A queued save
+can finish after a lost reply. There is no local fallback or sync.
+
+**Turn it off.** Ctrl-C stops the client. To cut off the token, reopen the
+operator database tunnel, list connections, set `CONNECTION` to the chosen ID
+and revoke it. Other connections and browser sign-in stay active.
+Close the database tunnel when finished.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection list "$DEST"
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection revoke "$DEST" "$CONNECTION"
+```
+
+**Replace a token.** Stop the client, create a new connection, repeat
+`--configure-hosted` and restart with `--hosted`. Check a note, then revoke
+the old ID. If the old token may have leaked, revoke it first. Close the
+database tunnel after administration.
+
+## Operate the worker
+
+The worker owns all model calls and reading downloads. Both services require
+their own database password and exactly one transport. Use
+`JOURNAL_DB_HOST` for the private Railway PostgreSQL hostname on port 5432,
+or `JOURNAL_SOCKET` for a private socket directory. The database name is
+`journal`. Web binds to `PORT` on Railway and loopback port 8787 by default
+with a socket. Keep provider, importer and migrator credentials off web.
+Use the pinned v1 language release. The seed override is for disposable
+socket checks.
+
+* With `JOURNAL_MODELS` absent or `off`, remove both provider keys. Only
+  enable accounts created with `--synthetic`. This mode runs the local
+  demo tutor and can save scripted grades. Even one enabled real account
+  makes the worker refuse to run. The web health endpoint alone cannot
+  detect this condition.
+* Before the first live trial, review saved material and outstanding work
+  in **every enabled account** with the owner. Include unfinished imports,
+  word requests and background Practice preparation. Check provider spending
+  controls before entering either key. For a dedicated trial key, check
+  [OpenAI hard limit enforcement](https://developers.openai.com/api/docs/guides/spend-limits)
+  and set an [OpenRouter key credit limit](https://openrouter.ai/docs/api_reference/authentication)
+  without automatic reset. An alert alone allows further calls. If enforcement
+  is unavailable, agree on how to cap spending before proceeding. Allow for
+  calls already underway and delays in reporting and enforcement.
+* Before real use, stop all demo workers. Set `JOURNAL_MODELS=live`,
+  `OPENAI_API_KEY` and `OPENROUTER_API_KEY` together on **worker only**.
+  Leave `JOURNAL_DEMO` unset. See [the local model choices](../RUNBOOK.md#switch-contextual-lookups-or-casual-chat).
+  The same clients construct model requests. Tracing is disabled. Starting
+  a worker or enabling a learner can immediately send pending work, images,
+  reading context and practice evidence to providers. Verify consent and
+  billing limits before enabling. Confirm worker startup. Keep synthetic
+  accounts disabled on the owner's live service.
+* For a separate synthetic trial, use a synthetic account for the first
+  sign-in and save. Scripted cards and grades persist.
+  An empty Practice deck can still have cards prepared in advance. For
+  the live check, choose an account with no cards in `practice_cards` and
+  no ready cards in `curation_preparations`. Check for selected work there
+  too. Saving a word does not guarantee an immediate exercise. If Practice
+  says **No practice ready yet**, ask Tutor directly, for example “Please
+  queue typed recall for 迫不及待 in Practice.” A practice request
+  [starts selection](../journal.ts) without waiting for the
+  [quiet period](../curation-worker.ts). Once preparation finishes, choose
+  **Check again**. Check provider usage and the account’s Model activity
+  where available. Verify card preparation and grading separately. An
+  [accepted typed answer](../journal.ts) earns immediate rule credit.
+  To exercise model feedback on a synthetic card, submit a plausible
+  alternative outside the accepted forms and check the recorded grade
+  source and feedback call. Background comparisons can run independently.
+* To stop provider traffic, stop every worker and suspend web intake.
+  Calls already dispatched may have reached providers. Preserve the queue.
+  Restart in live mode to resume. To run a demo again, first disable all
+  real accounts. Keep the same database and access mappings intact.
+
+Enable restart-on-failure supervision. Check both service logs for the
+ready messages and verify an authenticated read and save. Web `/health`
+reports web liveness only. A database connection failure can deliberately
+stop the worker. Confirm recovery with a saved item and a Practice action.
+Keep access logs, SQL parameters and request tracing off. Monitor memory,
+volume use and oldest outstanding request age using aggregate values.
+See [capacity](../design/hosted-service.md#capacity) before adding people.
+
+## Alternative private Linux host
+
+Use the same Node and build steps on the target platform. Copy the entire
+release directory to `/opt/journal`, retaining its relative layout. Create
+unprivileged service accounts `journal-web` and `journal-run-worker`.
+Create the empty UTF-8 `journal` database in PostgreSQL 17. From the root of the
+matching operator checkout, run the bootstrap
+once as administrator.
+
+```sh
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -1 -d journal -f - < hosted/storage/bootstrap.sql
+```
+
+Use the four role password commands in the [Railway checklist](RAILWAY.md).
+Configure SCRAM for those roles on the local socket before any general peer
+rule and reload PostgreSQL. In separate root-owned mode 0600 files under
+`/etc/journal` named `web.env`, `run-worker.env`, `migrator.env` and
+`importer.env`, use `JOURNAL_SOCKET=/var/run/postgresql` in place of the
+tunnel or host. Add the corresponding role password, Clerk values and worker
+settings above. Run the asset preparation and migration commands above
+from the operator checkout. Then install the included systemd files
+from the release.
+
+```sh
+cd /opt/journal
+sudo install -m 644 journal@.service /etc/systemd/system/
+sudo install -D -m 644 worker-network.conf /etc/systemd/system/journal@run-worker.service.d/network.conf
+sudo systemctl daemon-reload
+sudo systemctl enable --now journal@run-worker journal@web
+```
+
+Install Caddy on the public host, set `JOURNAL_ORIGIN` for Caddy to match
+web, use the supplied `Caddyfile` and allow public HTTP and HTTPS only for
+the proxy. Verify DNS, TLS, web health and the signed-in smoke checks in
+[the deployment guide](RAILWAY.md#live-checks).

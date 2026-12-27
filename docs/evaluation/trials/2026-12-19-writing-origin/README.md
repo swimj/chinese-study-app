@@ -1,7 +1,7 @@
 # When does an open-writing card need a quotation?
 
 Compare the Daily mix material writer at `fba46ab095452c87846feafa93f1cfa64e5fcb52`
-(v11) with [v12](../../../../spikes/mandarin-journal/situations/practice.ts).
+(v11) with [v12](../../../../situations/practice.ts).
 The [replay](compare.mjs) starts at the writer with synthetic encounters and
 fixed teaching intentions. It opens no journal.
 
@@ -32,12 +32,12 @@ documented a quotation under v8.
 
 From the repository root, keep the script path from this revision.
 In a checkout of each revision with the Journal dependencies installed,
-run the script from `spikes/mandarin-journal`. Use separate output files for
+run the script from the Journal directory. Use separate output files for
 each revision.
 
 ```sh
 script="$PWD/docs/evaluation/trials/2026-12-19-writing-origin/compare.mjs"
-cd spikes/mandarin-journal
+# Switch to the Journal directory of the revision under test.
 node "$script" > requests.jsonl
 ```
 

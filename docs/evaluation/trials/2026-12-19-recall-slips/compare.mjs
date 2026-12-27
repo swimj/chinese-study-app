@@ -1,4 +1,4 @@
-// Run this file from spikes/mandarin-journal in each checkout to compare the actual SDK calls.
+// Run this file from the Journal directory in each checkout to compare the actual SDK calls.
 import { pathToFileURL } from 'node:url';
 
 if (!process.env.OPENAI_API_KEY) throw new Error('Set OPENAI_API_KEY for this paid trial');

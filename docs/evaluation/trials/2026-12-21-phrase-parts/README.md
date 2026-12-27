@@ -2,7 +2,7 @@
 
 ## Expectations written before sampling
 
-Compare the [feedback tutor](../../../../spikes/mandarin-journal/situations/feedback.ts) at `525fe58e` with the candidate. Read the answer in the visible gap first. Look for one specific, useful teaching point, no promise about future cards and unchanged grading. For a part, look for a whole expression the learner needed, used in a short natural cloze in a different situation. Normally it takes the place of the full retry. A second needs separate evidence. Reject a fragment, a reworded version of the same scene or practice on something already done well.
+Compare the [feedback tutor](../../../../situations/feedback.ts) at `525fe58e` with the candidate. Read the answer in the visible gap first. Look for one specific, useful teaching point, no promise about future cards and unchanged grading. For a part, look for a whole expression the learner needed, used in a short natural cloze in a different situation. Normally it takes the place of the full retry. A second needs separate evidence. Reject a fragment, a reworded version of the same scene or practice on something already done well.
 
 The first reference and submission come from the request. The cards, tracked targets, other submissions and practice requests are synthetic.
 
@@ -34,11 +34,11 @@ All three runs agreed on the seven grading decisions. Only **credit** earned cre
 | short, credit | The short retry stayed intact. The natural construction variant earned credit with no callback. |
 | name, name-again, marked | The baseline gave 小雨 “what she was implying” in both hint and translation. The final hint was “the meaning behind the words” and the translation used “they”. Both versions stayed neutral for 小林 and used “she” for 她. |
 
-All four final part proposals chose `focus`. The learner-facing replies made no promises about scheduling. The script stops at validated proposals. [Scripted session tests](../../../../spikes/mandarin-journal/phrase-parts.test.ts) exercise two parts, the gap, restart, independent controls, explicit keep and fallback.
+All four final part proposals chose `focus`. The learner-facing replies made no promises about scheduling. The script stops at validated proposals. [Scripted session tests](../../../../phrase-parts.test.ts) exercise two parts, the gap, restart, independent controls, explicit keep and fallback.
 
 ## Replay
 
-Run the [script](compare.mjs) from each revision's `spikes/mandarin-journal` directory after installing dependencies there. Set `TRIAL_DIR` to this folder's absolute path in the candidate checkout, set `OPENAI_API_KEY` in the environment and choose a fresh output path for each run. Each run requests ten paid responses. It opens no journal.
+Run the [script](compare.mjs) from each revision's Journal directory after installing dependencies there. Set `TRIAL_DIR` to this folder's absolute path in the candidate checkout, set `OPENAI_API_KEY` in the environment and choose a fresh output path for each run. Each run requests ten paid responses. It opens no journal.
 
 ```sh
 JOURNAL_MODEL=gpt-6.2-sol node "$TRIAL_DIR/compare.mjs" > "$OUTPUT"
