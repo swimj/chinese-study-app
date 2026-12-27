@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import type { ReaderSense } from '../reader-catalog.ts';
-import { describeRelease, openSeedRelease, searchWords, type LanguageRelease } from '../reader-language.ts';
+import type { ReaderSense } from '../src/reading/reader-catalog.ts';
+import { describeRelease, openSeedRelease, searchWords, type LanguageRelease } from '../src/reading/reader-language.ts';
 
 export const hostedRelease = {
   id: 'v1', digest: '0a562e35c65f1bb8bd265d5cff41d3b9d5d741b3fe07b19f4b6f970bb863ef31',

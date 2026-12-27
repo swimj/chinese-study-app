@@ -12,7 +12,7 @@ import { demoCuration } from '../demo-curation.ts';
 import { openJournal } from '../journal.ts';
 import type { JournalStorage } from '../journal-storage.ts';
 import { demoTutor } from '../practice.ts';
-import { readerLedger } from '../reader-ledger.ts';
+import { readerLedger } from '../src/reading/reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../record.ts';
 import type { Store } from '../unit.ts';
 import { demo, idle, start, type Backend } from './curation.ts';

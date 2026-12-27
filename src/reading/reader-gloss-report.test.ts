@@ -7,8 +7,8 @@ import { openReaderCatalog } from './reader-catalog.ts';
 import { glossReport, metGlosses, reviewGlosses } from './reader-gloss-report.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { readerLedger } from './reader-ledger.ts';
-import { setDecisionKey } from './test/decision-client.ts';
-import { writeReleaseFixture } from './test/reader-release-fixture.ts';
+import { setDecisionKey } from '../../test/decision-client.ts';
+import { writeReleaseFixture } from '../../test/reader-release-fixture.ts';
 
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'glosses-'));

@@ -9,13 +9,13 @@ import { buildFixture } from '../../fixture.ts';
 import { activityStep, createActivity } from '../../activity.ts';
 import { devNotes } from '../../dev-notes.ts';
 import { beginRecallShadow, recallShadowJob } from '../../recall-shadow-activity.ts';
-import { openReaderCatalog } from '../../reader-catalog.ts';
-import { readerLedger } from '../../reader-ledger.ts';
+import { openReaderCatalog } from '../../src/reading/reader-catalog.ts';
+import { readerLedger } from '../../src/reading/reader-ledger.ts';
 import { confirmDisplay, syncTeaching } from '../../teaching-events.ts';
-import { readingSource } from '../../reading.ts';
+import { readingSource } from '../../src/reading/reading.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../../record.ts';
 import { openJournal, readJournal, type State } from '../../journal.ts';
-import { openLanguageRelease } from '../../reader-language-release.ts';
+import { openLanguageRelease } from '../../src/reading/reader-language-release.ts';
 import { seal, sha256 } from '../source/manifest.ts';
 import { image } from './fixture.ts';
 

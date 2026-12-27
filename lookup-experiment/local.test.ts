@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { returnReadings } from '../test/reader-lookup.ts';
-import { createReaderCatalog } from '../reader-catalog.ts';
-import { loadDictionary, lookupLocal, type LookupInput } from '../reader-dictionary.ts';
+import { createReaderCatalog } from '../src/reading/reader-catalog.ts';
+import { loadDictionary, lookupLocal, type LookupInput } from '../src/reading/reader-dictionary.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'journal-lookup-'));
 after(() => rmSync(directory, { recursive: true, force: true }));

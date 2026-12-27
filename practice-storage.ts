@@ -1,5 +1,5 @@
 import { isUnit, type Store } from './unit.ts';
-import { JournalConflict } from './annotations.ts';
+import { JournalConflict } from './src/reading/annotations.ts';
 import type { State } from './journal.ts';
 
 type Attempt = State['attempts'][number];

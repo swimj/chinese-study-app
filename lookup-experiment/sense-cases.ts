@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { createReaderCatalog } from '../reader-catalog.ts';
+import { createReaderCatalog } from '../src/reading/reader-catalog.ts';
 
 const catalog = createReaderCatalog(JSON.parse(readFileSync(new URL('./sense-catalog.sample.json', import.meta.url), 'utf8')));
 // Editorial, context-free reminders. Each spelling gets the same first card in every passage.

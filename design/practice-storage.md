@@ -57,5 +57,5 @@ leaves the exercise unassigned.
 Validate a conditional read against the same snapshot that supplies its response.
 Admission and practice eligibility depend on events, judgments, relevant target writes,
 the learner’s zone, due dates and lookup-ledger changes. The
-[`readingEvidence` cache](../lookup-encounters.ts) checks the lookup directory’s
+[`readingEvidence` cache](../src/reading/lookup-encounters.ts) checks the lookup directory’s
 modification time locally and the working set’s lookup revision on the hosted service.

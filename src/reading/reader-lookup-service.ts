@@ -1,24 +1,24 @@
-import { catalogReading } from './practice-reading.ts';
-import { demoPracticeLookup } from './demo-practice-lookup.ts';
-import { activityStep } from './activity.ts';
+import { catalogReading } from '../../practice-reading.ts';
+import { demoPracticeLookup } from '../../demo-practice-lookup.ts';
+import { activityStep } from '../../activity.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { runModel } from './lookup-experiment/models.ts';
-import type { DecisionPresentation } from './lookup-experiment/decision-questions.ts';
-import { readProviderMetadata } from './provider-metadata.ts';
-import { characterLookup, passageLookups } from './public/reader-lookup.js';
+import { runModel } from '../../lookup-experiment/models.ts';
+import type { DecisionPresentation } from '../../lookup-experiment/decision-questions.ts';
+import { readProviderMetadata } from '../../provider-metadata.ts';
+import { characterLookup, passageLookups } from '../../public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { openSeedRelease, type LanguageRelease } from './reader-language.ts';
-import type { RecallLexicon } from './recall-typo.ts';
+import type { RecallLexicon } from '../../recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
 import { insideBounds, type TextLookupSource } from './reader-lookup-input.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
 import { decideReaderCard, readerDecisionPolicy, type ReaderCardCall } from './reader-decision.ts';
 
-const dictionarySample = fileURLToPath(new URL('./lookup-experiment/reader-dictionary.sample.u8', import.meta.url));
-const catalogFile = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
+const dictionarySample = fileURLToPath(new URL('../../lookup-experiment/reader-dictionary.sample.u8', import.meta.url));
+const catalogFile = new URL('../../lookup-experiment/sense-catalog.sample.json', import.meta.url);
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 
 const routerPrompt = z.object({ messages: z.array(z.object({ role: z.string(), content: z.string() })) });

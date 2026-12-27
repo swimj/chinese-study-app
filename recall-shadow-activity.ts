@@ -1,6 +1,6 @@
 import { isUnit, type Store, type Unit } from './unit.ts';
 import type { RecallShadowResult } from './recall-shadow-provider.ts';
-import { recallShadowPolicy } from './decision-policy.ts';
+import { recallShadowPolicy } from './src/reading/decision-policy.ts';
 import { hasRecord } from './record.ts';
 
 export const recallShadowJob = 'Typed recall shadow';

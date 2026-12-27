@@ -6,8 +6,8 @@ import { decisionRelease, openReaderCatalog, type ReaderCatalogStore } from './r
 import { openLanguageRelease } from './reader-language-release.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { runReaderModel } from './reader-model.ts';
-import { plainEnglish } from './situations/core.ts';
-import { reportPath, saveReport } from './private-report.ts';
+import { plainEnglish } from '../../situations/core.ts';
+import { reportPath, saveReport } from '../../private-report.ts';
 
 export function metGlosses(db: string, catalog: ReaderCatalogStore) {
   const ids = new Map<string, ReturnType<typeof decisionRelease>>();

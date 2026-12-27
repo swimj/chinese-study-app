@@ -6,8 +6,8 @@ import { z } from 'zod';
 import type { ReaderSense, WordEntry } from './reader-catalog.ts';
 import type { Dictionary } from './reader-dictionary.ts';
 
-export const defaultRoot = fileURLToPath(new URL('./language-assets/', import.meta.url));
-const seedSample = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
+export const defaultRoot = fileURLToPath(new URL('../../language-assets/', import.meta.url));
+const seedSample = new URL('../../lookup-experiment/sense-catalog.sample.json', import.meta.url);
 const releaseId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const filePin = z.object({ path: z.string().min(1), sha256: digest });

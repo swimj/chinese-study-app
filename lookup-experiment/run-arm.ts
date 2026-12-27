@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { reasoningEfforts } from '../reader-model.ts';
+import { reasoningEfforts } from '../src/reading/reader-model.ts';
 import { runLookupCases } from './run.ts';
 import { runSenseCases } from './sense-run.ts';
 

@@ -24,6 +24,7 @@ Use browser tests only for browser behavior or wiring you can't verify another w
 
 ## Where to work
 
+- [src/reading/](src/reading/) holds readings, imports, lookups, the dictionary and their tests.
 - The root holds the TypeScript server, learning rules, local storage and most Node tests.
   [ARCHITECTURE.md](ARCHITECTURE.md) traces lookups, tutor turns and practice.
 - [public/](public/) holds the browser UI. [extension/](extension/) imports readings from Chrome.

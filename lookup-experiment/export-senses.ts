@@ -2,8 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { senseCases } from './sense-cases.ts';
-import type { LookupAnswer } from '../reader-dictionary.ts';
-import type { ReaderOccurrence } from '../reader-sense.ts';
+import type { LookupAnswer } from '../src/reading/reader-dictionary.ts';
+import type { ReaderOccurrence } from '../src/reading/reader-sense.ts';
 
 type Trial = {
   id: string; occurrence: ReaderOccurrence; arm: string; model: string; elapsedMs: number;

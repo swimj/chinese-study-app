@@ -8,7 +8,7 @@ Words, expressions and sentence constructions share one table, `targets`. Each r
 
 **The journal saves the evidence and calculates what is due.** Suppose you learn **报备** on Monday under the schedule with one-day and three-day intervals. The lesson records the assigned schedule. If you recall the word correctly on Tuesday, the journal records the answer and its grade. When you return on Thursday, practice reads that history and calculates that the next scheduled recall is Friday. The tutor can supply a fresh cue or judge a plausible answer. The date comes from the recorded lesson, grades and scheduling rules. Separately, the journal saves the current deck and pending cards so you can resume an unfinished session. [Priority](priority.ts) · [Recall schedules](lifecycle.ts) · [Session storage](design/practice-storage.md)
 
-**Some practice belongs to an encounter or exercise.** If you write a question using both **可不可以** and **吗**, the tutor can give you another sentence to repair. The journal links that revision and its result to your original answer. That exercise alone creates no ongoing target for “forming yes/no questions.” Likewise, a lookup can remain evidence about one sense. A [curation opportunity](design/practice-curation.md) groups evidence for one intention and links its revisions across comparisons. One spelling may support multiple intentions. [Sentence revision example](revision-callback.test.ts) · [Lookup encounters](lookup-encounters.ts)
+**Some practice belongs to an encounter or exercise.** If you write a question using both **可不可以** and **吗**, the tutor can give you another sentence to repair. The journal links that revision and its result to your original answer. That exercise alone creates no ongoing target for “forming yes/no questions.” Likewise, a lookup can remain evidence about one sense. A [curation opportunity](design/practice-curation.md) groups evidence for one intention and links its revisions across comparisons. One spelling may support multiple intentions. [Sentence revision example](revision-callback.test.ts) · [Lookup encounters](src/reading/lookup-encounters.ts)
 
 ## Walkthroughs
 
@@ -64,7 +64,7 @@ Learning events, judgments, [practice requests](practice-requests.ts), curation 
 | --- | --- |
 | [storage.ts](storage.ts) | On opening an existing live journal, and on `journal:backup`, SQLite's online backup API takes a consistent database snapshot including committed WAL changes. The live backup directory keeps the newest 30 snapshots. `journal:copy-live` also copies the database. All SQLite tables, including learning evidence and model activity, travel with it. |
 | [attachments.ts](attachments.ts) | `POST /api/attachments` saves a JPEG under `<db>.attachments/<sha256>.jpg`. A message or event stores its attachment ID. `GET /api/attachments/<id>` resolves the bytes. |
-| [reader-ledger.ts](reader-ledger.ts) and [reader-catalog.ts](reader-catalog.ts) | `<db>.lookups/` holds lookup decisions and flags. `<db>.catalog.json` holds the journal's changes to the word catalog and growth receipts. Its `.bak`, when present, is the previous catalog file. The selected language release supplies separate base assets. |
+| [reader-ledger.ts](src/reading/reader-ledger.ts) and [reader-catalog.ts](src/reading/reader-catalog.ts) | `<db>.lookups/` holds lookup decisions and flags. `<db>.catalog.json` holds the journal's changes to the word catalog and growth receipts. Its `.bak`, when present, is the previous catalog file. The selected language release supplies separate base assets. |
 
 The automatic snapshots and the copy command cover SQLite alone. To recover the screenshots, lookup history and learned catalog as well, preserve matching sidecars alongside the database while the journal is stopped. The runbook gives the file set and restore procedure. [Matching database and sidecars](RUNBOOK.md#select-install-or-roll-back-a-language-release) · [Restoring the journal](RUNBOOK.md#restore-the-live-journal)
 
@@ -75,7 +75,7 @@ To follow the cost or latency of a lookup, open **Scrapbook → Developer tools 
 ```mermaid
 flowchart TD
     A["server.ts or journal.ts<br/>activity.action"] --> S["activity.ts<br/>activity_spans"]
-    P["agent-activity.ts · SDK runs and tools<br/>reader-decision.ts / reader-model.ts · calls"] --> S
+    P["agent-activity.ts · SDK runs and tools<br/>src/reading/reader-decision.ts / src/reading/reader-model.ts · calls"] --> S
     A --> L["activity_links<br/>job kind + reference"]
     L --> B["activity.background<br/>worker job and child spans"]
     B --> S
@@ -87,7 +87,7 @@ Spans record operation, foreground or background phase, timing and outcome. Each
 
 ## Read-check evidence
 
-A lookup sense can qualify for a read check with lookups in two distinct sources. Each reading, practice card, or Tutor or Talk message with a lookup contributes one source for that sense. Two messages in one conversation can qualify a sense. Re-tapping the same sense in the same message still contributes one source. [Source counts](lookup-encounters.ts) · [Read checks in Daily mix](design/architecture/practice.md#read-checks-and-open-work)
+A lookup sense can qualify for a read check with lookups in two distinct sources. Each reading, practice card, or Tutor or Talk message with a lookup contributes one source for that sense. Two messages in one conversation can qualify a sense. Re-tapping the same sense in the same message still contributes one source. [Source counts](src/reading/lookup-encounters.ts) · [Read checks in Daily mix](design/architecture/practice.md#read-checks-and-open-work)
 
 ## Open questions
 
@@ -97,7 +97,7 @@ Suppose the learner asks why a word appeared as a read check last week and is du
 
 ```mermaid
 flowchart LR
-    A["lookup-encounters.ts<br/>form, sense and source"] -.-> V["Proposed per-word view"]
+    A["src/reading/lookup-encounters.ts<br/>form, sense and source"] -.-> V["Proposed per-word view"]
     B["admission.ts / lookup-admission.ts<br/>grants and withdrawals"] -.-> V
     C["priority.ts / lifecycle.ts / contrast.ts<br/>target, due date and confusion pair"] -.-> V
     D["read-checks.ts<br/>recognition and return windows"] -.-> V
@@ -105,7 +105,7 @@ flowchart LR
     F["curation-history.ts / teaching-events.ts<br/>intention, decision and teaching"] -.-> V
 ```
 
-The design choice is what to group. `targets.form` identifies a spelling and a catalog sense can identify one reading and meaning. A lookup can exist before there is a target row. Attempts and their judgments join by submission/event ID, and a particular follow-up may belong to a card rather than to the word as a whole. Some read checks preserve a meaning and example without a stable sense ID. Should the learner see one timeline per spelling with sense-specific entries, or a separate review unit for each sense? How should the view present evidence whose sense cannot be recovered? [Practice history by form](practice.ts) · [Lookup encounter identity](lookup-encounters.ts) · [Read-check payload](read-checks.ts) · [Pieces, targets and opportunities](MODEL.md#the-learning-record)
+The design choice is what to group. `targets.form` identifies a spelling and a catalog sense can identify one reading and meaning. A lookup can exist before there is a target row. Attempts and their judgments join by submission/event ID, and a particular follow-up may belong to a card rather than to the word as a whole. Some read checks preserve a meaning and example without a stable sense ID. Should the learner see one timeline per spelling with sense-specific entries, or a separate review unit for each sense? How should the view present evidence whose sense cannot be recovered? [Practice history by form](practice.ts) · [Lookup encounter identity](src/reading/lookup-encounters.ts) · [Read-check payload](read-checks.ts) · [Pieces, targets and opportunities](MODEL.md#the-learning-record)
 
 ### When should the read-check cap reset?
 

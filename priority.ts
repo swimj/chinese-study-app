@@ -19,7 +19,7 @@
 // A saved word waits to be taught once a relevance judgment admits it (admission.ts).
 import { correctionNotice } from './external-triage.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
-import type { ReadingSense } from './lookup-encounters.ts';
+import type { ReadingSense } from './src/reading/lookup-encounters.ts';
 import { answerContrast, competingForm, contrastsFrom, type ComparisonRecall, type Contrast } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';

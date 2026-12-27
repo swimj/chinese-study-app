@@ -32,7 +32,7 @@ answers. The real Journal validates and serves both under 从外看.
    belong to, so the draft passes without a rewrite.
 
 The [edge probes](../target-boundaries.test.ts) show why segmentation alone
-cannot settle this. The [reader](../reader-match.ts) with the v1 lexicon
+cannot settle this. The [reader](../src/reading/reader-match.ts) with the v1 lexicon
 misses the cut and flags valid components of 北京大学. Adding 看不出来 to
 a test lexicon exposes the overlap. Clear edges alone cannot establish meaning.
 
@@ -69,5 +69,5 @@ shows a notice at creation followed by a save.
 | [External triage](../situations/external-triage.ts) → [correction](../external-triage.ts) · noticed | Cite a natural replacement for an attributable slip. | Unique, trimmed, single-line Han-containing forms ≤40. Distinct flawed text quoted in one learner line, gloss and explanation required. |
 | [Word intake](../situations/word-intake.ts) → [`finishWord`](../word-intake.ts) · saved | Direct input, [Home](../situations/capture.ts) or external word routing. Preserve fixed expressions and clarify uncertain boundaries. | Home checks a source substring and Han (≤320). External words must match a supplied form or learner text. Ready titles contain Han and appear in their examples. Changing or splitting the initial title requires clarification. Reuse can skip generation. |
 | [Tutor stash](../situations/ask.ts) and existing Word pieces → [`syncTargets`](../journal.ts) · saved | Explicit save of the intended expression and sense. Existing titles also sync on upgrade. | [`checkAction`](../situations/core.ts) requires nonblank title and detail. Sync takes every Word title, including intake, independently of practice admission. |
-| [Lookup admission](../lookup-admission.ts), including [reruns](../admission-rerun.ts) · lookup | [Context lookup](../lookup-experiment/models.ts) seeks the smallest natural unit covering a tap but preserves exact selections even across boundaries. [Admission](../situations/admit.ts) judges usefulness. | [Reader](../reader-lookup-service.ts) checks occurrence or exact selection. Two gestures per form and sense qualify for review. Only an affirmative decision on the supplied form writes it. |
+| [Lookup admission](../lookup-admission.ts), including [reruns](../admission-rerun.ts) · lookup | [Context lookup](../lookup-experiment/models.ts) seeks the smallest natural unit covering a tap but preserves exact selections even across boundaries. [Admission](../situations/admit.ts) judges usefulness. | [Reader](../src/reading/reader-lookup-service.ts) checks occurrence or exact selection. Two gestures per form and sense qualify for review. Only an affirmative decision on the supplied form writes it. |
 | [Hosted import](../hosted-import.ts) · imported | Copy studied or stashed vocabulary. No model. | Export schema requires nonempty `hanzi`. No linguistic check. |

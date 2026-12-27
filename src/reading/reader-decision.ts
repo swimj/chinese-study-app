@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { activityStep, recordProviderUsage } from './activity.ts';
-import { runNativeDecision, type DecisionResult } from './lookup-experiment/decision-provider.ts';
-import { senseQuestion, type CardLabel, type DecisionPresentation } from './lookup-experiment/decision-questions.ts';
-import { readProviderMetadata } from './provider-metadata.ts';
+import { activityStep, recordProviderUsage } from '../../activity.ts';
+import { runNativeDecision, type DecisionResult } from '../../lookup-experiment/decision-provider.ts';
+import { senseQuestion, type CardLabel, type DecisionPresentation } from '../../lookup-experiment/decision-questions.ts';
+import { readProviderMetadata } from '../../provider-metadata.ts';
 import { traceContext } from './lookup-trace.ts';
 import { readerDecisionPolicy } from './decision-policy.ts';
 

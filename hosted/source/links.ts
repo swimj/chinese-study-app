@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { readingNotes, resolveAnchor } from '../../annotations.ts';
+import { readingNotes, resolveAnchor } from '../../src/reading/annotations.ts';
 import type { State, TutorDelivery } from '../../journal.ts';
-import { resolveLookupRange } from '../../reader-lookup-input.ts';
-import { documentsFor, resolveReadingReference } from '../../reading.ts';
+import { resolveLookupRange } from '../../src/reading/reader-lookup-input.ts';
+import { documentsFor, resolveReadingReference } from '../../src/reading/reading.ts';
 import type { RecordedEvent } from '../../record.ts';
 import { requireSource, SourceError } from './errors.ts';
 import { sha256 } from './manifest.ts';

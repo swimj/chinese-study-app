@@ -29,7 +29,7 @@
     "test:scenarios": "node --test --test-concurrency=3 scenarios/*.test.mjs",
     "test:browser": "playwright test",
     "benchmark:browser": "playwright test --config playwright.benchmark.config.mjs",
-    "test": "node --test *.test.ts *.test.mjs lookup-experiment/*.test.ts experiments/*.test.ts",
+    "test": "node --test *.test.ts *.test.mjs 'src/**/*.test.ts' 'src/**/*.test.mjs' lookup-experiment/*.test.ts experiments/*.test.ts",
     "lookup:eval": "node lookup-experiment/run.ts",
     "journal:priority": "node priority-report.ts",
     "journal:rejudge": "node --env-file-if-exists=.env.keys --env-file-if-exists=.env admission-rerun.ts",

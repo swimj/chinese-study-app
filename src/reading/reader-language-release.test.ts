@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { openLanguageRelease } from './reader-language-release.ts';
-import { writeReleaseFixture } from './test/reader-release-fixture.ts';
+import { writeReleaseFixture } from '../../test/reader-release-fixture.ts';
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 

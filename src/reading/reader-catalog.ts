@@ -1,7 +1,7 @@
-import type { JournalStorage } from './journal-storage.ts';
+import type { JournalStorage } from '../../journal-storage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { isUnit, type Store, openLocal, beginWrite, commitWrite, rollbackWrite } from './unit.ts';
+import { isUnit, type Store, openLocal, beginWrite, commitWrite, rollbackWrite } from '../../unit.ts';
 import { z } from 'zod';
 import { openSeedRelease, type HistoricalSense, type LanguageRelease } from './reader-language.ts';
 
@@ -178,7 +178,7 @@ type CatalogCommit = {
 export type ReceiptObserver = (db: Store, receipt: GrowthReceipt) => void;
 
 function seedEntries(release: LanguageRelease) {
-  const seedFile = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
+  const seedFile = new URL('../../lookup-experiment/sense-catalog.sample.json', import.meta.url);
   return release.generated ? [] : entriesSchema.parse(JSON.parse(readFileSync(seedFile, 'utf8')));
 }
 

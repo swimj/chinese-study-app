@@ -1,4 +1,4 @@
-import { LookupModelError } from '../reader-model.ts';
+import { LookupModelError } from '../src/reading/reader-model.ts';
 
 export async function recordAttempt<T>(call: () => Promise<T>) {
   try {

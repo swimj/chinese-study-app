@@ -3,10 +3,10 @@ import { appendFileSync, closeSync, openSync, readFileSync, unlinkSync, writeFil
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { createReaderCatalog } from '../reader-catalog.ts';
-import { readerDecisionPolicy } from '../reader-decision.ts';
-import { validFocus } from '../reader-lookup-input.ts';
-import { createLookupService } from '../reader-lookup-service.ts';
+import { createReaderCatalog } from '../src/reading/reader-catalog.ts';
+import { readerDecisionPolicy } from '../src/reading/reader-decision.ts';
+import { validFocus } from '../src/reading/reader-lookup-input.ts';
+import { createLookupService } from '../src/reading/reader-lookup-service.ts';
 import { presentationFlags, readPresentation } from './decision-presentation-args.ts';
 
 const { positionals: [output, ...extra], values, tokens } = parseArgs({ allowPositionals: true, tokens: true,
@@ -89,8 +89,8 @@ const jobs = taps.flatMap(tap => arms.map(arm => ({ tap, arm })));
 
 // Preserve completed attempts (including timeouts) only for exactly the same
 // fixtures, policy and implementation. A repeat measurement uses a new filename.
-const protocol = ['catalog-pilot-run.ts', 'decision-provider.ts', 'decision-questions.ts', '../reader-decision.ts',
-  '../reader-lookup-service.ts', '../reader-dictionary.ts', '../reader-catalog.ts', '../cc-cedict.ts'];
+const protocol = ['catalog-pilot-run.ts', 'decision-provider.ts', 'decision-questions.ts', '../src/reading/reader-decision.ts',
+  '../src/reading/reader-lookup-service.ts', '../src/reading/reader-dictionary.ts', '../src/reading/reader-catalog.ts', '../src/reading/cc-cedict.ts'];
 const runHash = sha(JSON.stringify([...Object.values(input), read(dictionary), readerDecisionPolicy, presentation,
   ...protocol.map(file => sha(read(here(file))))]));
 const key = (tapId: string, arm: string) => JSON.stringify([tapId, arm]);

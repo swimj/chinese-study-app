@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { readerDecisionPolicy } from '../reader-decision.ts';
+import { readerDecisionPolicy } from '../src/reading/reader-decision.ts';
 import { decisionCases, missingSenseCases } from './decision-cases.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
 import { readPresentation } from './decision-presentation-args.ts';

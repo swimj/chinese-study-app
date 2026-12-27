@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { journalOrigin, permissionFor, sendReading } from './extension/journal.js';
+import { journalOrigin, permissionFor, sendReading } from '../../extension/journal.js';
 
 const origin = 'https://mini.tailnet.ts.net';
 const hosted = 'https://reader.up.railway.app';
@@ -15,7 +15,7 @@ const reading = {
 };
 
 test('pairing requests just the chosen HTTPS host for Railway, custom domains and Tailscale', () => {
-  const manifest = JSON.parse(readFileSync(new URL('./extension/manifest.json', import.meta.url)));
+  const manifest = JSON.parse(readFileSync(new URL('../../extension/manifest.json', import.meta.url)));
   assert.equal(manifest.host_permissions, undefined);
   assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
   for (const address of [origin, hosted, 'https://journal.example.org', 'https://journal.xn--p1ai']) {

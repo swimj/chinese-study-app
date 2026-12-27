@@ -1,7 +1,7 @@
 // Operator checkout only. Convert the verified local release once per
 // database. A repeated migration verifies the same immutable version.
 import type { Pool } from 'pg';
-import { compiledLanguage } from '../reader-language-release.ts';
+import { compiledLanguage } from '../src/reading/reader-language-release.ts';
 import { hostedManifest, loadEntries, verifyEntries } from './language.ts';
 import { transaction } from './storage/transaction.ts';
 

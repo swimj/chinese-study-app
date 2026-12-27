@@ -6,8 +6,8 @@ import test from 'node:test';
 import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { createLookupService } from './reader-lookup-service.ts';
-import { decisionResponse, stubDecision } from './test/decision-client.ts';
-import { skipWithoutV1 } from './test/reader-release-fixture.ts';
+import { decisionResponse, stubDecision } from '../../test/decision-client.ts';
+import { skipWithoutV1 } from '../../test/reader-release-fixture.ts';
 
 test('v1 lookup segments both compounds, checks catalog cards and sends a lex-only tap directly to context', { skip: skipWithoutV1 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'reader-generated-lookup-'));

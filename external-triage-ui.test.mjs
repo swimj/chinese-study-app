@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Window } from 'happy-dom';
-import { initialReading } from './reading.ts';
+import { initialReading } from './src/reading/reading.ts';
 
 const noteId = 'external-note';
 const wordId = 'saved-word';

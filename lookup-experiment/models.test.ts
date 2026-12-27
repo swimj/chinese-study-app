@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { LookupModelError, lookupPrompt, modelIds, runModel, type LookupInput } from './models.ts';
-import { selectReaderSense } from '../reader-sense.ts';
+import { selectReaderSense } from '../src/reading/reader-sense.ts';
 import { senseCases } from './sense-cases.ts';
 
 const tap: LookupInput = { kind: 'tap', text: '快走，后来他走进了车站。', start: 6, end: 7 };

@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { selectReaderSense } from '../reader-sense.ts';
-import { type OpenRouterArm, type Trace } from '../reader-model.ts';
+import { selectReaderSense } from '../src/reading/reader-sense.ts';
+import { type OpenRouterArm, type Trace } from '../src/reading/reader-model.ts';
 import { runModel } from './models.ts';
 import { senseCases } from './sense-cases.ts';
 import { recordAttempt, stopAfterError } from './trial.ts';

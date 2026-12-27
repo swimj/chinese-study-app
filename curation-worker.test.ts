@@ -21,7 +21,7 @@ import { diagnostics } from './diagnostics.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal, practicePriorities } from './journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { promptVersions, situations } from './situations/index.ts';

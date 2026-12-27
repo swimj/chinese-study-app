@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { readerDecisionPolicy } from '../reader-decision.ts';
+import { readerDecisionPolicy } from '../src/reading/reader-decision.ts';
 import { printSelectorReport } from './decision-metrics.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
 import { decisionArms, decisionKeyName, isComparisonArm, type DecisionArm, runDecision } from './decision-provider.ts';

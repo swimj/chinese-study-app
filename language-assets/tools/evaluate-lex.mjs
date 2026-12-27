@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadDictionary, lookupLocal, withCatalogForms } from '../../reader-dictionary.ts';
+import { loadDictionary, lookupLocal, withCatalogForms } from '../../src/reading/reader-dictionary.ts';
 import { assetRoot, cacheRoot, journalRoot } from './paths.mjs';
 
 const readCached = name => readFileSync(join(cacheRoot, name), 'utf8');
@@ -97,7 +97,7 @@ function testControls(dict) {
 }
 const baseAnswers = taps.map(tap => answer(baseline,tap));
 const base = summarize(baseAnswers);
-const hashes={matcher:sha(readJournal('reader-dictionary.ts')),scorer:sha(readFileSync(join(assetRoot, 'tools/evaluate-lex.mjs'))),raw:sha(textOf('raw.tsv')),gold:sha(textOf('segmented.txt')),sourceDescriptions:sha(textOf('batches.json')),
+const hashes={matcher:sha(readJournal('src/reading/reader-dictionary.ts')),scorer:sha(readFileSync(join(assetRoot, 'tools/evaluate-lex.mjs'))),raw:sha(textOf('raw.tsv')),gold:sha(textOf('segmented.txt')),sourceDescriptions:sha(textOf('batches.json')),
   dictionary:sha(readJournal('lookup-experiment/reader-dictionary.sample.u8')),seed:sha(readJournal('lookup-experiment/sense-catalog.sample.json'))};
 if (process.argv[2]==='--baseline') {
   console.log(JSON.stringify({input:hashes,counts:base.all,controls:testControls(baseline)},null,2));

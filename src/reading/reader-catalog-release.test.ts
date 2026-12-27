@@ -6,7 +6,7 @@ import test from 'node:test';
 import { openReaderCatalog, type GrowthReceipt, type WordEntry } from './reader-catalog.ts';
 import { processReaderDecision, type GrowthDecision } from './reader-growth.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
-import { skipWithoutV1, writeReleaseFixture } from './test/reader-release-fixture.ts';
+import { skipWithoutV1, writeReleaseFixture } from '../../test/reader-release-fixture.ts';
 
 test('seed learned senses and receipts survive a fetched v1 → seed → v1 round trip', { skip: skipWithoutV1 }, t => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-v1-round-trip-'));
@@ -25,7 +25,7 @@ test('seed learned senses and receipts survive a fetched v1 → seed → v1 roun
   t.after(() => v1.close());
   assert.equal(v1.identity.id, 'v1');
   const base = v1.generated!;
-  const readings: WordEntry[] = JSON.parse(readFileSync(new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url), 'utf8'));
+  const readings: WordEntry[] = JSON.parse(readFileSync(new URL('../../lookup-experiment/sense-catalog.sample.json', import.meta.url), 'utf8'));
   for (const reading of readings) {
     for (const sense of reading.senses) assert.equal(base.senseById(sense.senseId)?.wordId, reading.wordId);
   }

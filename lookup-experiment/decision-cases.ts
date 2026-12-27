@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { createReaderCatalog, type ReaderSense } from '../reader-catalog.ts';
-import type { ReaderOccurrence } from '../reader-sense.ts';
+import { createReaderCatalog, type ReaderSense } from '../src/reading/reader-catalog.ts';
+import type { ReaderOccurrence } from '../src/reading/reader-sense.ts';
 import { cases as lookupCases } from './cases.ts';
 import { senseCases } from './sense-cases.ts';
 

@@ -3,7 +3,7 @@ import { appendLookupAdmission, lookupAdmissions } from './evidence-storage.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Store } from './unit.ts';
 import { isAdmission, withEncounterEvidence, type AdmissionBody, type AdmissionDecision } from './admission.ts';
-import { distinctLookupSources, type LookupEncounter } from './lookup-encounters.ts';
+import { distinctLookupSources, type LookupEncounter } from './src/reading/lookup-encounters.ts';
 import { upsertTarget, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
 
 export const MIN_LOOKUPS = 2;

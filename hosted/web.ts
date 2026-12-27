@@ -7,7 +7,7 @@ import type { Socket } from 'node:net';
 import { assetFor, operatorOnly } from '../assets.ts';
 import { journalResponse, jsonBodyLimit, jsonTooLarge } from '../http-response.ts';
 import type { PoolClient } from 'pg';
-import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../extension-import.ts';
+import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../src/reading/extension-import.ts';
 import { learningMomentPath, learningMomentRequest } from '../external-learning-moment.ts';
 import { authenticate, authenticateConnection, InvalidToken } from './auth.ts';
 import { browserConfig, start, webAddress } from './config.ts';

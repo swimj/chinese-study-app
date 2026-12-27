@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { catalogReading } from './practice-reading.ts';
-import type { Dictionary } from './reader-dictionary.ts';
+import type { Dictionary } from './src/reading/reader-dictionary.ts';
 
 function catalog(entries: Record<string, string[]>, lex = Object.keys(entries)) {
   const dictionary: Dictionary = {

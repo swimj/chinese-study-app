@@ -14,7 +14,7 @@ import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
 import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
 } from './lookup-admission.ts';
-import { describeLookupSources, readingEvidence } from './lookup-encounters.ts';
+import { describeLookupSources, readingEvidence } from './src/reading/lookup-encounters.ts';
 import { demoTutor, practiceHistoryByForm } from './practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,

@@ -1,5 +1,5 @@
 import { Agent } from '@openai/agents';
-import { agentRun, journalRunner } from './agent-activity.ts';
+import { agentRun, journalRunner } from '../../agent-activity.ts';
 import { z } from 'zod';
 
 const verdict = z.enum(['reading', 'verification', 'access', 'unavailable', 'uncertain']);

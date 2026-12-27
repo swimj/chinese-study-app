@@ -2,9 +2,9 @@
 // The reader only returns an occurrence when both tap directions agree.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Dictionary } from './reader-dictionary.ts';
-import { openLanguageRelease } from './reader-language-release.ts';
-import { lookupLocal, withCatalogForms } from './reader-match.ts';
+import type { Dictionary } from './src/reading/reader-dictionary.ts';
+import { openLanguageRelease } from './src/reading/reader-language-release.ts';
+import { lookupLocal, withCatalogForms } from './src/reading/reader-match.ts';
 import { skipWithoutV1 } from './test/reader-release-fixture.ts';
 
 function cuts(dictionary: Dictionary, text: string, form: string) {

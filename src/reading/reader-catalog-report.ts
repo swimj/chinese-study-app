@@ -1,4 +1,4 @@
-import type { JournalStorage } from './journal-storage.ts';
+import type { JournalStorage } from '../../journal-storage.ts';
 // Read the same catalog the reader uses. Reporting never schedules work.
 import { parseArgs } from 'node:util';
 import { z } from 'zod';

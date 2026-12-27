@@ -20,7 +20,7 @@ opportunities, prepares cards and records decisions.
   [record](record.ts).
 - **Targets** identify words, expressions and constructions by exact written
   form. A target can have evidence for several senses. The
-  [word catalog](reader-catalog.ts) identifies readings and senses
+  [word catalog](src/reading/reader-catalog.ts) identifies readings and senses
   independently. A lookup can exist without a target.
 - **Opportunities** group evidence for a learning intention. One spelling can
   support several intentions. The [curation history](curation-history.ts)

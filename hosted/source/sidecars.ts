@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { validateJpeg } from '../../attachments.ts';
-import { decisionRelease, inspectCatalog } from '../../reader-catalog.ts';
-import { lookupEvidence } from '../../reader-catalog-report.ts';
-import type { LanguageRelease } from '../../reader-language-release.ts';
-import type { ReaderDecisionRow } from '../../reader-ledger.ts';
-import { textSource, validFocus } from '../../reader-lookup-input.ts';
+import { decisionRelease, inspectCatalog } from '../../src/reading/reader-catalog.ts';
+import { lookupEvidence } from '../../src/reading/reader-catalog-report.ts';
+import type { LanguageRelease } from '../../src/reading/reader-language-release.ts';
+import type { ReaderDecisionRow } from '../../src/reading/reader-ledger.ts';
+import { textSource, validFocus } from '../../src/reading/reader-lookup-input.ts';
 import { checked, requireSource } from './errors.ts';
 import { parts, sha256, type Files } from './manifest.ts';
 

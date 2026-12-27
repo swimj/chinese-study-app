@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { extractArticle } from './article.ts';
 import { createImportReviewer, ImportError, ImportPreview, inspectReading } from './import-validation.ts';
-import { openJournal } from './journal.ts';
+import { openJournal } from '../../journal.ts';
 
 const url = new URL('https://mp.weixin.qq.com/s/test');
 const gate = extractArticle('<main>环境异常<p>当前环境异常，完成验证后即可继续访问。</p><p>去验证</p></main>', 'text/html', url);

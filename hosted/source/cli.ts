@@ -1,4 +1,4 @@
-import { openLanguageRelease } from '../../reader-language-release.ts';
+import { openLanguageRelease } from '../../src/reading/reader-language-release.ts';
 import { checked, SourceError } from './errors.ts';
 import { MissingReferences } from './links.ts';
 import { seal } from './manifest.ts';

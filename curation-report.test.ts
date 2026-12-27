@@ -14,7 +14,7 @@ import { curationReport, decisions } from './curation-report.ts';
 import { curationView, type CurationView } from './curation-view.ts';
 import { buildFixture } from './fixture.ts';
 import { openJournal } from './journal.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import { initializeTeaching } from './teaching-events.ts';
 import { addJudgment, appendEvent, createRecordTables, upsertTarget } from './record.ts';
 import { setDecisionKey } from './test/decision-client.ts';

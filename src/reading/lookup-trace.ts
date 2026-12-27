@@ -1,4 +1,4 @@
-import type { DecisionPresentation } from './lookup-experiment/decision-questions.ts';
+import type { DecisionPresentation } from '../../lookup-experiment/decision-questions.ts';
 import type { LookupInput } from './reader-dictionary.ts';
 import type { TextLookupSource } from './reader-lookup-input.ts';
 

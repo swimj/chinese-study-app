@@ -7,7 +7,7 @@ import { dirname } from 'node:path';
 import type { Compare } from './curation-worker.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import type { TurnContext } from './tutor.ts';
 
 const offline = {

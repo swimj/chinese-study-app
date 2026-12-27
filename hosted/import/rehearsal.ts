@@ -7,7 +7,7 @@ import type { Pool } from 'pg';
 import { learningDay } from '../../day.ts';
 import { practiceAdmission, practicePriorities } from '../../journal.ts';
 import { lookupOutcomes } from '../../lookup-admission.ts';
-import { collectLookups, readingEvidence } from '../../lookup-encounters.ts';
+import { collectLookups, readingEvidence } from '../../src/reading/lookup-encounters.ts';
 import type { Ranked } from '../../priority.ts';
 import { database } from '../config.ts';
 import { SourceError } from '../source/errors.ts';

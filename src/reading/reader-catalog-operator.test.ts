@@ -7,7 +7,7 @@ import { openReaderCatalog } from './reader-catalog.ts';
 import { dictionaryPage, dictionaryReport } from './reader-catalog-report.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { readerLedger } from './reader-ledger.ts';
-import { writeReleaseFixture } from './test/reader-release-fixture.ts';
+import { writeReleaseFixture } from '../../test/reader-release-fixture.ts';
 
 test('operator views bound the generated catalog and retain the recorded senses through a release change', t => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-operator-'));

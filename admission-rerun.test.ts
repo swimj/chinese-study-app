@@ -8,7 +8,7 @@ import { activeWithdrawals, EXPLICIT_SOURCE, legacyAdmissionEvent, legacySaves, 
 import { rejudgeAdmissions } from './admission-rerun.ts';
 import { lookupReviews, retiredAdmissionForms } from './lookup-admission.ts';
 import { priorityReport } from './priority-report.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import { admittedOf, engine, openJournal } from './journal.ts';
 import {
   addJudgment, appendEvent, events, judgments, setMeta, targets, upsertTarget,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lookupData } from '../test/reader-lookup.ts';
 import { decisionResponse, stubDecision } from '../test/decision-client.ts';
-import { createLookupService } from '../reader-lookup-service.ts';
+import { createLookupService } from '../src/reading/reader-lookup-service.ts';
 import { decisionCases, decisionCategories, missingSenseCases, type DecisionCase } from './decision-cases.ts';
 import { decisionQuestion } from './decision-questions.ts';
 import { senseCases } from './sense-cases.ts';

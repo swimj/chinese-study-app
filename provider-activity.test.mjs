@@ -15,7 +15,7 @@ process.env.OPENROUTER_API_KEY = 'offline-router-test';
 
 const { tutorTurn, friendTurn } = await import('./tutor.ts');
 const { FEEDBACK_PROMPT } = await import('./situations/feedback.ts');
-const { runReaderModel } = await import('./reader-model.ts');
+const { runReaderModel } = await import('./src/reading/reader-model.ts');
 const input = {
   trigger: 'ask', message: 'private request content', source: '', surface: 'home',
   saved: [], tutorHistory: [], chatHistory: [],
@@ -338,7 +338,7 @@ test('context and chat overrides are independent of each other and the shared mo
       LOOKUP_STRONG_MODEL: 'growth-model', JOURNAL_MODEL: 'tutor-model', ...settings };
     // A fresh module instance reads the settings as it would after a restart.
     const key = context + '-' + chat;
-    const reader = await import('./reader-model.ts?' + key);
+    const reader = await import('./src/reading/reader-model.ts?' + key);
     const tutor = await import('./tutor.ts?' + key);
     assert.equal(reader.modelIds.strong, 'growth-model');
     const lookup = await reader.runReaderModel('context', {

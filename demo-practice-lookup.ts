@@ -1,4 +1,4 @@
-import type { LookupInput } from './reader-dictionary.ts';
+import type { LookupInput } from './src/reading/reader-dictionary.ts';
 
 // Authored answers for specific practice text in the fixture.
 // Match only these occurrences. A generated card can use the same word differently.

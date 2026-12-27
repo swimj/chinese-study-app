@@ -1,6 +1,6 @@
 // Whether a scrapbook word earns practice is derived from the append-only record.
 import type { Store } from './unit.ts';
-import type { LookupEncounter } from './lookup-encounters.ts';
+import type { LookupEncounter } from './src/reading/lookup-encounters.ts';
 import type { Notice } from './situations/notice.ts';
 import { meta, targets as recordTargets, type JudgmentRecord, type NewEvent, type RecordedEvent, type Target } from './record.ts';
 

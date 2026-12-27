@@ -1,5 +1,5 @@
-import { isPinyinSyllable } from './public/pinyin-syllable.js';
-export { tonelessSyllable } from './public/pinyin-syllable.js';
+import { isPinyinSyllable } from '../../public/pinyin-syllable.js';
+export { tonelessSyllable } from '../../public/pinyin-syllable.js';
 
 const pinyinSeparators = /[\s'’"“”.,!?;:，。！？；：、-]+/u;
 const pinyinToken = /^[a-züāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]+$/iu;

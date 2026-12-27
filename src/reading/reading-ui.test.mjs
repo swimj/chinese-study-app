@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { afterLookupPaint } from './public/annotations.js';
-import { paragraphAtScroll, renderReadingFolio } from './public/reading.js';
+import { afterLookupPaint } from '../../public/annotations.js';
+import { paragraphAtScroll, renderReadingFolio } from '../../public/reading.js';
 
 test('the reader folio links to the current web source and clears it when switching readings', () => {
   const folio = {

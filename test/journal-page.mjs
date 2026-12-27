@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Window } from 'happy-dom';
-import { initialReading } from '../reading.ts';
+import { initialReading } from '../src/reading/reading.ts';
 
 export async function until(check, description) {
   for (let i = 0; i < 150; i++) {

@@ -10,7 +10,7 @@ import { openJournal, type State } from '../../journal.ts';
 import { collectCuration } from '../../curation-pool.ts';
 import { curationView } from '../../curation-view.ts';
 import { demoCuration } from '../../demo-curation.ts';
-import { readerLedger } from '../../reader-ledger.ts';
+import { readerLedger } from '../../src/reading/reader-ledger.ts';
 import { readTables } from '../source/tables.ts';
 import { provision } from '../storage/admin.ts';
 import { queue, scoped } from '../storage/transaction.ts';

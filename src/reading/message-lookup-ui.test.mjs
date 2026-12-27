@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initialReading } from './reading.ts';
-import { journalPage, until } from './test/journal-page.mjs';
+import { journalPage, until } from '../../test/journal-page.mjs';
 
 async function journal(t, { onReading, ...options }) {
   const lookups = [];

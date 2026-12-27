@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractParagraphs, readPdf } from './public/pdf-import.js';
+import { extractParagraphs, readPdf } from '../../public/pdf-import.js';
 
 function row(str, y, x = 40, hasEOL = true) {
   return { str, transform: [12, 0, 0, 12, x, y], hasEOL, dir: 'ltr' };
