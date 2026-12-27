@@ -2,6 +2,8 @@ node_modules
 /dist
 friend-bundles/
 .env
+.env.keys
+.local/
 .DS_Store
 # Retired study checkouts may contain private databases, backups and sources.
 /data/
