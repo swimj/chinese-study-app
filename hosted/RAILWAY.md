@@ -65,10 +65,10 @@ images, history and write traffic.
 ## Build one image
 
 Use a clean checkout at the tested revision. Run the [local checks](RUNBOOK.md)
-or verify the corresponding [CI run](../../../.github/workflows/journal-postgres.yml).
+or verify the corresponding [CI run](../.github/workflows/journal-postgres.yml).
 Use the official Node 24.24.0 distribution for the operator checkout. Install
 Docker Buildx, authenticate to a registry the project can pull from and set
-`image` to its repository name. From the **Journal directory**, build and push
+`image` to its repository name. From the **repository root**, build and push
 the reviewed code.
 
 ```sh
@@ -108,8 +108,8 @@ The [build script](build.sh) installs locked production dependencies,
 includes the language manifests and pinyin and dictionary helpers,
 and checks module loading with SQLite disabled. The operator installs the
 verified dictionary in PostgreSQL before starting the services. The final image runs as
-`node` from `/journal/spikes/mandarin-journal`. The following commands run
-from `spikes/mandarin-journal` in the matching operator checkout.
+`node` from `/journal`. The following commands run
+from the root of the matching operator checkout.
 
 ## Owner checklist for a new project
 

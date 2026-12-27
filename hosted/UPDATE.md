@@ -1,12 +1,16 @@
 # Update the hosted Journal from the Mini
 
-[Set up the Mini once](MINI.md) for both commands.
+[Set up the Mini once](MINI.md) for both commands. Before the first update
+to a release built from the repository root, pull main and run `npm ci` there.
+An updater from a nested checkout cannot prepare that release and stops
+before changing either service. The current updater can also prepare older,
+nested releases.
 
 ## After a merge
 
 **Save before every migration or dictionary installation.** An image-only
 update can skip the save. If unsure, save first. Keep other operators and
-Railway changes paused throughout. From `spikes/mandarin-journal` run
+Railway changes paused throughout. From the repository root run
 
 ```sh
 python3 hosted/recovery/mini.py save

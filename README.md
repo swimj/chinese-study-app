@@ -1,10 +1,14 @@
-# Mandarin Journal prototype
+# Mandarin Journal
 
-Practise Mandarin, read, talk with a conversation partner and keep pieces in a scrapbook. The same tutor is available across all four rooms. The local Journal uses SQLite and adjacent files. The [hosted Journal](hosted/README.md) runs the same screens and rules with invitation-only sign-in and PostgreSQL 17. Both are separate from the older hosted study app.
+Practise Mandarin, read, talk with a conversation partner and keep pieces in a scrapbook. The same tutor is available across all four rooms. The local Journal uses SQLite and adjacent files. The [hosted Journal](hosted/README.md) runs the same screens and rules with invitation-only sign-in and PostgreSQL 17.
+
+Run commands from the repository root. See the [local runbook](RUNBOOK.md), [checks](#checks) and [contributor guidance](AGENTS.md).
+
+The retired React and Express study app, Fly configuration, prompts and [documentation](https://github.com/swimj/chinese-study-app/blob/hosted-study-final/docs/README.md) are preserved at [hosted-study-final](https://github.com/swimj/chinese-study-app/tree/hosted-study-final). The [trial records](docs/evaluation/trials/) include work on both apps.
 
 For deployment and operator access see the [hosted runbook](hosted/RUNBOOK.md). For isolated measurements see [Singapore experiments](experiments/README.md). For a one-time transfer see [Import](hosted/IMPORT.md). The following setup is for the local app.
 
-The [project context named in AGENTS.md](../../AGENTS.md#project-context) holds the product vision and principles. [The learning model](MODEL.md) explains the journal's records, practice rules and grading. [The journal's interface](DESIGN.md) records the design direction, current observations and open questions for what the learner sees.
+The [project context named in AGENTS.md](AGENTS.md#project-context) holds the product vision and principles. [The learning model](MODEL.md) explains the journal's records, practice rules and grading. [The journal's interface](DESIGN.md) records the design direction, current observations and open questions for what the learner sees.
 
 Follow the [journal architecture walkthrough](ARCHITECTURE.md) from a lookup, capture or tutor turn to its stored evidence and the practice it can produce.
 
@@ -14,7 +18,7 @@ The [Stash anything design spec](design/stash-anything.md) explores Home capture
 
 ## Run
 
-Use Node 24.13 or newer and Python 3. From this directory, install the dependencies and fetch the default segmentation lexicon and word catalog before starting the fixture.
+Use Node 24.13 or newer and Python 3. If this checkout still has the retired app’s `.env`, move it somewhere private first. The Journal reads `.env` at the repository root. From this directory, install the dependencies and fetch the default segmentation lexicon and word catalog before starting the fixture.
 
 ```sh
 npm ci
@@ -319,7 +323,7 @@ time. Consider splitting into parallel suites only after that review.
 
 ## Checks
 
-From `spikes/mandarin-journal`, run `npm ci`, then the type check and Node
+From the repository root, run `npm ci`, then the type check and Node
 tests. Install zsh for the tunnel cases and fetch the dictionary once for
 the v1 integration cases. CI runs `npm test` on Journal PRs, including
 hosted script changes, and requires it before publishing the hosted image.

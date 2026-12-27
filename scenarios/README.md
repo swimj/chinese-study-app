@@ -5,10 +5,10 @@ they were doing. Later they want to find the original and spend a few minutes
 practising what the tutor picked. Run these checks before and after changing
 how the Journal stores work.
 
-From `spikes/mandarin-journal`, install dependencies with `npm ci` and Firefox
+From the repository root, install dependencies with `npm ci` and Firefox
 with `npx playwright install --with-deps firefox`. Run **`npm run test:scenarios`**.
 CI runs the command twice against SQLite on Journal code changes.
-The [PostgreSQL job](../../../.github/workflows/journal-postgres.yml)
+The [PostgreSQL job](../.github/workflows/journal-postgres.yml)
 runs the same scenarios against the production package. See the
 [setup commands](../hosted/RUNBOOK.md#verify-a-release-without-outside-services).
 

@@ -4,7 +4,7 @@ Release `v1` contains a segmentation lexicon of 30,000 Mandarin spellings for ex
 
 ## Fetch and verify a release
 
-From `spikes/mandarin-journal/language-assets/` on macOS or Linux, run the command below with Python 3. The download is public and requires no credentials.
+From `language-assets/` on macOS or Linux, run the command below with Python 3. The download is public and requires no credentials.
 
 ```sh
 python3 tools/fetch_release.py v1

@@ -1,19 +1,19 @@
 # Working in this repository
 
-The [Mandarin Journal](spikes/mandarin-journal/README.md) lives in
-`spikes/mandarin-journal/`. The retired study app and its documentation are
+The [Mandarin Journal](README.md) lives at the repository root.
+The retired study app and its documentation are
 preserved at [hosted-study-final](https://github.com/swimj/chinese-study-app/tree/hosted-study-final).
-The [journal learning model](spikes/mandarin-journal/MODEL.md) explains its
+The [journal learning model](MODEL.md) explains its
 product direction; the
-[journal interface](spikes/mandarin-journal/DESIGN.md) records its design
+[journal interface](DESIGN.md) records its design
 direction and open questions. For Home capture and Tutor reply previews,
-see the [Stash anything design spec](spikes/mandarin-journal/design/stash-anything.md).
+see the [Stash anything design spec](design/stash-anything.md).
 
-For [Journal tests](spikes/mandarin-journal/README.md#where-journal-tests-belong),
+For [Journal tests](README.md#where-journal-tests-belong),
 choose the cheapest level that would catch the bug. Use a browser test only
 when the bug depends on the browser or on wiring you can't verify another way.
 
-To run or test the journal, follow the [journal runbook](spikes/mandarin-journal/RUNBOOK.md) and
+To run or test the journal, follow the [journal runbook](RUNBOOK.md) and
 use the checkout's fixture by default. Never open Justin's live journal from
 an agent worktree.
 
@@ -52,13 +52,13 @@ read before every edit.
 | Task or question | Guidance |
 | --- | --- |
 | Write or maintain documentation | [Authoring procedure](docs/documentation-authoring.md), following the [documentation principles](docs/documentation-principles.md) |
-| Reason about implementation choices and quality | [Development principles](docs/development-principles.md); [Journal checks](spikes/mandarin-journal/README.md#checks) for affected coverage |
+| Reason about implementation choices and quality | [Development principles](docs/development-principles.md); [Journal checks](README.md#checks) for affected coverage |
 | Keep a document that evolves over a discussion (a "living doc") | [living-doc skill](.agents/skills/living-doc/SKILL.md) |
 | Organize, publish, or revise pull requests | [PR delivery and Graphite stacks](docs/stacked-feature-development-and-review.md) |
 | Create, adapt, or review a model prompt | [Prompt development](docs/prompt-development.md): working lineage, contract adaptation, and behavioral comparisons |
-| Run and test the Journal | [Journal runbook](spikes/mandarin-journal/RUNBOOK.md), [scripts](spikes/mandarin-journal/package.json) |
-| Understand the implementation | [Journal architecture](spikes/mandarin-journal/ARCHITECTURE.md) |
-| Operate the hosted Journal | [Hosted Journal](spikes/mandarin-journal/hosted/README.md) and [runbook](spikes/mandarin-journal/hosted/RUNBOOK.md) |
+| Run and test the Journal | [Journal runbook](RUNBOOK.md), [scripts](package.json) |
+| Understand the implementation | [Journal architecture](ARCHITECTURE.md) |
+| Operate the hosted Journal | [Hosted Journal](hosted/README.md) and [runbook](hosted/RUNBOOK.md) |
 
 Use supplied task notes and historical material when they help answer the
 task's question. An old plan's status does not establish current priority,
@@ -157,7 +157,7 @@ used an offline fixture or test double, identify the quality question that
 remains open.
 
 Choose checks that establish the requested behavior and cover affected risks.
-Use the [Journal checks](spikes/mandarin-journal/README.md#checks) to find
+Use the [Journal checks](README.md#checks) to find
 focused tests and the relevant commands. Fill gaps in behavior coverage
 where practical. Run compilation and build checks for substantial code changes and broader tests when the affected surface
 warrants them. Documentation-only changes need content and link verification.

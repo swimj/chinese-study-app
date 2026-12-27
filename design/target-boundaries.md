@@ -41,7 +41,7 @@ No model ran and no private history was inspected.
 
 ## Confirm the exercise on a private copy
 
-From `spikes/mandarin-journal/`, use an existing [copy](../RUNBOOK.md#where-journals-live)
+From the repository root, use an existing [copy](../RUNBOOK.md#where-journals-live)
 in `.local/live-copy.sqlite`. Both commands run read-only and reject the live
 file. Keep the output private.
 

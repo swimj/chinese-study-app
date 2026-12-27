@@ -41,7 +41,7 @@ This run measures the **raw baseline only**. The passages expose two concrete ca
 - **Sample.** A separate agent chose taps and annotated spans, readings and meanings without seeing the cards or decisions. The first 350 natural taps yielded 45 acceptances, so we added a fixed 1,600 taps from the next licensed stories and encyclopedia sentences. The resulting 307 pages or sentences sample word occurrences, with repeated constructions and names. Learner-selected taps may have a different mix. The 24 authored challenge selections are scored separately. [Sources, sampling and licenses](sources.md)
 - **Measurement.** The two arms used the same taps, bundled dictionary and live reader decision function with isolated seed or pilot inventories. OpenRouter served `liquid/d1-ultra-20261015` for all 775 decision calls. The live prompts, 0.90 threshold and 1.2-second timeout applied. The runner stopped at the point where Sol would be called. These rates measure routing, not Sol’s answer quality. [Runner](../../lookup-experiment/catalog-pilot-run.ts) · [Live policy](../../reader-decision.ts)
 
-From `spikes/mandarin-journal`, reproduce the published counts offline or collect fresh paid decisions with `OPENROUTER_API_KEY` set. Use a new output filename for each measurement.
+From the repository root, reproduce the published counts offline or collect fresh paid decisions with `OPENROUTER_API_KEY` set. Use a new output filename for each measurement.
 
 ```sh
 node design/word-catalog-pilot/score.mjs

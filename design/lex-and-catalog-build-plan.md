@@ -129,7 +129,7 @@ On regeneration allow the same authoring time for affected shards plus an untime
 
 ## Artifact contract for integration
 
-Git holds the release manifests, tooling, briefs, allocation high-water marks and sparse transition maps under `spikes/mandarin-journal/language-assets/`. Each release distributes a language bundle with source data, review evidence and prebuilt SQLite files, plus a separate registry snapshot with its cumulative ID allocations. The fetch tool preserves source paths inside `.cache/<releaseId>/` and installs the databases under `releases/<releaseId>/` within that cache. [Fetch and rebuild](../language-assets/README.md)
+Git holds the release manifests, tooling, briefs, allocation high-water marks and sparse transition maps under `language-assets/`. Each release distributes a language bundle with source data, review evidence and prebuilt SQLite files, plus a separate registry snapshot with its cumulative ID allocations. The fetch tool preserves source paths inside `.cache/<releaseId>/` and installs the databases under `releases/<releaseId>/` within that cache. [Fetch and rebuild](../language-assets/README.md)
 
 | Deliverable | Format and lookup contract |
 | --- | --- |

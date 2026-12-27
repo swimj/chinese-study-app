@@ -32,7 +32,7 @@ The [raw records](segmentation-pilot/raw.tsv) and [segmented records](segmentati
 From the repository root, verify all records and the table offline. [Pilot recount](segmentation-pilot/recount.mjs)
 
 ```sh
-cd spikes/mandarin-journal/design/segmentation-pilot
+cd design/segmentation-pilot
 node recount.mjs | diff -u forms.tsv -
 ```
 

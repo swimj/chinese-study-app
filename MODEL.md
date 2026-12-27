@@ -1,7 +1,7 @@
 # The journal's learning model
 
 This file covers the mechanics of the local prototype. The product vision and
-principles live in the [project context named in AGENTS.md](../../AGENTS.md#project-context).
+principles live in the [project context named in AGENTS.md](AGENTS.md#project-context).
 Use `git config sm.context` to find it. Start with `DIGEST.md` and follow
 `INDEX.md` to `practice.md` for practice decisions.
 
@@ -254,7 +254,7 @@ is no blank. Natural wording that meets the visible cue earns full credit.
 For example, in “孩子该不该用手机？我觉得不能____，还得看孩子多大。”
 both 一概而论 and 把事情看得太绝对 work. If the hint explicitly asks for
 把…看得太绝对, only the second meets that requirement.
-[Grading comparison](../../docs/evaluation/trials/2026-12-22-typed-recall/README.md)
+[Grading comparison](docs/evaluation/trials/2026-12-22-typed-recall/README.md)
 
 **Correct** confirms what the learner wrote. Any tutor comment follows it,
 then the card’s answer appears as another option for this cue. Spacing or
@@ -267,7 +267,7 @@ words sound and what they convey in the visible cue. Give one useful
 point, such as why a phrase sounds awkward and how to fix it. Acknowledge
 what works in the learner’s wording. Show how a clearly requested form
 fits and treat extra detail in the reference as optional.
-[Feedback comparison](../../docs/evaluation/trials/2026-12-21-recall-feedback/README.md)
+[Feedback comparison](docs/evaluation/trials/2026-12-21-recall-feedback/README.md)
 
 When the learner gets the target right and the intended meaning remains
 clear, a small typing slip elsewhere earns credit with a brief fix. For
@@ -339,7 +339,7 @@ target can share its retry. A correction for another expression can reserve
 its own recall.
 
 When a long typed answer bundles several useful expressions, the tutor can
-[focus on a part](../../docs/evaluation/trials/2026-12-21-phrase-parts/README.md)
+[focus on a part](docs/evaluation/trials/2026-12-21-phrase-parts/README.md)
 after a miss. Prefer the spot where the learner sounded a little unnatural.
 For example, 升级了 after 称为 describes an event where the speaker needs a
 label. A new sentence about a library renovation can give 全面升级 another

@@ -2,7 +2,7 @@
 
 Run this once from the operator's machine. Use the same checkout as the
 [hosted service](RUNBOOK.md), with its Node version, installed dependencies
-and [verified v1 language assets](RUNBOOK.md#create-or-suspend-an-account). Work from `spikes/mandarin-journal`. The import
+and [verified v1 language assets](RUNBOOK.md#create-or-suspend-an-account). Work from the repository root. The import
 reads a stopped copy. Later edits made locally will stay local. For a final
 switch, finish or save browser drafts first and keep local writers stopped.
 

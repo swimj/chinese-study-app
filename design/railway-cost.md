@@ -150,7 +150,7 @@ limit. Today that copy would fail.
 ### Measure privately
 
 Follow the [stopped-copy and seal procedure](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import)
-including all siblings. From `spikes/mandarin-journal` with the same `SET` run
+including all siblings. From the repository root with the same `SET` run
 
 ```sh
 node journal-size.ts "$SET/copy" "$SET/manifest.json"

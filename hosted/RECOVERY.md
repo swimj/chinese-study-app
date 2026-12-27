@@ -11,7 +11,7 @@ With `~/.config/mandarin-journal/railway.json` present, save checks that
 directory's Railway link against the same project and environment as
 update. It ignores the checkout's link and needs no migrator password.
 If the file is absent, save uses the current directory's link. Check that
-link first. Run this from `spikes/mandarin-journal` or use the script's
+link first. Run this from the repository root or use the script's
 full path from another directory.
 
 ```sh

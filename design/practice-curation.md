@@ -116,7 +116,7 @@ applicable citation or contrast pair and rationale. The journal enforces
 the discretionary limit and checks subjects and unordered pairs again
 when publishing. Unused candidates keep their evidence without
 a new decision. Earlier passes can include explicit declines, deferrals
-and [usefulness ratings](../../../docs/evaluation/trials/2026-12-19-curation-value.md).
+and [usefulness ratings](../docs/evaluation/trials/2026-12-19-curation-value.md).
 
 A saved `learnerRequest` earns a preparation attempt. The tutor chooses the
 focus, introduction, companions and order. If omitted, the journal adds direct
@@ -129,7 +129,7 @@ journal removes an unanswered open card it keeps the preparation record and
 returns any linked request to comparison. A late writer on another connection
 cannot restore the card. To re-enable future cards, set `JOURNAL_OPEN_WRITING=1`
 in the journal directory’s `.env` and restart.
-[Request and card examples](../../../docs/evaluation/trials/2026-12-19-practice-requests/README.md)
+[Request and card examples](../docs/evaluation/trials/2026-12-19-practice-requests/README.md)
 
 ## What the learner has actually seen
 
@@ -191,7 +191,7 @@ one short line and depends on what the line says. For `savedExpression`,
 shows the sense. Preparation asks for a repair if the prompt omits the
 expression or reproduces the whole surrounding sentence. The sample answer
 uses the expression. A learner can express the idea another way.
-[Comparison cases](../../../docs/evaluation/trials/2026-12-19-writing-origin/README.md)
+[Comparison cases](../docs/evaluation/trials/2026-12-19-writing-origin/README.md)
 
 A practice save can supply the expression and sentence for the same writing
 task. Only a selection from a reading has a document to link back to.
@@ -216,7 +216,7 @@ The [evidence check](../contrast-lessons.ts) looks for a matching action
 inside the selected group. A tutor suggestion or occurrence on a reading
 page alone cannot support either expression. Unsupported selections and
 extra contrast lessons keep a recorded deferral reason. The
-[synthetic trial](../../../docs/evaluation/trials/2026-12-19-contrast-lessons/README.md)
+[synthetic trial](../docs/evaluation/trials/2026-12-19-contrast-lessons/README.md)
 compares lookups, weaker encounters and reading material alone.
 
 The [writer](../situations/contrast-lesson.ts) receives the two expressions,

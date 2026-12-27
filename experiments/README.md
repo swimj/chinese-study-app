@@ -4,7 +4,7 @@ Use the first run to measure connection setup and the second to compare
 correct cards, mistakes and speed on fresh connections. Neither changes the
 Journal. Only the private operator runs these commands.
 
-From a clean checkout in `spikes/mandarin-journal` use Node 24.24+, Git and tar.
+From the root of a clean checkout use Node 24.24+, Git and tar.
 The private **mandarin-experiments** project runs one **one-shot** service in
 `production`. Only shareable synthetic cases belong here. No Journal credentials,
 database, domain, volume, listener or schedule.

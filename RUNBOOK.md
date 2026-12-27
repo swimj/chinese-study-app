@@ -28,23 +28,23 @@ primary checkout, `npm run start:live:journal` starts the local server
 without the paired ChatGPT tunnel. It can write to the original files
 and call models on startup. Later hosted study stays on the service.
 
+Keep provider keys for live and copy runs in the ignored `.env.keys` at the
+repository root. If a retired app left a `.env` there, move it somewhere
+private before starting the Journal. Transfer only the settings you need.
+`start:live`, `start:copy` and the model-backed CLI commands read `.env.keys`
+first, then `.env` for overrides. Plain `npm start` reads only `.env`.
+Exported environment variables take priority over both files.
+
 Before the first generated-mode start on an existing journal, [back up its database and sidecars](#select-install-or-roll-back-a-language-release).
 
 ```sh
 cd ~/dev/chinese-study-app
 git switch main && git pull
-cd spikes/mandarin-journal
 npm ci
 python3 language-assets/tools/fetch_release.py v1
 npm run start:live
 ```
 
-Keep provider keys for live and copy runs in the Journal directory’s ignored
-`.env.keys`. If you used the repository root `.env`, transfer only the Journal
-settings you need to `.env.keys` before restarting. Keep the file private.
-`start:live`, `start:copy` and the model-backed CLI commands read `.env.keys`
-first, then `.env` for overrides. Plain `npm start` reads only `.env`.
-Exported environment variables take priority over both files.
 Without a key the live journal opens with the offline demo
 tutor. The startup line names the journal, the tutor mode, the path and the
 snapshot it just took.
@@ -70,7 +70,7 @@ overrides that refusal. Use it only on purpose, and never from an agent.
 ## Switch contextual lookups or casual chat
 
 Both calls default to `gpt-6.1-terra` with `OPENAI_API_KEY`. To switch one
-back to Sol, put just its line in the ignored `spikes/mandarin-journal/.env`
+back to Sol, put just its line in the ignored `.env`
 and restart the server. Remove the line and restart to return to Terra.
 
 | Call | Sol override | Reasoning |
@@ -273,7 +273,7 @@ profile, database path and port on its startup line before connecting ChatGPT.
 
 ### Start on the fixture
 
-1. On the Mini, open `spikes/mandarin-journal/` in the checkout you want to
+1. On the Mini, open the root of the checkout you want to
    test. Install dependencies and start the offline fixture with the bundled
    language data. The startup line should name the fixture at
    `.local/fixture.sqlite` in that checkout.
@@ -381,7 +381,7 @@ enable the existing private plugin for the live journal. On the Mini, run
 this once from the [primary checkout on `main`](#run-the-real-journal-from-main).
 
 ```sh
-cd ~/dev/chinese-study-app/spikes/mandarin-journal
+cd ~/dev/chinese-study-app
 npm run journal:configure-tunnel
 ```
 
@@ -426,7 +426,7 @@ different account is signed in.
   A ChatGPT connection cannot import readings.
 - **Local Journal.** Use the mini’s [Tailscale Serve address](#open-the-live-journal-over-tailscale).
   On the mini, generate a token privately with `openssl rand -hex 32` and set
-  `JOURNAL_EXTENSION_TOKEN` in the ignored `spikes/mandarin-journal/.env`.
+  `JOURNAL_EXTENSION_TOKEN` in the ignored `.env`.
   Restart the local Journal from the primary checkout. Replace or remove
   the variable and restart to rotate or disable the token.
 
@@ -560,7 +560,7 @@ the journal consider it for practice.
 
 ## Trace practice curation
 
-From `spikes/mandarin-journal/`, run `npm ci` once. Check the paths with
+From the repository root, run `npm ci` once. Check the paths with
 `npm run journal:where`. Use the [fixture or an independent copy](#agents-and-branches).
 Opening an older journal upgrades it. Unseen automatic openings leave the
 deck. The current card, explicit requests and work owed on begun sequences
@@ -776,7 +776,7 @@ stops before writing and the command can be run again. For a human operator usin
 
 ## Fetch the language assets
 
-Fetch v1 before starting in generated mode. Run the following command from `spikes/mandarin-journal/` with Python 3 on macOS or Linux. The download is public.
+Fetch v1 before starting in generated mode. Run the following command from the repository root with Python 3 on macOS or Linux. The download is public.
 
 ```sh
 python3 language-assets/tools/fetch_release.py v1
@@ -815,8 +815,7 @@ Shadow results appear alongside the grade when available.
 
 After merge, [restart the journal from main](#run-the-real-journal-from-main).
 In sm’s private config, approve the origin `http://127.0.0.1:4317` and
-[ops/diagnostics.toml](../../ops/diagnostics.toml) from `main`. Keep this sm entry point identical to the
-[Journal declaration](ops/diagnostics.toml) exercised by the diagnostics tests. Resume the agent
+[ops/diagnostics.toml](ops/diagnostics.toml) from `main`. Resume the agent
 and check each of these four diagnostics. Use direct loopback with no token,
 Origin or forwarding headers. The tailnet route is refused.
 
@@ -944,7 +943,7 @@ Growth can also link a different sense, add a sense, or keep the answer with the
 
 ### Review borderline reader accepts
 
-From `spikes/mandarin-journal/`, review the fixture with
+From the repository root, review the fixture with
 `npm run --silent journal:decision-outcomes -- --band 0.85-0.90`.
 This lists every recorded accept with winning probability at least 0.85
 and below 0.90. The command refuses the live journal, writes nothing and

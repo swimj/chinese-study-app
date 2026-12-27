@@ -114,7 +114,7 @@ Raw agreement scores the winning label before the probability cutoff. Fit/nonfit
 
 ### Reproduce
 
-From `spikes/mandarin-journal/` after `npm ci`, replay the recorded pass locally. The report includes disagreements, probabilities and provisional cases. The scorer checks one trial per case per arm and verifies the hash of the card, gold, prompt, options and policy. [Recorded decisions](2026-12-04.jsonl) · [Scorer](../recall-metrics.ts)
+From the repository root after `npm ci`, replay the recorded pass locally. The report includes disagreements, probabilities and provisional cases. The scorer checks one trial per case per arm and verifies the hash of the card, gold, prompt, options and policy. [Recorded decisions](2026-12-04.jsonl) · [Scorer](../recall-metrics.ts)
 
 ```sh
 node lookup-experiment/recall-metrics.ts lookup-experiment/typed-recall/2026-12-04.jsonl

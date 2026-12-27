@@ -14,7 +14,7 @@ does not block daily use or invitations.
 ## Verify a release without outside services
 
 Use a clean checkout, official Node 24.24.0, npm, Python 3, zsh and PostgreSQL
-17 binaries on PATH. Run as an ordinary user. From `spikes/mandarin-journal`
+17 binaries on PATH. Run as an ordinary user. From the repository root
 prepare dependencies, Firefox and a new standalone package. Setup downloads
 the locked dependencies, browser and checked language assets. No credentials
 are required. Keep model keys unset. Never use a personal journal for tests.
@@ -25,7 +25,7 @@ npm ci
 npx playwright install --with-deps firefox
 out=$(mktemp -d)
 bash hosted/build.sh "$out/release"
-export JOURNAL_PACKAGE="$out/release/spikes/mandarin-journal"
+export JOURNAL_PACKAGE="$out/release"
 python3 language-assets/tools/fetch_release.py v1
 npm run check
 npm test
@@ -139,8 +139,8 @@ and a mode 0600 `/etc/journal/migrator.env` outside Git. Include the same
 `CLERK_ISSUER`, `JOURNAL_TUNNEL_PORT=15432` and the migrator's
 `JOURNAL_DB_PASSWORD`. Start with a clean environment. Set `SUBJECT` to
 the verified Clerk ID and `ZONE` to the confirmed zone. Run migration
-before starting either process. Use the matching operator checkout in
-`spikes/mandarin-journal` with Node 24.24.0 and Python 3. Prepare the
+before starting either process. Use the root of the matching operator checkout
+with Node 24.24.0 and Python 3. Prepare the
 pinned assets in this checkout before migration. The command applies
 the SQL migrations and then loads and verifies the shared dictionary.
 If conversion fails, correct the source assets and repeat the migration
@@ -194,7 +194,7 @@ binding to cut access immediately.
 
 ## Connect Chrome
 
-Use the matching checkout in `spikes/mandarin-journal` and the
+Use the root of the matching checkout and the
 [private operator tunnel](#create-or-suspend-an-account). Set `DEST` to the
 verified, enabled learner’s Journal UUID. In a private terminal create a
 connection for this Chrome profile.
@@ -231,8 +231,8 @@ Keep the existing ChatGPT plugin and OpenAI tunnel. Leave the local Journal
 stopped. Run just **one** client for this tunnel. A second client, including
 one started by `npm run start:live`, could send notes to the wrong journal.
 
-1. After the release and its migration, use the matching checkout in
-   `spikes/mandarin-journal` on the Mini with `npm ci` complete. If needed,
+1. After the release and its migration, use the root of the matching checkout
+   on the Mini with `npm ci` complete. If needed,
    [save the existing tunnel ID and runtime key](../RUNBOOK.md#connect-the-live-journal-if-justin-chooses)
    with `npm run journal:configure-tunnel`. Skip the local startup steps.
 2. In a private terminal open the [operator database tunnel](#create-or-suspend-an-account).
@@ -348,8 +348,8 @@ See [capacity](../design/hosted-service.md#capacity) before adding people.
 Use the same Node and build steps on the target platform. Copy the entire
 release directory to `/opt/journal`, retaining its relative layout. Create
 unprivileged service accounts `journal-web` and `journal-run-worker`.
-Create the empty UTF-8 `journal` database in PostgreSQL 17. From the
-matching operator checkout in `spikes/mandarin-journal`, run the bootstrap
+Create the empty UTF-8 `journal` database in PostgreSQL 17. From the root of the
+matching operator checkout, run the bootstrap
 once as administrator.
 
 ```sh
@@ -367,7 +367,7 @@ from the operator checkout. Then install the included systemd files
 from the release.
 
 ```sh
-cd /opt/journal/spikes/mandarin-journal
+cd /opt/journal
 sudo install -m 644 journal@.service /etc/systemd/system/
 sudo install -D -m 644 worker-network.conf /etc/systemd/system/journal@run-worker.service.d/network.conf
 sudo systemctl daemon-reload

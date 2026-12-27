@@ -20,7 +20,7 @@ export PATH="$(brew --prefix postgresql@17)/bin:$HOME/.local/bin:/usr/local/bin:
 Open a new terminal. Check `node -v` is `v24.24.0`, then run
 `npm install --global --prefix "$HOME/.local" @railway/cli@5.91.2`.
 If npm reports a missing `node`, fix the Node install or PATH first.
-From `spikes/mandarin-journal`, verify Railway 5.91.2 and PostgreSQL
+From the repository root, verify Railway 5.91.2 and PostgreSQL
 17.x, check gzip support and install the checkout's dependencies.
 
 ```sh
@@ -71,14 +71,14 @@ image available for rollback. Never guess the revision.
 
 ## Preview an update
 
-Wait for [Journal PostgreSQL](../../../.github/workflows/journal-postgres.yml)
+Wait for [Journal PostgreSQL](../.github/workflows/journal-postgres.yml)
 on main to publish `ghcr.io/swimj/mandarin-journal-main`. Check the package,
 source and full commit tag yourself before making it
 [public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
 **That change cannot be undone.** The updater and the trial need anonymous
 pulls. The workflow never contacts Railway.
 
-In a **fresh terminal**, from `spikes/mandarin-journal`, check without
+In a **fresh terminal**, from the repository root, check without
 changing Railway. Expect **No changes made** or **Already up to date**.
 Fix any reported problem before the
 [first backup and update](UPDATE.md#after-a-merge).
