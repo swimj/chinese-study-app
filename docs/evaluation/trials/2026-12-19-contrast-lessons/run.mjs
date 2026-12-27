@@ -1,5 +1,5 @@
 // Synthetic tutor inputs only. Run with OPENAI_API_KEY set. No journal is opened.
-import { curate, decisions, version } from '../../../../spikes/mandarin-journal/curation-report.ts';
+import { curate, decisions, version } from '../../../../curation-report.ts';
 const asOf = '2026-12-19T16:00:00Z';
 function lookup(label, sentence, gloss, count = 3) {
   return { label, forms: [label], sources: ['lookup'], events: [], lookups: [{

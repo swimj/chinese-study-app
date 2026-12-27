@@ -1,4 +1,4 @@
-// Run from each revision's spikes/mandarin-journal. Paid SDK requests, no journal.
+// Run from each revision's Journal directory. Paid SDK requests, no journal.
 import { pathToFileURL } from 'node:url';
 
 if (!process.env.OPENAI_API_KEY) throw new Error('Set OPENAI_API_KEY for this paid trial');

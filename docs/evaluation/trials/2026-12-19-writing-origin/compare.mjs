@@ -1,4 +1,4 @@
-// Run from spikes/mandarin-journal at each revision. No journal is opened.
+// Run from the Journal directory at each revision. No journal is opened.
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 

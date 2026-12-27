@@ -54,17 +54,17 @@ the frozen criteria. There was one generation per version per card.
 
 Each JSONL row stores the feedback situation’s rendered user input, the
 pre-run expectation, and both structured results. To replay the photos case,
-run this from `spikes/mandarin-journal` with the journal dependencies and a
-tutor API key. When using a checkout that predates the trial, set
-`TRIAL_ROWS` to the path of the JSONL file in this PR.
+run this from the Journal directory with the journal dependencies and a
+tutor API key. For an older checkout with a nested Journal, set
+`TRIAL_ROWS` to the absolute path of the JSONL file in this checkout.
 
 ```sh
-node --env-file-if-exists=../../.env --env-file-if-exists=.env --input-type=module <<'JS'
+node --env-file-if-exists=.env --input-type=module <<'JS'
 import { readFileSync } from 'node:fs';
 import { tutorTurn } from './tutor.ts';
 import { validateTurn } from './situations/index.ts';
 
-const path = process.env.TRIAL_ROWS ?? '../../docs/evaluation/trials/2026-12-08-open-writing-feedback.jsonl';
+const path = process.env.TRIAL_ROWS ?? 'docs/evaluation/trials/2026-12-08-open-writing-feedback.jsonl';
 const rows = readFileSync(path, 'utf8').trim().split('\n').map(line => JSON.parse(line));
 const row = rows.find(sample => sample.id === 'photos');
 const { recentTutorTurns, ...fields } = row.input;

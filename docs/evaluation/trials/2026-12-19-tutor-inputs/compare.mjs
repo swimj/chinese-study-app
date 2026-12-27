@@ -1,4 +1,4 @@
-// Run from either checkout's spikes/mandarin-journal. Only synthetic data leaves this process.
+// Run from either checkout's Journal directory. Only synthetic data leaves this process.
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';

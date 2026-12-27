@@ -205,7 +205,7 @@ that apply to its change, inspect its one diff, and leave the worktree clean.
 That is one ordinary testing pass, not stack validation multiplied by one.
 
 Use the [development principles](development-principles.md#make-verification-evidence-match-the-claim)
-and [Journal checks](../spikes/mandarin-journal/README.md#checks) to assess the evidence for the change. Include that
+and [Journal checks](../README.md#checks) to assess the evidence for the change. Include that
 evidence and its limits in the review description.
 
 For a stack, in addition:

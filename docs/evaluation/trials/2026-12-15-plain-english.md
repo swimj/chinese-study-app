@@ -60,10 +60,10 @@ tone, including proposed follow-ups. One sample per cell gives no estimate
 of repeatability. Only these two situations were sampled live.
 
 Each JSONL row contains the two rendered inputs and UTC start times.
-The journal’s [tutorTurn](../../../spikes/mandarin-journal/tutor.ts) used
+The journal’s [tutorTurn](../../../tutor.ts) used
 `gpt-6.2-sol`, `store: false`, empty histories and the usual structured
 outputs for ordinary practice and graded recall feedback. All 28 turns
-passed [validateTurn](../../../spikes/mandarin-journal/situations/index.ts).
+passed [validateTurn](../../../situations/index.ts).
 The JSONL keeps the original structured results. `droppedCallback` marks
 the one optional follow-up validation removed. The old 放鸽子 reply used
 放我鸽子 without naming the exact callback form 放鸽子.
@@ -75,17 +75,17 @@ the one optional follow-up validation removed. The old 放鸽子 reply used
 | `feedback-v6` | `42ee6a47` | `d574bae16c1c9928994b072b7040789423b55d2e0cc5256c6b5e001ac11c86a2` |
 | `feedback-v7` | `300a4412` | `515a1826fd11285b3e0461b028495cb951690efb95c7df5f6c169abe88104d30` |
 
-To repeat the first pair, run this from `spikes/mandarin-journal` at either
+To repeat the first pair, run this from the Journal directory at either
 revision with dependencies installed and a tutor API key. Set `TRIAL_ROWS`
 to the absolute path of the JSONL file when testing an earlier checkout.
 
 ```sh
-node --env-file-if-exists=../../.env --env-file-if-exists=.env --input-type=module <<'JS'
+node --env-file-if-exists=.env --input-type=module <<'JS'
 import { readFileSync } from 'node:fs';
 import { tutorTurn } from './tutor.ts';
 import { validateTurn } from './situations/index.ts';
 
-const file = process.env.TRIAL_ROWS ?? '../../docs/evaluation/trials/2026-12-15-plain-english.jsonl';
+const file = process.env.TRIAL_ROWS ?? 'docs/evaluation/trials/2026-12-15-plain-english.jsonl';
 const row = JSON.parse(readFileSync(file, 'utf8').split('\n')[0]);
 for (const name of ['practiceGen', 'feedback']) {
   const { recentTutorTurns, recentChatTurns, allowedForms, ...fields } = row[name].input;

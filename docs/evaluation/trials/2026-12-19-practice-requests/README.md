@@ -60,7 +60,7 @@ three direct selections and three accepted first attempts.
   support the intended sense, though we did not test grading of other replies.
 
 To repeat, set `OPENAI_API_KEY` and run `node "$TRIAL_DIR/compare.mjs"` from
-each revision’s `spikes/mandarin-journal` after `npm ci`. Set `TRIAL_DIR` to
+each revision’s Journal directory after `npm ci`. Set `TRIAL_DIR` to
 this directory’s absolute path. Run `node "$TRIAL_DIR/prepare.mjs"` on
 the revised checkout to replay the recorded final asks. Calls incur charges.
 Each ask file stores shared instructions, schema, tools and model settings

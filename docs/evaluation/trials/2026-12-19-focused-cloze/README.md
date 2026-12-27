@@ -24,7 +24,7 @@ The first word fixture misspelled nǐng as nǐn. The [initial attempt](fixture-e
 
 I sent the same ten inputs through the Journal’s Agents SDK and situation validators. Correction used `gpt-6-luna` with high reasoning effort. The other four writers used `gpt-6.2-sol`. All used `store: false`. Each file includes the rendered instructions, settings and output schema on the first row for each writer, then the individual messages, raw assistant outputs and validated cards. For refresh and retry the target in the request supplies the answer. No journal was opened.
 
-The [baseline](before.jsonl) reproduced the two oversized blanks. I used these results to revise the [writing guidance](../../../../spikes/mandarin-journal/situations/core.ts). These are development examples. They give no frequency estimate or evidence of how learners would answer.
+The [baseline](before.jsonl) reproduced the two oversized blanks. I used these results to revise the [writing guidance](../../../../situations/core.ts). These are development examples. They give no frequency estimate or evidence of how learners would answer.
 
 | Baseline | What else would fit? |
 | --- | --- |
@@ -64,10 +64,10 @@ The short cues leave room for different wording of the same idea. I found no com
 
 ## Replay
 
-Use Node 24.13 or newer and run `npm ci` in each revision’s `spikes/mandarin-journal` directory. Set `OPENAI_API_KEY` in the environment. From that directory run the same script by absolute path, with `TRIAL_DIR` pointing to this branch’s trial folder. Each run makes ten paid synthetic calls. An optional case ID such as `correction` limits the run to that input.
+Use Node 24.13 or newer and run `npm ci` in each revision’s Journal directory. Set `OPENAI_API_KEY` in the environment. From that directory run the same script by absolute path, with `TRIAL_DIR` pointing to this branch’s trial folder. Each run makes ten paid synthetic calls. An optional case ID such as `correction` limits the run to that input.
 
 ```sh
 node "$TRIAL_DIR/compare.mjs" > /tmp/journal-cloze-"$(git rev-parse --short HEAD)".jsonl
 ```
 
-Compare rows by ID. Check `invalid` and empty callbacks as well as the cards. This calls the writer and its validator once per input. The Journal’s separate preparation checks are exercised in [request preparation](../../../../spikes/mandarin-journal/curation-worker.test.ts) and [construction tests](../../../../spikes/mandarin-journal/noticed-targets.test.ts).
+Compare rows by ID. Check `invalid` and empty callbacks as well as the cards. This calls the writer and its validator once per input. The Journal’s separate preparation checks are exercised in [request preparation](../../../../curation-worker.test.ts) and [construction tests](../../../../noticed-targets.test.ts).

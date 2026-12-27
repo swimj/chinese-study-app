@@ -4,7 +4,7 @@ This synthetic trial checks whether the tutor can credit the skill a learner dem
 
 ## Results
 
-I reviewed one live `gpt-6.2-sol` response per case per version through the Journal SDK and validators. The baseline at `48905e71` used `feedback-v11` and `notice-v5`. The candidate used [feedback-v12](../../../../spikes/mandarin-journal/situations/feedback.ts) and [notice-v6](../../../../spikes/mandarin-journal/situations/notice.ts). The grading calls agreed with the expected decisions in **8 of 11** cases before and **11 of 11** after.
+I reviewed one live `gpt-6.2-sol` response per case per version through the Journal SDK and validators. The baseline at `48905e71` used `feedback-v11` and `notice-v5`. The candidate used [feedback-v12](../../../../situations/feedback.ts) and [notice-v6](../../../../situations/notice.ts). The grading calls agreed with the expected decisions in **8 of 11** cases before and **11 of 11** after.
 
 | Case | Before | After | Review |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ I reviewed one live `gpt-6.2-sol` response per case per version through the Jour
 
 The three newly credited replies each gave a single local fix. All four positive verdicts echoed the exact submission and returned no retry or callback. The two motivating slips resemble examples in the prompt. This small sample gives limited evidence about other wording or consistency over repeated runs.
 
-The [queue](../../../../spikes/mandarin-journal/record.ts) already excludes recall, so the notice trials call the model directly. Both versions saw the same synthetic answer with 同时 in the known vocabulary.
+The [queue](../../../../record.ts) already excludes recall, so the notice trials call the model directly. Both versions saw the same synthetic answer with 同时 in the known vocabulary.
 
 - With “同时 should be 同事 here.” the baseline marked 同时 flawed, proposed 同事 as a need and linked them as a confusion. The candidate recorded none of those and credited the construction.
 - With feedback explicitly identifying a mix-up between the meanings, both versions recorded all three signals.
@@ -32,7 +32,7 @@ The [queue](../../../../spikes/mandarin-journal/record.ts) already excludes reca
 
 [Cases and script](compare.mjs) · [Before](before.jsonl) · [After](after.jsonl)
 
-Keep the script path fixed and run from each revision’s `spikes/mandarin-journal` directory with dependencies installed. Set `OPENAI_API_KEY` in the environment. Each run makes 13 paid calls, plus one if the meeting answer earns credit. No journal is opened.
+Keep the script path fixed and run from each revision’s Journal directory with dependencies installed. Set `OPENAI_API_KEY` in the environment. Each run makes 13 paid calls, plus one if the meeting answer earns credit. No journal is opened.
 
 ```sh
 JOURNAL_MODEL=gpt-6.2-sol node "$TRIAL_DIR/compare.mjs" > "$OUTPUT"

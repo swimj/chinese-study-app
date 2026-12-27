@@ -2,7 +2,7 @@
 
 ## Expectations written before sampling
 
-Run [these synthetic cases](compare.mjs) once each on `67302172559efacc9fadaa3375dd0f4cce52aa62` and again with the revised [shared guidance](../../../../spikes/mandarin-journal/situations/core.ts). Keep the first drafts, including invalid or absent cards. Insert the expected answer and read the whole sentence, including words on either side of the gap. Judge whether someone would naturally understand the target in the intended sense. Check the writer's validation separately. A missing cloze gives no sentence to judge.
+Run [these synthetic cases](compare.mjs) once each on `67302172559efacc9fadaa3375dd0f4cce52aa62` and again with the revised [shared guidance](../../../../situations/core.ts). Keep the first drafts, including invalid or absent cards. Insert the expected answer and read the whole sentence, including words on either side of the gap. Judge whether someone would naturally understand the target in the intended sense. Check the writer's validation separately. A missing cloze gives no sentence to judge.
 
 | Case | What should come through |
 | --- | --- |
@@ -12,7 +12,7 @@ Run [these synthetic cases](compare.mjs) once each on `67302172559efacc9fadaa337
 | Judgment (correction lesson) | 把…看得太绝对 expresses an overly rigid judgment. Keep the short object between the two parts in the answer. |
 | Last train | Retrieve the whole phrase for being unable to catch the last train. 赶不上 should still do that work inside the longer answer. Leaving the train visible would miss the requested scope. |
 | Name | 景德镇 names the city in an ordinary sentence. |
-| Optimism | 往好处想 encourages a positive interpretation. The expression is usable even though it has no exact entry in the [v1 lexicon](../../../../spikes/mandarin-journal/language-assets/README.md) (checked against the 30,000 forms in lex.sqlite). |
+| Optimism | 往好处想 encourages a positive interpretation. The expression is usable even though it has no exact entry in the [v1 lexicon](../../../../language-assets/README.md) (checked against the 30,000 forms in lex.sqlite). |
 
 ## Review of the generated cards
 
@@ -36,7 +36,7 @@ One cue could be clearer. The revised correction hint says “don’t take an al
 
 All 14 drafts passed the Journal's situation validators on the first attempt. The first five rows used ordinary practice (`practiceGen-v12` → `v13`), the sixth a word retry (`wordVariant-v6` → `v7`), and the last a correction lesson (`correctionLesson-v9` → `v10`). The Journal's Agents SDK used `gpt-6.2-sol` for practice and retry and `gpt-6-luna` with high reasoning effort for correction. Each writer's first row contains the rendered instructions, schema and settings. Each row includes the input, raw assistant message, validated card and completed sentence. The retry uses the supplied form as its answer. I checked that the paired inputs, schemas and model settings matched and that only the shared passage changed in the instructions.
 
-With `OPENAI_API_KEY` exported and `TRIAL_DIR` set to this folder's absolute path, run from each revision's `spikes/mandarin-journal` after `npm ci`. Use a different output filename for each run. This makes seven paid calls with empty histories and opens no journal.
+With `OPENAI_API_KEY` exported and `TRIAL_DIR` set to this folder's absolute path, run from each revision's Journal directory after `npm ci`. Use a different output filename for each run. This makes seven paid calls with empty histories and opens no journal.
 
 ```sh
 node "$TRIAL_DIR/compare.mjs" > replay.jsonl

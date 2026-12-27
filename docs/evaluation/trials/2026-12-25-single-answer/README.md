@@ -1,6 +1,6 @@
 # Can the learner tell what to type?
 
-Compare the [practice writer](../../../../spikes/mandarin-journal/situations/practice.ts) and [correction lesson](../../../../spikes/mandarin-journal/situations/correction-lesson.ts) on five synthetic cases. The [baseline](before.jsonl) is main at `53af22f3` (practiceGen-v13, correctionLesson-v10). The [final run](after.jsonl) uses practiceGen-v15 and correctionLesson-v11.
+Compare the [practice writer](../../../../situations/practice.ts) and [correction lesson](../../../../situations/correction-lesson.ts) on five synthetic cases. The [baseline](before.jsonl) is main at `53af22f3` (practiceGen-v13, correctionLesson-v10). The [final run](after.jsonl) uses practiceGen-v15 and correctionLesson-v11.
 
 ## Expectations before sampling
 
@@ -24,8 +24,8 @@ Both comparison cards ask for one expression and explain why 微小 fits physica
 
 The [first draft](first-draft.jsonl) still gave “Anchor point (a familiar reference point that helps you make sense of something unfamiliar).” That prompted the shorter equivalent and qualifier guidance in v15. The final cue names the sense and leaves the family tree to the explanation. The correction prompt was unchanged between these last two runs.
 
-The baseline did not reproduce the two-answer or mismatched-verb failures. The [worker test](../../../../spikes/mandarin-journal/curation-worker.test.ts) injects the two-phrase draft to check the retry. One sample per case per run cannot establish failure rates or a general improvement in quality.
+The baseline did not reproduce the two-answer or mismatched-verb failures. The [worker test](../../../../curation-worker.test.ts) injects the two-phrase draft to check the retry. One sample per case per run cannot establish failure rates or a general improvement in quality.
 
 ## Reproduce
 
-Run [compare.mjs](compare.mjs) from each revision’s `spikes/mandarin-journal` directory with dependencies installed and `OPENAI_API_KEY` set. This makes paid SDK calls without opening a journal. The first row for each writer holds the common instructions, settings and schema. Each row records the input, raw response message and validation outcome.
+Run [compare.mjs](compare.mjs) from each revision’s Journal directory with dependencies installed and `OPENAI_API_KEY` set. This makes paid SDK calls without opening a journal. The first row for each writer holds the common instructions, settings and schema. Each row records the input, raw response message and validation outcome.

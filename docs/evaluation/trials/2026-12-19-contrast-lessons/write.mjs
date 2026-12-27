@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { runSituation, TEACH_MODEL } from '../../../../spikes/mandarin-journal/tutor.ts';
-import { promptVersions, validateTurn } from '../../../../spikes/mandarin-journal/situations/index.ts';
+import { runSituation, TEACH_MODEL } from '../../../../tutor.ts';
+import { promptVersions, validateTurn } from '../../../../situations/index.ts';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8').trim().split('\n').map(line => JSON.parse(line));
 const rows = [...read('results.jsonl'), read('alternatives.jsonl').find(row => row.selected.length)];

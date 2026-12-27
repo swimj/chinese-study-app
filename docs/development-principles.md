@@ -8,7 +8,7 @@ across features and delivery methods.
 [AGENTS.md](../AGENTS.md) defines task scope, execution rules, and repository
 conventions. The [PR delivery and Graphite workflow](stacked-feature-development-and-review.md)
 explains how to organize, publish, and revise review units. The
-[Journal test guide](../spikes/mandarin-journal/README.md#where-journal-tests-belong) routes to concrete verification tools and coverage;
+[Journal test guide](../README.md#where-journal-tests-belong) routes to concrete verification tools and coverage;
 [documentation principles](documentation-principles.md) guide the explanations
 maintained alongside the code.
 
@@ -52,7 +52,7 @@ those differences, rather than the mere presence of a new backend.
 
 Preserve coverage of applicable regression risks in the replacement. The test
 level and number of cases can change. For the Mandarin Journal, see
-[where Journal tests belong](../spikes/mandarin-journal/README.md#where-journal-tests-belong).
+[where Journal tests belong](../README.md#where-journal-tests-belong).
 Preserve expected outcomes unless the task authorizes changing them. Where
 separate implementations share a contract, consider running the same behavioral
 cases against each adapter.

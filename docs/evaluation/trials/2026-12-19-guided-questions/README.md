@@ -47,9 +47,9 @@ capture classification or long conversations.
 
 ## Repeat
 
-Run [compare.mjs](compare.mjs) from each revision’s `spikes/mandarin-journal`
+Run [compare.mjs](compare.mjs) from each revision’s Journal directory
 after `npm ci`. Use this trial directory’s absolute path for `TRIAL_DIR`.
-Set `OPENAI_API_KEY` for paid calls. Convert the existing [fixture screenshot](../../../../spikes/mandarin-journal/design/grid-home/read-phone.png)
+Set `OPENAI_API_KEY` for paid calls. Convert the existing [fixture screenshot](../../../../design/grid-home/read-phone.png)
 once on macOS and use the same JPEG for both runs.
 
 ```sh

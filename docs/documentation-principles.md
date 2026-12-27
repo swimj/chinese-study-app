@@ -50,7 +50,7 @@ The logical relationships determine the useful file boundaries and locations.
 
 The two main entry points answer different questions. **AGENTS.md** helps an
 agent find instructions for conducting its work, such as writing documentation
-or validating a change. **The [Journal README](../spikes/mandarin-journal/README.md)** helps any reader find
+or validating a change. **The [Journal README](../README.md)** helps any reader find
 knowledge about the application, such as scheduling behavior or persistence.
 A procedure can link to the application explanations needed to carry it out.
 

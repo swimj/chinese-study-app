@@ -42,6 +42,6 @@ hash and model output. No baseline call used search.
 All seven final outputs passed validation. No revised call had journal search
 or ambient conversation. One run per case cannot establish reliability.
 To repeat, run `node "$TRIAL_DIR/compare.mjs"` from each revision’s
-`spikes/mandarin-journal` after `npm ci`, with this directory’s absolute path
+Journal directory after `npm ci`, with this directory’s absolute path
 in `TRIAL_DIR` and `OPENAI_API_KEY` set. Calls incur charges. Redirect stdout
 to retain full requests and outputs.
