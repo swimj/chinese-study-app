@@ -106,6 +106,13 @@ for a clearer interaction. Omit instructions such as â€œGive the Mandarin wordâ€
 when the exercise already establishes the action. Keep copy that teaches,
 explains a consequential choice, or helps someone recover from an error.
 
+For developer-only tools and guides, keep routine tasks short. Errors should
+say what went wrong and how to fix it. Even reasonable checks add up. Keep a
+safeguard only if the problem it prevents is likely or serious enough to
+justify the extra work. Keep secrets out of the public repository, guard
+against unintended spending, and protect other people's data. Before finishing,
+walk through the steps the developer actually has to take.
+
 ## Data and operational boundaries
 
 Use production data read-only when needed for analysis. Keep learner data
