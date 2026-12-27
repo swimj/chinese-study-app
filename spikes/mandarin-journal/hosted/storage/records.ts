@@ -13,11 +13,19 @@ function readStatement(audit: boolean) {
     names
       .map((name) => {
         const { columns, serialized } = relations[name];
-        const fields = !audit && name === 'curation_passes' ? 'id seq at trigger failure review_cause' : columns;
+        const passes = !audit && name === 'curation_passes';
+        const fields = passes ? 'id seq at day trigger failure review_cause' : columns;
         const json: readonly string[] = serialized;
         const select = fields
           .split(' ')
           .map((key) => (json.includes(key) ? `${quote(key)}::text as ${quote(key)}` : quote(key)));
+        // Members include closed subjects. Only IDs in the frozen model
+        // input were open. Leave the evidence and prompt in Postgres.
+        if (passes) select.push(`case when seq=(select max(seq) from journal.curation_passes
+          where learner_id=$1 and trigger<>'schedule') then json_build_object(
+            'vacancies', input_json->'vacancies',
+            'ids', array(select c->>'id' from json_array_elements(input_json->'candidates') c)
+          ) end as "openList"`);
         return `select '${name}' as name, v.sequence, row_to_json(v) as value from
       (select sequence,${select.join()} from journal.${name} where learner_id=$1) v`;
       })

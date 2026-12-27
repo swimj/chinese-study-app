@@ -14,19 +14,19 @@ export type Store = DatabaseSync | Unit;
 export const isUnit = (store: Store): store is Unit => store instanceof Unit;
 
 export type JournalBody = Omit<State, 'practice' | 'pending' | 'attempts' | 'notice' | 'practiceTime'>;
-// During normal work a historical comparison only needs its identity,
-// outcome and timestamps. Full prompts and snapshots travel on insert and
-// during the offline import audit.
+// Only the latest tutor pass needs its open list in the working set.
+// Full prompts and snapshots travel on insert and during the offline audit.
 export type ComparisonRecord = {
   seq: number;
   id: string;
   at: string;
+  day: string;
   trigger: string;
   failure: string | null;
   review_cause: string | null;
+  openList?: { ids: string[]; vacancies: number | null } | null;
 };
 export type ComparisonTrace = {
-  day: string;
   previous: string | null;
   model: string;
   version: string;

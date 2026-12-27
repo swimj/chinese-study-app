@@ -28,6 +28,7 @@ export const tutorTriggers = {
   restart: 'on restart',
   rollover: 'at the start of a new learning day',
   quiet: 'quiet after changes',
+  retry: 'retry after failed comparison',
   'session end': 'after a session',
   manual: 'started manually',
   request: 'learner request',

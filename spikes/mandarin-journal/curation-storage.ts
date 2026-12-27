@@ -297,8 +297,29 @@ export function hasWaitingRequest(db: Store) {
 }
 
 export function latestComparison(db: Store) {
-  return isUnit(db) ? db.rows.curation_passes.findLast(p => p.trigger !== 'schedule')
-    : db.prepare("SELECT id,failure FROM curation_passes WHERE trigger!='schedule' ORDER BY seq DESC LIMIT 1").get();
+  if (isUnit(db)) return db.rows.curation_passes.findLast(p => p.trigger !== 'schedule');
+  const row = db.prepare("SELECT id,at,day,trigger,failure FROM curation_passes WHERE trigger!='schedule' ORDER BY seq DESC LIMIT 1").get();
+  if (row) return { id: String(row.id), at: String(row.at), day: String(row.day), trigger: String(row.trigger),
+    failure: row.failure === null ? null : String(row.failure) };
+}
+
+// Match the pass-local IDs that reached the tutor to their durable source
+// keys. An empty list or a full manual check without requests made no call.
+export function comparedSubjects(db: Store, pass: string) {
+  const stored = isUnit(db) ? db.rows.curation_passes.findLast(p => p.id === pass) : undefined;
+  let list = stored?.openList;
+  if (!list) {
+    const json = isUnit(db) ? stored?.input_json : db.prepare('SELECT input_json FROM curation_passes WHERE id=?').get(pass)?.input_json;
+    if (typeof json !== 'string') throw new Error('Missing comparison input for ' + pass);
+    const input: Comparison['input'] = JSON.parse(json);
+    list = { vacancies: input.vacancies, ids: input.candidates.map(c => c.id) };
+  }
+  const open = new Set(list.ids);
+  const members = isUnit(db) ? db.rows.curation_members.filter(m => m.pass === pass)
+    : db.prepare('SELECT candidate,key FROM curation_members WHERE pass=?').all(pass);
+  const keys = new Set(members.filter(m => open.has(String(m.candidate))).map(m => String(m.key)));
+  if (list.vacancies === 0 && ![...keys].some(key => key.startsWith('request:'))) keys.clear();
+  return keys;
 }
 
 export function preparationResults(db: Store, pass: string) {

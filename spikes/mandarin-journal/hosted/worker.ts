@@ -289,7 +289,8 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
         parking = false;
         return;
       }
-      const next = storage.park!();
+      const { retryAt, ...next } = storage.park!();
+      const deadline = Math.min(next.quietAt ?? Infinity, retryAt ?? Infinity);
       close();
       await scoped(pool, scope, async (db) => {
         const cleared = await db.query(
@@ -305,7 +306,7 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
             token,
             next,
             PRACTICE_ROLLOVER_HOUR,
-            next.quietAt === undefined ? null : Math.max(0, next.quietAt - Date.now()),
+            Number.isFinite(deadline) ? Math.max(0, deadline - Date.now()) : null,
           ],
         );
         if (!cleared.rowCount) return;

@@ -281,10 +281,9 @@ recall or contrast quiz. Scheduled reviews, owed work, retries and explicit
 requests are excluded. Average the last five such days, substituting
 `INITIAL_DAILY_OPENINGS` (10) for each missing day.
 
-The target is twice that average, rounded up to a whole card. Below one
-day's worth, count valid unassigned cards and pending selections toward
-the target and compare once for the remaining vacancies. Pending work
-also counts toward the refill threshold. Ten lessons waiting behind a
+The target is twice that average, rounded up to a whole card. Count valid
+unassigned cards and pending selections toward both the target and the
+one-day refill threshold. Ten lessons waiting behind a
 single outstanding quiz still count as ten cards. With a daily average
 of ten, ten cards suffice and nine leave space for eleven. The comparison’s
 `vacancies` is capped at the number of open discretionary subjects. With
@@ -293,14 +292,48 @@ With none and no requests, the worker records the check locally, skips the
 model comparison and allows the ordinary break. New evidence starts the
 usual quiet period even after an empty check.
 
+### When another comparison is due
+
+Below one day's worth, the tutor can compare once for the remaining
+vacancies. Choosing few cards or none can leave supply low. The worker
+waits until the next 4 a.m. practice day, a session ends, the learner
+requests practice or enough new material accumulates. A deliberate
+manual check can run at any time. If assignments took supply below a
+day's worth, a restart can recover the refill even when the journal
+stopped before its session-end check.
+
+For a quiet-time comparison, **three distinct subjects must be open
+that were absent from the last comparison's open list**. For example,
+two new words and a new lookup sense qualify after ten quiet minutes.
+More evidence for a word already on that list adds nothing to the count.
+Moving through a reading changes passage context, but neither the current passages
+nor the automatic everyday conversation suggestion count. A local
+check with no comparison call starts no wait.
+
 Requests trigger a run even with a full supply. They take no vacancies,
 get prepared first and retain their decision until assignment or failure.
 A request during a sitting adds no discretionary work. Routine reading
-admission waits until a comparison is due. The worker claims tutor work,
-freezes the input and releases SQLite during model calls. It checks space
-and coverage again on publication. A failed comparison, short batch or
-rejected set waits for another check. See [practice storage](practice-storage.md)
-for ownership and recovery.
+admission waits until a comparison is due. The worker takes the tutor
+claim before checking history. It matches the open IDs in the last
+tutor input to stable keys in `curation_members`. Scheduled reviews
+leave that comparison and its timers alone. The worker freezes the input
+and releases SQLite during model calls. It checks space and coverage
+again on publication.
+
+A failed comparison shows as an error in Model activity and keeps its
+reason in the pass history. The worker retries once after five minutes
+if practice still needs a refill or a request is waiting. Changes never
+extend that allowance. An unfilled request from the failed input waits
+with it. A new request can run immediately. A failed `retry` pass waits
+for an ordinary trigger. Closing the journal during comparison records
+no failure. This limit is separate from [card-writing retries](#preparation-retries).
+
+The recorded practice day, failure time and trigger survive a restart
+or upgrade. The [hosted worker](hosted-service.md) also resumes a saved
+quiet deadline after sleeping. On a cold restart with enough new
+subjects and no saved deadline, the worker observes ten minutes of
+quiet from discovery. See [practice storage](practice-storage.md) for
+ownership and recovery.
 
 The original decision and card ID survive later passes, additional activity
 and restarts. Withdrawal, a flagged source, changed sense or correction,

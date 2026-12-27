@@ -73,7 +73,11 @@ function reviewBatch(id: string, at: string, cause: unknown) {
   return { id, at, label: 'Scheduled reviews · ' + reviewTriggerLabel(cause) };
 }
 const QUIET_MS = 10 * 60_000;
+const RETRY_MS = 5 * 60_000;
+const NEW_SUBJECTS = 3;
 const inFlight = new Set<string>();
+
+class ComparisonFailed extends Error {}
 
 function selection(group: Selection['group'], members: Candidate[], data: Snapshot): Selection {
   return { group, members, cutoff: data.input.cutoff, forms: group.pair ?? [...new Set(members.flatMap(c => c.forms))],
@@ -221,6 +225,8 @@ export function curationWorker(options: Options) {
   let trigger: Trigger | undefined;
   const previous = typeof path === 'string' ? undefined : path.continuation;
   let dirtyAt = previous?.quietAt === undefined ? undefined : previous.quietAt - QUIET_MS;
+  let observedPass: string | undefined;
+  let retryAt: number | undefined;
   let day = previous?.day ?? practiceDay(new Date(), options.zone());
   // Moving through the deck may open room for another review, but should
   // never keep retrying a failed writer. A later routine check can try again.
@@ -278,7 +284,7 @@ export function curationWorker(options: Options) {
       else held = true;
     }
     if (!held && alive(storage.holder(db, ''))) return 'preparing';
-    if (!held && trigger) return 'checking';
+    if (!held && (trigger === 'session end' || trigger === 'request' || trigger === 'manual')) return 'checking';
     // A short or empty selection is a valid judgment. A batch that tried to
     // write cards and produced none is different, including rejected retries.
     const latest = storage.latestComparison(db);
@@ -291,11 +297,57 @@ export function curationWorker(options: Options) {
     return held || reviewHeld ? 'later' : 'empty';
   }
 
+  // A different local handle can finish a comparison and then close.
+  // Observe its result independently from learner changes. A failed retry
+  // has its own pass and never arms another timer.
+  function observeComparison() {
+    const last = storage.latestComparison(db);
+    if (observedPass !== last?.id) {
+      observedPass = last?.id;
+      retryAt = last && last.failure !== null && last.trigger !== 'retry' ? Date.parse(last.at) + RETRY_MS : undefined;
+    }
+    return last;
+  }
+
+  // Check under the tutor claim, before even reading admission can make a
+  // model call. Another handle may have satisfied this wake in the meantime.
   function due(why: Trigger) {
     const { supply, pending, daily, vacancies } = recheck();
-    if (storage.hasWaitingRequest(db)) return { review: true };
-    if (why === 'manual') return { review: vacancies > 0 };
-    if (why !== 'request' && supply + pending < daily && !options.sitting()) return { review: true };
+    const waiting = storage.hasWaitingRequest(db);
+    if (why === 'manual') return { why, review: waiting || vacancies > 0 };
+    if (why === 'request' && !waiting) return;
+
+    const last = observeComparison();
+    const retry = retryAt !== undefined && Date.now() >= retryAt;
+    if (retry) retryAt = undefined;
+    if (why === 'retry' && !retry) return;
+    const refill = supply + pending < daily && !options.sitting();
+    if (!waiting && !refill) return;
+    const run = { why, review: true };
+    if (!last || why === 'session end' || last.day !== practiceDay(new Date(), options.zone())) return run;
+    if (waiting && last.failure === null) return run;
+
+    const seen = storage.comparedSubjects(db, last.id);
+    if (!seen.size) return run;
+    // A failed comparison leaves requests unbound. Only a request missing
+    // from that input is a new instruction to compare immediately.
+    const candidates = collectCuration(db, path, new Date()).input.candidates;
+    if (waiting && candidates.some(c => c.request && !seen.has(c.key))) return { why: 'request' as const, review: true };
+    if (retry) return { why: 'retry' as const, review: true };
+    if (retryAt !== undefined || !refill) return;
+
+    // A session can commit its last assignment and stop before the
+    // background refill runs. Recover a drop through the daily threshold.
+    const used = storage.assignedOpenings(db).filter(row => row.purpose !== 'settle' && String(row.at) > last.at);
+    if (supply + pending + new Set(used.map(row => row.card)).size >= daily) return run;
+    // Reading positions supply incidental passage context, even without
+    // a save, lookup or question. Only newly open subjects count.
+    const fresh = candidates.filter(c => c.eligibility?.open && !c.request &&
+      !c.key.startsWith('reading:') && c.key !== 'everyday' && !seen.has(c.key));
+    if (fresh.length < NEW_SUBJECTS) return;
+    if (why === 'quiet') return run;
+    // A cold restart has no quiet deadline. Observe quiet from discovery.
+    dirtyAt = Date.now();
   }
 
   async function pass(why: Trigger, id: string, review: boolean) {
@@ -335,9 +387,12 @@ export function curationWorker(options: Options) {
         }
       }
     } catch (error) {
-      if (!closed) write(() => appendPass(db, data, { ...info, raw, usage,
+      if (closed) return;
+      // Date the failure when it happened so a slow call still gets the
+      // full delay. input.asOf remains the frozen comparison cutoff.
+      write(() => appendPass(db, data, { ...info, at: new Date().toISOString(), raw, usage,
         failure: error instanceof Error ? error.message.slice(0, 200) : 'Comparison failed' }, []));
-      return;
+      throw new ComparisonFailed();
     }
     if (closed) return;
     const selected = write(() => {
@@ -483,11 +538,19 @@ export function curationWorker(options: Options) {
       while (!closed && trigger) {
         const why = trigger;
         trigger = undefined;
-        dirtyAt = undefined;
+        if (why !== 'retry') dirtyAt = undefined;
         const run = write(() => due(why));
         const id = randomUUID();
-        if (run) await background('Curate practice', id, () => pass(why, id, run.review),
-          { actionLabel: 'Curate practice · ' + tutorTriggers[why] });
+        if (run) {
+          try {
+            await background('Curate practice', id, () => pass(run.why, id, run.review),
+              { actionLabel: 'Curate practice · ' + tutorTriggers[run.why] });
+          } catch (error) {
+            // Let activity finish both the job and action as errors. A
+            // recorded comparison failure must not strand existing picks.
+            if (!(error instanceof ComparisonFailed)) throw error;
+          }
+        }
         if (!closed) await prepareBatch(kind);
         if (!closed && run) write(() => {
           // A source for a different card may have changed during a writer call.
@@ -533,6 +596,7 @@ export function curationWorker(options: Options) {
     const now = new Date();
     const zone = options.zone();
     const current = practiceDay(now, zone);
+    observeComparison();
     const latest = stamp();
     if (latest !== observed) {
       observed = latest;
@@ -547,8 +611,11 @@ export function curationWorker(options: Options) {
     if (day !== current) {
       day = current;
       void wake('rollover');
+    } else if (!running.tutor && trigger) void start('tutor');
+    else if (!running.tutor && retryAt !== undefined && now.getTime() >= retryAt) {
+      trigger = 'retry';
+      void start('tutor');
     } else if (!running.tutor && dirtyAt !== undefined && now.getTime() - dirtyAt >= QUIET_MS) void wake('quiet');
-    else if (!running.tutor && trigger) void start('tutor');
     if (!running.schedule && reviewsPending) void start('schedule');
   }
   // A crash may have left a committed selection without its action. Repair
@@ -563,8 +630,9 @@ export function curationWorker(options: Options) {
   // Releasing an idle working set isn't a restart. Carry the quiet
   // deadline and both learner-local day keys across the handoff.
   if (typeof path !== 'string') path.park = () => {
+    observeComparison();
     if (observed !== stamp()) dirtyAt = Date.now();
-    return {calendar,day,quietAt:dirtyAt === undefined ? undefined : dirtyAt + QUIET_MS};
+    return { calendar, day, quietAt: dirtyAt === undefined ? undefined : dirtyAt + QUIET_MS, retryAt };
   };
   if (previous) tick();
   else void wake('restart');
