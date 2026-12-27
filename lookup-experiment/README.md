@@ -348,7 +348,7 @@ The first reader trial should compare instant local answers plus Sol on unresolv
 
 ## Reproduce the original reference runs
 
-From the journal spike directory, install dependencies as described in the [journal runbook](../RUNBOOK.md). The historical local run used `LOOKUP_DICTIONARY` to load a full extracted CC-CEDICT v1 file. The snapshot contained 125,413 entries, published November 14, 2026, SHA-256 `3532048c5c434b1be952b327082d71e1957099db8e6d6e531722643f75fd308b`. The recorded excerpts and the [bundled reader sample](reader-dictionary.sample.u8) retain the source license. Tone marks were converted from numbered pinyin. [CC-CEDICT, published by MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+From the repository root, install dependencies as described in the [journal runbook](../RUNBOOK.md). The historical local run used `LOOKUP_DICTIONARY` to load a full extracted CC-CEDICT v1 file. The snapshot contained 125,413 entries, published November 14, 2026, SHA-256 `3532048c5c434b1be952b327082d71e1957099db8e6d6e531722643f75fd308b`. The recorded excerpts and the [bundled reader sample](reader-dictionary.sample.u8) retain the source license. Tone marks were converted from numbered pinyin. [CC-CEDICT, published by MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 ```sh
 npm run lookup:eval -- local .local/comparison/local.jsonl

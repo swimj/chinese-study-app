@@ -20,12 +20,15 @@ results you need from `.local/experiments/` before removing a checkout.
 On Linux the journal home is `$XDG_DATA_HOME/mandarin-journal`.
 `JOURNAL_HOME` overrides it.
 
-When moving from a nested checkout, finish and fetch any experiment at its
-original Git revision before pulling. Git leaves ignored files behind. With
-local processes stopped, move the Journal’s `.env`, `.env.keys`, `.local/`
-and `language-assets/.cache/` to the same relative paths at the repository
-root. Save any existing destinations privately first, especially the retired
-app’s `.env`. Leave its `data/` alone. Run `npm ci` at the root.
+Before pulling the move, finish and fetch any experiment at its original Git
+revision and stop local Journal processes. From a clean primary checkout on
+`main`, run `git pull --ff-only && bash ops/move-journal.sh OLD_DIRECTORY`,
+substituting the previous Journal folder relative to the repository root.
+The [move script](ops/move-journal.sh) checks for conflicts before moving
+`.env`, `.env.keys`, `.local/` and `language-assets/.cache/`. It installs or
+checks dependencies and verifies the dictionary and TypeScript. Preserve
+conflicting files privately before retrying. Leave the retired app’s `data/`
+alone.
 
 ## Run the real journal from main
 
@@ -240,7 +243,7 @@ users. Use private [Tailscale Serve](https://tailscale.com/docs/reference/tailsc
 for the journal.
 
 If `tailscale` is outside your startup PATH, put an absolute
-`JOURNAL_TAILSCALE_BIN` path in the spike's ignored `.env` file. On this Mac
+`JOURNAL_TAILSCALE_BIN` path in the ignored `.env` at the repository root. On this Mac
 with Homebrew, that can be `JOURNAL_TAILSCALE_BIN=/opt/homebrew/bin/tailscale`.
 If discovery fails, startup reports loopback-only access. Check Tailscale and
 restart the journal to discover its name again. Copy and fixture profiles use
