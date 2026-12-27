@@ -283,8 +283,11 @@ Inspect visual changes in a real browser. A one-time check can suffice.
 
 **Expect unrelated changes to merge.** Give tests their own inputs. Tie
 fixtures and assertions to details of the checkout only when the behavior
-requires them. For example, an updater fixture that lists the operator's
-dependencies by hand can break whenever the operator adds an import.
+requires them. For example, the [updater decision tests](hosted/test/update.test.ts)
+use a [small target version](hosted/test/update-target/) with its own migrations
+and dictionary. One [integration test](hosted/test/update-release.test.ts)
+prepares the full tracked checkout and runs its operator on PostgreSQL 17.
+A new operator import needs no change to the fixture.
 
 Practice illustrates how to split the checks across those levels.
 

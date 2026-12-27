@@ -12,10 +12,7 @@ import { skipWithoutV1 } from './test/reader-release-fixture.ts';
 test('v1 lookup segments both compounds, checks catalog cards and sends a lex-only tap directly to context', { skip: skipWithoutV1 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'reader-generated-lookup-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const setting = process.env.JOURNAL_LANGUAGE_RELEASE;
-  delete process.env.JOURNAL_LANGUAGE_RELEASE;
-  t.after(() => { if (setting !== undefined) process.env.JOURNAL_LANGUAGE_RELEASE = setting; });
-  const release = openLanguageRelease();
+  const release = openLanguageRelease('v1');
   t.after(() => release.close());
   assert.equal(release.identity.id, 'v1');
   const catalog = openReaderCatalog(join(dir, 'journal.sqlite'), release);

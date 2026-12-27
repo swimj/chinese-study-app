@@ -43,6 +43,12 @@ test('latest opens the published bundle and verifies its ancestry; a pinned ID s
   const root = fixture(t);
   writeReleaseFixture(root, { releaseId: 'v2' });
   const original = openLanguageRelease('v1', root);
+  const setting = process.env.JOURNAL_LANGUAGE_RELEASE;
+  delete process.env.JOURNAL_LANGUAGE_RELEASE;
+  t.after(() => { if (setting !== undefined) process.env.JOURNAL_LANGUAGE_RELEASE = setting; });
+  const byDefault = openLanguageRelease(undefined, root);
+  t.after(() => byDefault.close());
+  assert.deepEqual(byDefault.identity, original.identity);
   const latest = openLanguageRelease('latest', root);
   t.after(() => { original.close(); latest.close(); });
   assert.equal(latest.identity.id, 'v2');

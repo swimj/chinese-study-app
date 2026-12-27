@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createActivity } from './activity.ts';
 import { createReaderCatalog } from './reader-catalog.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
+import { lookupData } from './test/reader-lookup.ts';
 import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import type { LookupInput } from './reader-dictionary.ts';
 
-const dictionaryPath = fileURLToPath(new URL('./lookup-experiment/reader-dictionary.sample.u8', import.meta.url));
-const offline = { dictionaryPath, decisionEnabled: false, contextEnabled: false };
+const offline = { ...lookupData, decisionEnabled: false, contextEnabled: false };
 function target(kind: LookupInput['kind'], marked: string): LookupInput {
   const [before, focus, after] = marked.split(/[【】]/);
   return { kind, text: before + focus + after, start: before.length, end: before.length + focus.length };
@@ -37,7 +36,7 @@ test('the offline fixture provides an occurrence-specific practice recheck witho
 test('one clear dictionary card gets the singleton check; both acceptance and deferral retain its probability', async t => {
   let yes: number;
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: yes }));
-  const reader = createLookupService({ dictionaryPath, contextEnabled: true, async context(_arm, input) {
+  const reader = createLookupService({ ...lookupData, contextEnabled: true, async context(_arm, input) {
     assert.equal(input.text, '酒保调了一杯螺丝刀。');
     return { ...contextTrace, answer: { span: '螺丝刀', pinyin: 'luósīdāo', gloss: 'a screwdriver cocktail', chunks: [] } };
   } });
@@ -70,7 +69,7 @@ test('a menu uses the exact pointed occurrence and displays the stored card at t
   const probabilities = { A: 0.85, B: 0.1, C: 0.03, D: 0.02 };
   const http = stubDecision(t, () => decisionResponse({ type: 'choice', choice: 'A', probabilities, confidence: 0.45 }));
   const input = target('selection', '外面下雨了。借的伞还没【还】。明天再去。');
-  const lookup = await createLookupService({ dictionaryPath, contextEnabled: false }).lookup(input);
+  const lookup = await createLookupService({ ...lookupData, contextEnabled: false }).lookup(input);
   assert.equal(http.mock.callCount(), 1);
   const [url, init] = http.mock.calls[0].arguments;
   assert.equal(url, 'https://openrouter.ai/api/alpha/decisions');
@@ -110,7 +109,7 @@ test('a selected catalog form crossing a sentence split records the paragraph it
   const catalog = createReaderCatalog([{ wordId: 'pi', forms: ['3.14'], pinyin: 'sān diǎn yī sì',
     senses: [{ senseId: 'pi-rounded', label: 'three point one four' }] }]);
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 1 }));
-  const lookup = await createLookupService({ dictionaryPath, catalogSnapshot: () => catalog }).lookup(input);
+  const lookup = await createLookupService({ ...lookupData, catalogSnapshot: () => catalog }).lookup(input);
   const { state } = JSON.parse(String(http.mock.calls[0].arguments[1]?.body));
   assert.equal(state.passage, '请看黑板。圆周率约为**3.14**。继续计算。');
   const [call] = lookup.evidence.calls;
@@ -122,7 +121,7 @@ test('a selected catalog form crossing a sentence split records the paragraph it
 test('the replay applies its window to the resolved decision span and sends the original tap to Sol', async t => {
   const input = target('tap', '他昨天收拾了车库。他找不到螺【丝】刀，东西太多了。');
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.05 }));
-  const reader = createLookupService({ dictionaryPath, decisionPresentation: { window: 'clause', format: 'inline' },
+  const reader = createLookupService({ ...lookupData, decisionPresentation: { window: 'clause', format: 'inline' },
     contextEnabled: true, async context(_arm, received, suggestion) {
       assert.deepEqual(received, input);
       assert.equal(suggestion, '螺丝刀');
@@ -155,7 +154,7 @@ test('a deferred menu leads to one Sol call depending on the recorded decision a
       if ('status' in item) return Response.json({ error: 'private provider trace' }, { status: item.status });
       throw new DOMException('private transport error', 'TimeoutError');
     });
-    const reader = createLookupService({ dictionaryPath, contextEnabled: true, async context(arm, received, suggestion) {
+    const reader = createLookupService({ ...lookupData, contextEnabled: true, async context(arm, received, suggestion) {
       assert.equal(arm, 'context');
       assert.deepEqual(received, input);
       assert.equal(suggestion, '还');
@@ -194,7 +193,7 @@ test('a deferred menu leads to one Sol call depending on the recorded decision a
 test('unknown exact snippets preserve the deliberate selection in the strong path', async t => {
   const http = stubDecision(t, () => { throw new Error('Unexpected call'); });
   const input = target('selection', '我们研【究生】命的起源。');
-  const answer = await createLookupService({ dictionaryPath, contextEnabled: true,
+  const answer = await createLookupService({ ...lookupData, contextEnabled: true,
     async context(_arm, received) {
       assert.equal(received.kind, 'selection');
       return { ...contextTrace, answer: {
@@ -341,7 +340,7 @@ test('missing decision key and alternate context model are visible in the lookup
   delete process.env.OPENROUTER_API_KEY;
   t.after(() => { if (previous !== undefined) process.env.OPENROUTER_API_KEY = previous; });
   const http = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected call'); });
-  const reader = createLookupService({ dictionaryPath, contextEnabled: true,
+  const reader = createLookupService({ ...lookupData, contextEnabled: true,
     async context() {
       return { ...contextTrace, model: 'alternate-context-model',
         answer: { span: '还', pinyin: 'huán', gloss: 'return', chunks: [] } };
@@ -356,7 +355,7 @@ test('missing decision key and alternate context model are visible in the lookup
 test('an exact catalog selection inside a compound reaches one decision even when tap segmentation finds the compound', async t => {
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.15 }));
   const input = target('selection', '他已病【垂】危。');
-  const lookup = await createLookupService({ dictionaryPath, contextEnabled: true, async context(_arm, received) {
+  const lookup = await createLookupService({ ...lookupData, contextEnabled: true, async context(_arm, received) {
     assert.deepEqual(received, input);
     return { ...contextTrace, answer: { span: '垂', pinyin: 'chuí', gloss: 'on the verge, in 垂危', chunks: [] } };
   } }).lookup(input);
@@ -368,7 +367,7 @@ test('an exact catalog selection inside a compound reaches one decision even whe
 
 test('an ambiguous dictionary-only entry skips the decision', async t => {
   const http = stubDecision(t, () => { throw new Error('Unexpected call'); });
-  const lookup = await createLookupService({ dictionaryPath, contextEnabled: false })
+  const lookup = await createLookupService({ ...lookupData, contextEnabled: false })
     .lookup(target('selection', '还在【研究】呢。'));
   assert.equal(http.mock.callCount(), 0);
   assert.deepEqual(lookup.evidence.candidates, []);
@@ -378,7 +377,7 @@ test('an ambiguous dictionary-only entry skips the decision', async t => {
 
 test('a deferred catalog card with Sol off is unavailable even in a passage with an authored example', async t => {
   stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.80 }));
-  const result = await createLookupService({ dictionaryPath, contextEnabled: false }).lookup(
+  const result = await createLookupService({ ...lookupData, contextEnabled: false }).lookup(
     target('tap', '河边的报【刊】亭。'), { documentId: 'riverside-kiosk', blockId: 'opening' });
   assert.equal(result.route, 'unavailable');
   assert.equal(result.answer, null);

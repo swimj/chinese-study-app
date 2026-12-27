@@ -1,22 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { bootstrap, migrate } from '../storage/admin.ts';
 
-function connect(user: string, database: string) {
-  const host = process.env.JOURNAL_TEST_SOCKET;
+function connect(user: string, database: string, host = process.env.JOURNAL_TEST_SOCKET) {
   if (!host?.match(/^\/tmp\/journal\.[a-zA-Z0-9]{8}$/)) throw new Error('Run bash hosted/test/postgres.sh');
   return new Pool({ user, database, host, port: 5432, max: 4, connectionTimeoutMillis: 5000 });
 }
 
+export async function createJournalDatabase(host = process.env.JOURNAL_TEST_SOCKET) {
+  const admin = connect('postgres', 'postgres', host);
+  try {
+    const { rows: [server] } = await admin.query(`select current_setting('listen_addresses') as listeners,
+      current_setting('unix_socket_directories') as sockets, inet_server_addr() as address`);
+    if (server.listeners !== '' || server.sockets !== host || server.address !== null)
+      throw new Error('Expected a private socket-only cluster');
+    await admin.query('create database journal');
+  } finally { await admin.end(); }
+  return connect('postgres', 'journal', host);
+}
+
 if (import.meta.main) {
-  const admin = connect('postgres', 'postgres');
-  const { rows: [server] } = await admin.query(`select current_setting('listen_addresses') as listeners,
-    current_setting('unix_socket_directories') as sockets, inet_server_addr() as address`);
-  if (server.listeners !== '' || server.sockets !== process.env.JOURNAL_TEST_SOCKET || server.address !== null)
-    throw new Error('Expected a private socket-only cluster');
-  await admin.query('create database journal');
-  await admin.end();
-  const template = connect('postgres', 'journal');
+  const { bootstrap, migrate } = await import('../storage/admin.ts');
+  const template = await createJournalDatabase();
   await bootstrap(template);
   await template.end();
   const migrator = connect('journal_migrator', 'journal');

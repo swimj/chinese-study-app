@@ -1,25 +1,10 @@
 import { strict as assert } from 'node:assert';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { once } from 'node:events';
-import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
-  rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { chmodSync, cpSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
-import { Client } from 'pg';
 import { checkPlan, type Services } from '../update/railway.ts';
-
-const packageName = 'swimj/mandarin-journal-main';
-const digest = (text: string) => 'sha256:' + createHash('sha256').update(text).digest('hex');
-function image(commit: string, name = packageName) {
-  const config = JSON.stringify({ os: 'linux', architecture: 'amd64',
-    config: { Labels: { 'org.opencontainers.image.revision': commit } } });
-  const configDigest = digest(config);
-  const manifest = JSON.stringify({ config: { digest: configDigest } });
-  return { commit, name, manifest, config, configDigest, digest: digest(manifest),
-    ref: 'ghcr.io/' + name + '@' + digest(manifest) };
-}
+import { image, repository, updater } from './update-harness.ts';
+import { hostedManifest, install, loadEntries } from './update-target/hosted/language.ts';
 
 test('only exact image changes on the two existing services are allowed in a pinned plan', () => {
   const before = { type: 'image', image: image('a'.repeat(40)).ref };
@@ -44,108 +29,37 @@ test('only exact image changes on the two existing services are allowed in a pin
     assert.throws(() => validate(bad, worker), /Unsafe/);
   }
   assert.throws(() => validate(web), /Unsafe/);
+  assert.throws(() => validate(web, worker, worker), /Unsafe/);
   assert.throws(() => validate(web, worker, {}), /Unsafe/);
 });
 
-test('operator command with a synthetic registry, local main, Railway stand-in and PostgreSQL 17', async t => {
-  assert.match(process.env.JOURNAL_TEST_SOCKET ?? '', /^\/tmp\/journal\.[a-zA-Z0-9]{8}$/);
-  const home = mkdtempSync(join(tmpdir(), 'journal-operator-'));
-  t.after(() => rmSync(home, { force: true, recursive: true }));
-  const folder = join(home, '.config/mandarin-journal'), bin = join(home, 'bin');
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
-  mkdirSync(bin);
-  const fixture = resolve('hosted/test/update-fixture.mjs');
-  const entry = resolve('hosted/update/main.ts');
-  const shell = (name: string, source: string) => writeFileSync(join(bin, name), '#!/bin/sh\nset -eu\n' + source + '\n', { mode: 0o700 });
-  const main = join(home, 'main'), app = join(main, 'spikes/mandarin-journal');
-  mkdirSync(app, { recursive: true });
-  for (const file of ['.railway', 'package.json', 'hosted/storage', 'hosted/operator.ts', 'hosted/config.ts',
-    'hosted/language.ts', 'hosted/language-import.ts', 'language-assets/releases', 'language-assets/registry',
-    'lookup-experiment/sense-catalog.sample.json', 'connection-token.ts', 'reader-language.ts', 'reader-language-release.ts'])
-    cpSync(file, join(app, file), { recursive: true });
-  // Observe entry to the real offline operator, including on SQL failure.
-  const operator = join(app, 'hosted/operator.ts');
-  writeFileSync(operator, `
-    import { appendFileSync } from 'node:fs';
-    appendFileSync(process.env.HOME + '/events', 'migrate\\n');
-    if (process.env.JOURNAL_DB_PASSWORD !== 'private-migrator') process.exit(2);
-  ` + readFileSync(operator, 'utf8'));
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: main, encoding: 'utf8' }).trim();
-  git('init', '--quiet', '--initial-branch=main');
-  git('config', 'user.name', 'Fixture');
-  git('config', 'user.email', 'fixture@example.invalid');
-  function commit(subject: string, name?: string) {
-    git('add', '.');
-    git('commit', '--allow-empty', '--quiet', '--no-gpg-sign', '-m', subject);
-    return image(git('rev-parse', 'HEAD'), name);
-  }
+test('updater decisions with a small target, synthetic registry, Railway stand-in and PostgreSQL 17', async t => {
+  const repo = repository(t);
+  const { app, commit } = repo;
+  cpSync('hosted/test/update-target', app, { recursive: true });
   const adopted = commit('Original', 'fixture/hand-built');
   const ordinary = commit('Show the saved word');
-  const admin = join(app, 'hosted/storage/admin.ts');
-  writeFileSync(admin, readFileSync(admin, 'utf8') + "\nversions.push('999_test');\n");
-  writeFileSync(join(app, 'hosted/storage/migrations/999_test.sql'), 'create table control.once_only(id int)');
+  writeFileSync(join(app, 'hosted/storage/999_test.sql'), 'create table control.once_only(id int)');
   const schema = commit('Add the test migration');
-  writeFileSync(admin, readFileSync(admin, 'utf8') + "\nversions.push('999_test_next');\n");
-  writeFileSync(join(app, 'hosted/storage/migrations/999_test_next.sql'), 'alter table control.once_only add column label text');
+  writeFileSync(join(app, 'hosted/storage/999_test_next.sql'), 'alter table control.once_only add column label text');
   const future = commit('Checks still running');
-  // Exercise the real Git operations. Only the remote and package download are replaced.
-  const binary = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
-  shell('git', `if [ "$1" = clone ]; then exec "${binary}" clone --quiet --no-checkout "$HOME/main" .; fi
-exec "${binary}" "$@"`);
-  symlinkSync(resolve('node_modules'), join(home, 'modules'));
-  symlinkSync(resolve('language-assets/.cache'), join(home, 'cache'));
-  shell('npm', 'test "$1" = ci\nln -s "$HOME/modules" node_modules\nln -s "$HOME/cache" language-assets/.cache');
-  shell('python3', 'test "$1" = language-assets/tools/fetch_release.py && test "$2" = v1');
-  shell('railway', `exec node "${fixture}" "$@"`);
+  const { db, file, folder, initial, read, write, invoke, missingRailway, interruptAtPrompt } =
+    await updater(t, repo, [adopted, ordinary, schema, future], hostedManifest().identity.id);
 
-  // A separate cluster keeps schema changes away from the shared test template.
-  const socket = execFileSync('bash', ['-ec', 'source hosted/test/cluster.sh; new_cluster_directory'], { encoding: 'utf8' }).trim();
-  const db = new Client({ host: socket, port: 5432, user: 'postgres', database: 'journal' });
-  t.after(async () => {
-    await db.end();
-    if (existsSync(join(socket, 'db/postmaster.pid'))) execFileSync('pg_ctl', ['-D', join(socket, 'db'), '-m', 'immediate', '-w', 'stop']);
-    rmSync(socket, { recursive: true, force: true });
-  });
-  execFileSync('bash', ['-ec', 'source hosted/test/cluster.sh; start_cluster "$1" "$1/log"', 'test', socket]);
-  execFileSync(process.execPath, ['hosted/test/database.ts', 'v1'], { env: { ...process.env, JOURNAL_TEST_SOCKET: socket } });
-  await db.connect();
-  const settings = { projectId: 'private-project', environmentId: 'private-environment', profile: 'trial',
-    domain: 'private-fixture.up.railway.app', volumeSizeMB: 500, migratorPassword: 'private-migrator' };
-  const file = join(folder, 'railway.json');
-  writeFileSync(file, JSON.stringify(settings), { mode: 0o600 });
-  const staging: { count?: number | string | null; replies?: unknown[] } = { count: null };
-  const initial = { ...settings, socket, staging, tags: [ordinary.commit], images: [adopted, ordinary, schema, future],
-    web: adopted.ref, worker: adopted.ref, postgres: 'postgres:17', down: [], applied: false, problem: '' };
-  const stateFile = join(home, 'service.json'), events = join(home, 'events');
-  const read = (): typeof initial => JSON.parse(readFileSync(stateFile, 'utf8'));
-  const write = (state: typeof initial) => writeFileSync(stateFile, JSON.stringify(state));
-  write(initial);
-  writeFileSync(join(main, 'uncommitted'), 'untouched');
-  writeFileSync(join(app, '.railway/target.ts'), 'throw new Error("Do not read the private target");');
-  const dirty = () => git('status', '--porcelain');
-  const original = dirty();
-  const env = { HOME: home, PATH: bin + ':' + process.env.PATH, TMPDIR: home, OPENAI_API_KEY: 'dummy',
-    RAILWAY_TOKEN: 'dummy', RAILWAY_PROJECT_ID: 'other', RAILWAY_ENVIRONMENT_ID: 'other' };
-  function invoke(problem = '', args: string[] = [], input = 'yes\n', success = true) {
-    write({ ...read(), problem });
-    writeFileSync(events, '');
-    const result = spawnSync(process.execPath, ['--import', fixture, entry, ...args], {
-      cwd: main, input, encoding: 'utf8', timeout: 45_000, env,
-    });
-    const output = result.stdout + result.stderr;
-    const actions = readFileSync(events, 'utf8').trim().split('\n').filter(Boolean);
-    assert.equal(result.status, success ? 0 : 1, output + '\n' + actions.join());
-    assert.doesNotMatch(output, /private-project|private-environment|private-fixture|private-migrator|synthetic-content|fixture-token|PRIVATE_KEY/);
-    assert.ok(!actions.includes('leak'));
-    assert.equal(actions.includes('tunnel'), actions.includes('closed'));
-    const prompts = output.split('Proceed?').length - 1;
-    const mutations = actions.filter(a => !['staging', 'confirmed', 'tunnel', 'closed'].includes(a));
-    assert.ok(prompts <= 1);
-    if (mutations.length) assert.equal(prompts, 1);
-    assert.equal(dirty(), original);
-    assert.equal(readFileSync(join(main, 'uncommitted'), 'utf8'), 'untouched');
-    return { output, mutations, actions, prompts };
-  }
+  // Only the login, history and two indexes that the updater inspects.
+  await db.query(`
+    create role journal_owner;
+    create role journal_migrator login noinherit;
+    grant journal_owner to journal_migrator;
+    create schema control authorization journal_owner;
+    create schema dictionary authorization journal_owner;
+    set local role journal_owner;
+    create table control.migrations(version text primary key);
+    insert into control.migrations values ('000_base');
+    create table dictionary.forms(release_digest text primary key, form text);
+    create table dictionary.senses(release_digest text primary key, label text);
+  `);
+  await install(db);
   const record = (environmentStagedChanges: unknown) => ({ data: { environmentStagedChanges } });
   const staged = (patch: unknown) => record({ status: 'STAGED', patch });
   const empty = staged({});
@@ -163,9 +77,7 @@ exec "${binary}" "$@"`);
     chmodSync(file, 0o644);
     assert.match(invoke('', [], '', false).output, /owner-only/);
     chmodSync(file, 0o600);
-    const missing = spawnSync(process.execPath, [entry], { env: { ...env, PATH: folder }, encoding: 'utf8' });
-    assert.equal(missing.status, 1);
-    assert.match(missing.stderr, /railway on PATH/);
+    missingRailway();
     assert.match(invoke('unlinked', [], '', false).output, /railway link in ~\/\.config\/mandarin-journal/);
     for (const [problem, reason] of [['login', 'railway login'], ['project', 'Wrong linked'], ['link', 'Wrong linked'],
       ['drift', 'Unsafe']] as const) {
@@ -238,16 +150,7 @@ exec "${binary}" "$@"`);
   });
   await t.test('interruption at the prompt closes the tunnel without applying', async () => {
     write(initial);
-    writeFileSync(events, '');
-    const child = spawn(process.execPath, ['--import', fixture, entry], { cwd: main, env, timeout: 30_000 });
-    let text = '';
-    child.stdout.on('data', chunk => {
-      text += chunk;
-      if (text.includes('Proceed?')) child.kill('SIGTERM');
-    });
-    await once(child, 'close');
-    assert.match(text, /Proceed\?/);
-    assert.equal(readFileSync(events, 'utf8'), 'staging\ntunnel\nclosed\n');
+    await interruptAtPrompt();
     assert.deepEqual(readdirSync(folder), ['railway.json']);
   });
   await t.test('image-only update, no-op and rollback to the hand-built digest', () => {
@@ -282,7 +185,7 @@ exec "${binary}" "$@"`);
     assert.equal(read().worker, adopted.ref);
     assert.equal(read().web, adopted.ref);
   });
-  await t.test('dictionary alone requires a confirmed stop and the real offline installer', async () => {
+  await t.test('dictionary alone requires a confirmed stop and installation', async () => {
     write(initial);
     await db.query('truncate dictionary.forms, dictionary.senses');
     const preview = invoke('', ['--preview']);
@@ -293,7 +196,7 @@ exec "${binary}" "$@"`);
     const result = invoke();
     assert.deepEqual(result.mutations, ['stop web', 'stop worker', 'migrate', 'apply']);
     assert.ok(result.actions.includes('confirmed') && result.actions.indexOf('confirmed') < result.actions.indexOf('migrate'));
-    assert.equal((await db.query('select count(*)::int as n from dictionary.forms')).rows[0].n, 30000);
+    await loadEntries(db);
   });
   await t.test('an inconclusive check after offline work leaves the images alone and the update resumable', async () => {
     await db.query('truncate dictionary.forms, dictionary.senses');
@@ -316,7 +219,7 @@ exec "${binary}" "$@"`);
     assert.match(resumed.output, /Resuming.*[\s\S]*Worker ready/);
   });
   await t.test('interruption during stop, failed SQL, committed migration and source applied without restart', async () => {
-    write({ ...read(), tags: [schema.commit, ordinary.commit] });
+    write({ ...initial, web: ordinary.ref, worker: ordinary.ref, tags: [schema.commit, ordinary.commit] });
     await db.query('create table control.once_only(id int)');
     assert.deepEqual(invoke('stopping', [schema.commit.slice(0, 9)], 'yes\n', false).mutations,
       ['stop web', 'stop worker']);
@@ -324,6 +227,7 @@ exec "${binary}" "$@"`);
     assert.deepEqual(failed.mutations, ['stop worker', 'migrate']);
     assert.ok(failed.actions.includes('confirmed'));
     assert.match(failed.output, /remain stopped/);
+    assert.equal((await db.query("select from control.migrations where version='999_test'")).rowCount, 0);
     assert.match(failed.output, /rerun/);
     assert.deepEqual(read().down, ['web', 'worker']);
     await db.query('drop table control.once_only');
@@ -331,11 +235,11 @@ exec "${binary}" "$@"`);
     assert.deepEqual(committed.mutations, ['migrate', 'apply']);
     assert.equal((await db.query("select from control.migrations where version='999_test'")).rowCount, 1);
     assert.match(invoke('', ['--previous'], 'yes\n', false).output, /Cannot go back/);
-    await db.query("update dictionary.senses set label=label || '!' where sense_id='clever'");
+    assert.equal((await db.query("update dictionary.senses set label=label || '!'")).rowCount, 1);
     const damaged = invoke('', [], 'yes\n', false);
     assert.match(damaged.output, /verify the installed dictionary/);
     assert.deepEqual(damaged.mutations, []);
-    await db.query("update dictionary.senses set label=left(label,-1) where sense_id='clever'");
+    await db.query("update dictionary.senses set label=left(label,-1)");
     write({ ...read(), tags: [future.commit, schema.commit, ordinary.commit] });
     assert.deepEqual(invoke('interrupted', [], 'yes\n', false).mutations, ['apply']);
     const resumed = invoke();

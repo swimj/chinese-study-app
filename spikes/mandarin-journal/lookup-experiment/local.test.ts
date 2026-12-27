@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { returnReadings } from '../test/reader-lookup.ts';
 import { createReaderCatalog } from '../reader-catalog.ts';
 import { loadDictionary, lookupLocal, type LookupInput } from '../reader-dictionary.ts';
 
@@ -68,7 +69,7 @@ test('the reader catalog supplies both pronunciations for the matched occurrence
   const match = lookup('tap', text, 5, 6);
   assert.equal(match.reason, 'multiple-readings');
   assert.ok(match.occurrence);
-  const catalog = createReaderCatalog(JSON.parse(readFileSync(new URL('./sense-catalog.sample.json', import.meta.url), 'utf8')));
+  const catalog = createReaderCatalog(returnReadings);
   const form = text.slice(match.occurrence.start, match.occurrence.end);
   assert.deepEqual(catalog.sensesFor(form).map(s => [s.senseId, s.pinyin]),
     [['return', 'huán'], ['still', 'hái'], ['also', 'hái']]);

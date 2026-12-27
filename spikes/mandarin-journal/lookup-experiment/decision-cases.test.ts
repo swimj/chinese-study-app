@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { lookupData } from '../test/reader-lookup.ts';
 import { decisionResponse, stubDecision } from '../test/decision-client.ts';
 import { createLookupService } from '../reader-lookup-service.ts';
 import { decisionCases, decisionCategories, missingSenseCases, type DecisionCase } from './decision-cases.ts';
@@ -139,14 +139,13 @@ test('matched singleton cases preserve the form and candidate while the passage 
 });
 
 test('the live singleton decision accepts the tool and ticket and defers their matched traps to Sol', async t => {
-  const dictionaryPath = fileURLToPath(new URL('./reader-dictionary.sample.u8', import.meta.url));
   for (const id of ['only-screwdriver-tool', 'only-screwdriver-drink', 'only-ticket-fit', 'only-ticket-cross-boundary']) {
     await t.test(id, async t => {
       const item = decisionCase(id);
       const score = item.expectedSenseId ? 0.90 : 0.08;
       const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: score }));
-      const service = createLookupService({ dictionaryPath, contextEnabled: true,
-        catalogSnapshot: () => ({ hash: id, forms: decisionCases.map(form),
+      const service = createLookupService({ ...lookupData, contextEnabled: true,
+        catalogSnapshot: () => ({ hash: id, forms: [form(item)],
           sensesFor: spelling => spelling === form(item) ? item.candidates : [] }),
         async context(_arm, input) {
           assert.equal(input.text, item.occurrence.text);
