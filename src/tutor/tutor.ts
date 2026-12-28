@@ -1,9 +1,9 @@
 import { defaultChatModel, defaultTutorModel, partnerInstructions } from './reply-prompts.ts';
-import { openWritingEnabled } from './src/practice/open-writing.ts';
+import { openWritingEnabled } from '../practice/open-writing.ts';
 import { Agent, tool, user, type Tool } from '@openai/agents';
-import { agentRun, agentTool, journalRunner, observeStreamEvent } from './src/activity/agent-activity.ts';
+import { agentRun, agentTool, journalRunner, observeStreamEvent } from '../activity/agent-activity.ts';
 import { z } from 'zod';
-import type { State } from './journal.ts';
+import type { State } from '../../journal.ts';
 import { chatTurn, partnerTurnLimit, savedView, tutorTurnView } from './history-view.ts';
 import type { Cue } from './situations/recall.ts';
 import type { ExerciseAction, OpenFormat } from './situations/core.ts';
@@ -11,7 +11,7 @@ import type { ExternalMoment, ExternalTriage } from './situations/external-triag
 import { tutorReplyStream } from './tutor-reply-stream.ts';
 import { screenshotAskInstructions, screenshotGuidance } from './situations/ask.ts';
 import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision, type CaptureFocus, type CaptureIntent } from './situations/capture.ts';
-import type { WordDecision, WordRequest, WordContent } from './src/intake/word-intake.ts';
+import type { WordDecision, WordRequest, WordContent } from '../intake/word-intake.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
 import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
@@ -23,8 +23,8 @@ import type { CorrectionLessonRequest, CorrectionLesson } from './situations/cor
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
-import type { TeachRequest } from './src/practice/teaching.ts';
-import type { AdmissionDecision, AdmissionRequest } from './src/intake/admission.ts';
+import type { TeachRequest } from '../practice/teaching.ts';
+import type { AdmissionDecision, AdmissionRequest } from '../intake/admission.ts';
 import { instructionsFor, type preparationSteps, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export type PreparationRetry = {

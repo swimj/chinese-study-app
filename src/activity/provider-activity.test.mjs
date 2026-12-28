@@ -13,8 +13,8 @@ process.env.OPENAI_AGENTS_DISABLE_TRACING = '1';
 process.env.LOOKUP_FAST_PROVIDER = 'openrouter';
 process.env.OPENROUTER_API_KEY = 'offline-router-test';
 
-const { tutorTurn, friendTurn } = await import('../../tutor.ts');
-const { FEEDBACK_PROMPT } = await import('../../situations/feedback.ts');
+const { tutorTurn, friendTurn } = await import('../tutor/tutor.ts');
+const { FEEDBACK_PROMPT } = await import('../tutor/situations/feedback.ts');
 const { runReaderModel } = await import('../reading/reader-model.ts');
 const input = {
   trigger: 'ask', message: 'private request content', source: '', surface: 'home',
@@ -339,7 +339,7 @@ test('context and chat overrides are independent of each other and the shared mo
     // A fresh module instance reads the settings as it would after a restart.
     const key = context + '-' + chat;
     const reader = await import('../reading/reader-model.ts?' + key);
-    const tutor = await import('../../tutor.ts?' + key);
+    const tutor = await import('../tutor/tutor.ts?' + key);
     assert.equal(reader.modelIds.strong, 'growth-model');
     const lookup = await reader.runReaderModel('context', {
       prompt: 'test', message: 'test', format: { name: 'reading_lookup', strict: true, schema: {} },

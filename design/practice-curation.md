@@ -188,7 +188,7 @@ itself remains selected.
 
 When open writing is [enabled](../README.md#the-record-and-priority), material
 from a saved sentence, reading, discussion or Talk can compete for an open card.
-The [writer](../situations/practice.ts) receives `openWriting.readingRole`
+The [writer](../src/tutor/situations/practice.ts) receives `openWriting.readingRole`
 when the selection comes from a reading. For `passage`, the task quotes
 one short line and depends on what the line says. For `savedExpression`,
 `target.form` comes from the saved selection. The sentence in `encounter`
@@ -223,7 +223,7 @@ extra contrast lessons keep a recorded deferral reason. The
 [synthetic trial](../docs/evaluation/trials/2026-12-19-contrast-lessons/README.md)
 compares lookups, weaker encounters and reading material alone.
 
-The [writer](../situations/contrast-lesson.ts) receives the two expressions,
+The [writer](../src/tutor/situations/contrast-lesson.ts) receives the two expressions,
 the precise focus, the encounter separately and prompts to avoid. When
 `onlyFirstMet` is true, the first expression is the subject of the lesson.
 The second usage note explains what the comparison clarifies about the

@@ -3,7 +3,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { hasRecallShadows, recallShadowTrace } from './src/activity/recall-shadow-activity.ts';
 import { hasRecord } from './record.ts';
-import type { RetryJudgment } from './situations/feedback.ts';
+import type { RetryJudgment } from './src/tutor/situations/feedback.ts';
 
 type RetryChoice = RetryJudgment['choice'];
 

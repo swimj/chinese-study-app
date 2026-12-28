@@ -12,7 +12,7 @@ import { after, before, test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
-import type { learningMomentSchema } from './external-learning-moment.ts';
+import type { learningMomentSchema } from './src/tutor/external-learning-moment.ts';
 import type { openJournal } from './journal.ts';
 import { maxAttachmentBytes } from './attachments.ts';
 import { seedCatalogue } from './test/queued.ts';
@@ -31,7 +31,7 @@ before(() => {
   // A disposable primary checkout exercises the real live-profile startup guard.
   // Copy only app inputs. The repository root can also hold private data.
   const inputs = ['*.ts', 'src/**/*.ts', 'package.json', 'start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
-    'situations/*.ts', 'lookup-experiment/*.ts', 'lookup-experiment/*.sample.*'];
+    'lookup-experiment/*.ts', 'lookup-experiment/*.sample.*'];
   for (const file of globSync(inputs, { cwd: checkout })) cpSync(join(checkout, file), join(app, file));
   writeReleaseFixture(join(app, 'language-assets'));
   symlinkSync(join(checkout, 'node_modules'), join(app, 'node_modules'));
@@ -157,7 +157,7 @@ assert.equal(process.env.CONTROL_PLANE_API_KEY, 'test-key');
 assert.equal(process.env.JOURNAL_PRIVATE_TEST_SETTING, undefined);
 const args = process.argv.slice(2);
 const command = args[args.indexOf('--mcp.command') + 1];
-assert.ok(command.includes('JOURNAL_PORT=' + process.env.JOURNAL_PORT + ' node tutor-mcp.ts'));
+assert.ok(command.includes('JOURNAL_PORT=' + process.env.JOURNAL_PORT + ' node src/tutor/tutor-mcp.ts'));
 assert.equal(process.cwd(), fs.realpathSync(process.env.EXPECTED_CHECKOUT));
 fs.appendFileSync(process.env.TEST_TUNNEL_PIDS, process.pid + '\\n');
 console.log('test-client stdout');
@@ -412,7 +412,7 @@ test('stdio saves distinct tutoring examples and keeps one note and activity ent
     jsonrpc: '2.0', id: ids[index], method: 'tools/call',
     params: { name: 'save_learning_moment', arguments: args },
   }) + '\n').join('');
-  const response = execFileSync(process.execPath, ['tutor-mcp.ts'], {
+  const response = execFileSync(process.execPath, ['src/tutor/tutor-mcp.ts'], {
     cwd: app, env: { PATH: process.env.PATH, JOURNAL_PORT: String(port) }, timeout: 15_000, encoding: 'utf8', input,
   });
   const replies = response.trimEnd().split('\n').map(line => JSON.parse(line));

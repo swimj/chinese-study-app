@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { extractArticle, ImportError } from './article.ts';
 import { articleUrl, importArticle, publicDestination } from './import-reading.ts';
 import { openJournal } from '../../journal.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 const sample = `<title>刊物 · 周末</title><nav>首页</nav><main><article>
   <header><h1>周末随笔</h1></header><p>我去了<a href="/other">河边</a>，坐了一会儿。</p>

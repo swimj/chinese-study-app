@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from '../practice/practice.ts';
-import type { TurnContext, TutorResult } from '../../tutor.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 
 const demo = {
   mode: 'demo' as const,

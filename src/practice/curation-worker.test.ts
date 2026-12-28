@@ -24,11 +24,11 @@ import { catalogue, demoTutor } from './practice.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../../record.ts';
 import { newSession } from './session.ts';
-import { promptVersions, situations } from '../../situations/index.ts';
+import { promptVersions, situations } from '../tutor/situations/index.ts';
 import { cleanRecall, preparePair, reviewWriter, scheduledWord } from '../../test/preparation-run.ts';
 import { demo, fixture, idle, start, type Backend, type Journal } from '../../test/curation.ts';
 import { seedCatalogue, seedQueued } from '../../test/queued.ts';
-import type { TurnContext, TutorResult } from '../../tutor.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 
 function gate() {
   let resolve!: () => void;

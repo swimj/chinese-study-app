@@ -4,9 +4,9 @@ import { contrastEncounter, type Pair } from './contrast-lessons.ts';
 import type { Candidate } from './curation-pool.ts';
 import type { RecordedEvent } from '../../record.ts';
 import { demoTutor } from './practice.ts';
-import { contrastLesson, type ContrastLesson, type ContrastLessonRequest } from '../../situations/contrast-lesson.ts';
-import { validateTurn } from '../../situations/index.ts';
-import type { TurnContext } from '../../tutor.ts';
+import { contrastLesson, type ContrastLesson, type ContrastLessonRequest } from '../tutor/situations/contrast-lesson.ts';
+import { validateTurn } from '../tutor/situations/index.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 const request: ContrastLessonRequest = {
   forms: ['只', '只是'], onlyFirstMet: true, focus: 'Limit the action or introduce a reservation',

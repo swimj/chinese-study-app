@@ -12,7 +12,7 @@ import { demoFriend, demoTutor } from '../practice/practice.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
 import { appendEvent, events } from '../../record.ts';
 import { recordReadReveal } from '../practice/teaching-events.ts';
-import type { TurnContext, TutorResult } from '../../tutor.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 
 function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demoTutor(ctx)) {
   const folder = mkdtempSync(join(tmpdir(), 'journal-reading-practice-'));

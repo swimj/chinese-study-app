@@ -9,9 +9,9 @@ import test from 'node:test';
 import { createActivity } from '../activity/activity.ts';
 import { actionSchema, openJournal } from '../../journal.ts';
 import { demoTutor } from './practice.ts';
-import { situations } from '../../situations/index.ts';
+import { situations } from '../tutor/situations/index.ts';
 import { seedQueued } from '../../test/queued.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 import { demo, idle } from '../../test/curation.ts';
 
 test('a real journal carries chat into practice and retains the served exercise and outcome on reopen', async () => {

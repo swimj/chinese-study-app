@@ -358,7 +358,7 @@ profile, database path and port on its startup line before connecting ChatGPT.
    the plugin’s tools after a change to the MCP server’s tool metadata.
 
 For a direct stdio MCP client, configure `node` with the absolute path to
-`tutor-mcp.ts` as its argument. The equivalent package command from the
+`src/tutor/tutor-mcp.ts` as its argument. The equivalent package command from the
 journal directory is `npm run --silent journal:tutor-mcp`.
 
 ### Check the routes on the fixture
@@ -387,7 +387,7 @@ belong to the same action. A failed review keeps the capture and offers
 this feature stay as they were.
 
 For a repeatable check without a tunnel, run
-`node --test external-triage.test.ts external-triage-situation.test.ts external-triage-ui.test.mjs`
+`node --test src/tutor/external-triage.test.ts src/tutor/external-triage-situation.test.ts src/tutor/external-triage-ui.test.mjs`
 in the journal directory. These checks use disposable fixtures.
 
 ### Connect the live journal if Justin chooses

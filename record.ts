@@ -17,7 +17,7 @@ import { learningDay, practiceDay } from './src/practice/day.ts';
 export type EventKind = 'externalLearningMoment' | 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag' | 'knownContrast' | 'skip' | 'admissionWithdrawn' | 'admissionWithdrawalUndone';
 /**
  * Individual notice jobs. Unreflected chat events are read together after
- * their thread goes quiet (chat-notices.ts).
+ * their thread goes quiet (src/tutor/chat-notices.ts).
  */
 export const productionKinds: readonly EventKind[] = ['reflect', 'ask', 'annotation', 'answer'];
 

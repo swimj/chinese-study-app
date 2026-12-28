@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { actionSchema, openJournal } from '../../journal.ts';
 import { ImportError } from './article.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 function pdf(paragraphs: string[], fingerprint = 'a'.repeat(64)) {
   return { id: randomUUID(), type: 'importPdf' as const, fingerprint, title: '河边', paragraphs };

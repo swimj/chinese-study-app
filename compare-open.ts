@@ -1,9 +1,9 @@
 import { parseArgs } from 'node:util';
 import { demoTutor } from './src/practice/practice.ts';
 import { initialReading, readingSource } from './src/reading/reading.ts';
-import { openFormat } from './situations/core.ts';
-import { validateTurn } from './situations/index.ts';
-import { TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
+import { openFormat } from './src/tutor/situations/core.ts';
+import { validateTurn } from './src/tutor/situations/index.ts';
+import { TUTOR_MODEL, tutorTurn, type TurnContext } from './src/tutor/tutor.ts';
 
 const usage = `npm run --silent journal:compare-open -- [--demo] 'passage text'
 npm run --silent journal:compare-open -- [--demo] --fixture reading-id/paragraph-id

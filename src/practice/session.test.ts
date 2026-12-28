@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { checkWriting } from '../../test/card-writing.ts';
-import { promptVersions } from '../../situations/index.ts';
+import { promptVersions } from '../tutor/situations/index.ts';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -18,7 +18,7 @@ import {
   newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, stale,
   type Purpose,
 } from './session.ts';
-import type { TurnContext, TutorResult } from '../../tutor.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 import { answerAndNext, body, demo, finishFixtureCard, legacyLesson, sandbox, settle, wrapPractice,
   type Journal, type Stored } from '../../test/session.ts';
 

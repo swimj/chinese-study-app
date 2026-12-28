@@ -5,7 +5,7 @@ import type { openJournal } from '../journal.ts';
 import { activityStep } from '../src/activity/activity.ts';
 import { catalogue, demoTutor } from '../src/practice/practice.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../record.ts';
-import type { TurnContext } from '../tutor.ts';
+import type { TurnContext } from '../src/tutor/tutor.ts';
 import { seedQueued } from './queued.ts';
 
 // One clean recall under policy A leaves the second due a calendar day later.

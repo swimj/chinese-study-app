@@ -37,10 +37,10 @@ curation plans stay outside that revision.
 
 ### External tutor notes
 
-An [External tutor note](external-learning-moment.ts) retains the original
+An [External tutor note](src/tutor/external-learning-moment.ts) retains the original
 capture. Its event preserves the forms, learner quotation, difficulty, save
 request, source and time, with outside feedback in a separate field.
-[Review](external-triage.ts) uses the quotation as evidence and the feedback
+[Review](src/tutor/external-triage.ts) uses the quotation as evidence and the feedback
 as context. The journal keeps the `explicitSave` flag out of the model input
 and uses it when routing words to intake. Review records destinations and
 reasons on the note. Retries and reopening preserve existing destinations.
@@ -179,9 +179,9 @@ and practice selections concern the learner’s Mandarin, such as word
 choice, grammar, usage and register. Comments on completeness, reasoning
 or the strength of an argument stay with the exercise.
 
-A [language notice](situations/notice.ts) records evidence about individual
+A [language notice](src/tutor/situations/notice.ts) records evidence about individual
 expressions. Talk and quick chats stay ungraded. Five minutes after the
-last reply in a thread, a [chat notice](situations/chat-notice.ts) reads
+last reply in a thread, a [chat notice](src/tutor/situations/chat-notice.ts) reads
 the unchecked learner lines together. Only new sends carry this deadline.
 Each point needs an exact quote from one learner line. The partner supplies
 context. Images, pasted passages and quotations cannot establish mistakes.

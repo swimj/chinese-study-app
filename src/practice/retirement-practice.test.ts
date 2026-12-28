@@ -14,7 +14,7 @@ import { readerLedger } from '../reading/reader-ledger.ts';
 import { addJudgment, appendEvent, events, judgments, upsertTarget } from '../../record.ts';
 import { seedFinishedSession, seedCatalogue, seedQueued } from '../../test/queued.ts';
 import { newSession } from './session.ts';
-import type { TurnContext, TutorResult } from '../../tutor.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 
 function fixture(t: TestContext, respond?: (ctx: TurnContext) => TutorResult | undefined | Promise<TutorResult | undefined>) {
   const directory = mkdtempSync(join(tmpdir(), 'journal-retired-practice-'));

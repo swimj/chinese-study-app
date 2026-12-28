@@ -11,7 +11,7 @@ import { openJournal } from '../../journal.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { addJudgment, appendEvent, eventById, upsertTarget } from '../../record.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 const form = '行';
 const lessonDay = new Date(Date.now() - 3 * 86_400_000);

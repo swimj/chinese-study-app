@@ -17,13 +17,13 @@
 // flagged as bad counts for nothing either way.
 //
 // A saved word waits to be taught once a relevance judgment admits it (src/intake/admission.ts).
-import { correctionNotice } from '../../external-triage.ts';
-import type { ExternalTriage } from '../../situations/external-triage.ts';
+import { correctionNotice } from '../tutor/external-triage.ts';
+import type { ExternalTriage } from '../tutor/situations/external-triage.ts';
 import type { ReadingSense } from '../reading/lookup-encounters.ts';
 import { answerContrast, competingForm, contrastsFrom, type ComparisonRecall, type Contrast } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
-import type { Notice } from '../../situations/notice.ts';
+import type { Notice } from '../tutor/situations/notice.ts';
 import type { JudgmentRecord, RecordedEvent, Target } from '../../record.ts';
 
 export const POLICY = 'priority-v0';

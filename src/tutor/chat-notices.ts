@@ -1,12 +1,12 @@
 // A chat event is already the durable learner turn. Only new sends have a
 // quiet deadline. No separate queue, cursor, or duplicate transcript.
 import { randomUUID } from 'node:crypto';
-import { addJudgment, eventById, type RecordedEvent } from './record.ts';
-import { checkedChatIds, pendingChats } from './evidence-storage.ts';
-import { recordNoticedTargets } from './src/practice/noticed-targets.ts';
+import { addJudgment, eventById, type RecordedEvent } from '../../record.ts';
+import { checkedChatIds, pendingChats } from '../../evidence-storage.ts';
+import { recordNoticedTargets } from '../practice/noticed-targets.ts';
 import type { ChatPoint, ChatTurn } from './situations/chat-notice.ts';
 import type { Notice } from './situations/notice.ts';
-import type { Store } from './unit.ts';
+import type { Store } from '../../unit.ts';
 
 export const CHAT_QUIET_MS = 5 * 60_000;
 

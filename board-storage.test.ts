@@ -9,7 +9,7 @@ import { buildFixture } from './fixture.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './src/practice/practice.ts';
 import { events, judgments, targets } from './record.ts';
-import type { TurnContext } from './tutor.ts';
+import type { TurnContext } from './src/tutor/tutor.ts';
 
 const demo = {
   mode: 'demo' as const,

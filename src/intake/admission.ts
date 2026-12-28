@@ -1,7 +1,7 @@
 // Whether a scrapbook word earns practice is derived from the append-only record.
 import type { Store } from '../../unit.ts';
 import type { LookupEncounter } from '../reading/lookup-encounters.ts';
-import type { Notice } from '../../situations/notice.ts';
+import type { Notice } from '../tutor/situations/notice.ts';
 import { meta, targets as recordTargets, type JudgmentRecord, type NewEvent, type RecordedEvent, type Target } from '../../record.ts';
 
 /** Historical unconditional saves, retained until the encounter is rejudged. */

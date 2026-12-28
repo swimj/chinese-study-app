@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Beat } from '../src/practice/teaching.ts';
+import type { Beat } from '../../practice/teaching.ts';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 import { normalizedCue, repeatsRecall } from './recall.ts';
 

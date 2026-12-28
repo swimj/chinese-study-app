@@ -1,5 +1,5 @@
-import { TUTOR_MODEL, tutorTurn } from '../../../../tutor.ts';
-import { validateTurn } from '../../../../situations/index.ts';
+import { TUTOR_MODEL, tutorTurn } from '../../../../src/tutor/tutor.ts';
+import { validateTurn } from '../../../../src/tutor/situations/index.ts';
 
 if (!process.env.OPENAI_API_KEY) throw new Error('Set OPENAI_API_KEY for this paid comparison.');
 

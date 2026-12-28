@@ -28,10 +28,12 @@ Use browser tests only for browser behavior or wiring you can't verify another w
 - [src/intake/](src/intake/) holds capture, word intake, admission and their tests.
 - [src/activity/](src/activity/) holds the model call list, costs, model activity and their tests.
 - [src/practice/](src/practice/) holds sessions, scheduling, exercises, curation and their tests.
+- [src/tutor/](src/tutor/) holds Tutor, Talk, prompts, notes from ChatGPT and their tests.
+  [src/tutor/situations/](src/tutor/situations/) defines tutor tasks.
 - The root holds the TypeScript server, journal, local storage and remaining Node tests.
   [ARCHITECTURE.md](ARCHITECTURE.md) traces lookups, tutor turns and practice.
 - [public/](public/) holds the browser UI. [extension/](extension/) imports readings from Chrome.
-- [situations/](situations/) defines tutor tasks. [language-assets/](language-assets/) supplies the lexicon and word catalog.
+- [language-assets/](language-assets/) supplies the lexicon and word catalog.
 - [hosted/](hosted/) handles sign-in, PostgreSQL and background work.
 - [scenarios/](scenarios/) tests learner journeys. [browser-tests/](browser-tests/) covers browser interactions.
 

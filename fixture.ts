@@ -8,7 +8,7 @@ import type { Compare } from './src/practice/curation-worker.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './src/practice/practice.ts';
 import { readerLedger } from './src/reading/reader-ledger.ts';
-import type { TurnContext } from './tutor.ts';
+import type { TurnContext } from './src/tutor/tutor.ts';
 
 const offline = {
   mode: 'demo' as const,

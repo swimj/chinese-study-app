@@ -4,8 +4,8 @@ import type { Store } from '../../unit.ts';
 import type { AdmissionBody } from '../intake/admission.ts';
 import { lookupReviews } from '../intake/lookup-admission.ts';
 import { eventById, events, judgments, targetByForm } from '../../record.ts';
-import type { ExternalTriage } from '../../situations/external-triage.ts';
-import type { Notice } from '../../situations/notice.ts';
+import type { ExternalTriage } from '../tutor/situations/external-triage.ts';
+import type { Notice } from '../tutor/situations/notice.ts';
 
 export function targetHistory(db: Store, form: string) {
   const target = targetByForm(db, form) ?? null;

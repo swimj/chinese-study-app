@@ -18,7 +18,7 @@ import { startReaderGrowth } from '../reading/reader-growth-queue.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
 import { createLookupService } from '../reading/reader-lookup-service.ts';
 import { readerWorkflow } from '../reading/reader-workflow.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 const backend = {
   mode: 'demo' as const,

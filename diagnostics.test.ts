@@ -20,7 +20,7 @@ import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
 import { traceLayout } from './public/model-activity.js';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './src/practice/session.ts';
-import { promptVersions } from './situations/index.ts';
+import { promptVersions } from './src/tutor/situations/index.ts';
 import { seedQueued } from './test/queued.ts';
 
 const prefix = '/api/diagnostics/';

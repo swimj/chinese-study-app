@@ -8,10 +8,10 @@ import { openJournal } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { eventById, events, judgments } from '../../record.ts';
 import { formsFor } from './session.ts';
-import { situations } from '../../situations/index.ts';
+import { situations } from '../tutor/situations/index.ts';
 import { seedFinishedSession, scriptedQueued, seedQueued } from '../../test/queued.ts';
 import { answerAndNext, body, demo, finishFixtureCard, legacyLesson, sandbox, settle, wrapPractice } from '../../test/session.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 test('writing sources authorize only open cards when writing is enabled', () => {
   assert.deepEqual(formsFor('material'), ['open']);

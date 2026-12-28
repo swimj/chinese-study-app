@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { demoBudgetSign, recognizesDemoWord } from '../word-intake-demo.ts';
+import { demoBudgetSign, recognizesDemoWord } from '../../../word-intake-demo.ts';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 import type { TurnContext } from '../tutor.ts';
 

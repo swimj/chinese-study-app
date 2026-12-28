@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoTutor } from './src/practice/practice.ts';
+import { demoTutor } from '../practice/practice.ts';
 import { situations, validateTurn } from './situations/index.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import type { TurnContext } from './tutor.ts';

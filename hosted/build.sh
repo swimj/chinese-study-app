@@ -10,7 +10,7 @@ sources=()
 while IFS= read -r -d '' file; do
   sources+=("$file")
 done < <(find src -type f -name '*.ts' -print0)
-for file in package.json package-lock.json *.ts "${sources[@]}" situations/*.ts \
+for file in package.json package-lock.json *.ts "${sources[@]}" \
     public/*.{js,css,html} hosted/*.ts hosted/storage/*.ts \
     lookup-experiment/{decision-provider.ts,decision-questions.ts,models.ts,reader-dictionary.sample.u8,sense-catalog.sample.json} \
     language-assets/releases/{index.json,seed/manifest.json,v1/{manifest.json,LICENSE.txt,NOTICE.md}} \
@@ -18,7 +18,7 @@ for file in package.json package-lock.json *.ts "${sources[@]}" situations/*.ts 
   case "$file" in
     hosted/invite-hosted-learner.ts|hosted/hosted-clerk-invite.ts|hosted/operator.ts|hosted/language-import.ts) continue ;;
     src/reading/reader-language-release.ts|src/reading/reader-gloss-report.ts) continue ;;
-    *.test.ts|*.d.ts|journal-cli.ts|server.ts|start-live.ts|hosted-import.ts|tutor-mcp.ts|pull-dev-notes.ts|compare-open.ts|admission-rerun.ts) continue ;;
+    *.test.ts|*.d.ts|journal-cli.ts|server.ts|start-live.ts|hosted-import.ts|src/tutor/tutor-mcp.ts|pull-dev-notes.ts|compare-open.ts|admission-rerun.ts) continue ;;
   esac
   if [[ "$file" == */* ]]; then mkdir -p "$app/${file%/*}"; fi
   cp "$file" "$app/$file"

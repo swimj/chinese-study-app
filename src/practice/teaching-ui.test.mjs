@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
-import { correctionLesson, demoCorrectionLesson } from '../../situations/correction-lesson.ts';
+import { correctionLesson, demoCorrectionLesson } from '../tutor/situations/correction-lesson.ts';
 import { createTeaching } from '../../public/teaching.js';
 
 const first = { kind: 'chinese', text: '手机一响，我就容易分心。', pinyin: 'Shǒujī yì xiǎng, wǒ jiù róngyì fēnxīn.' };
