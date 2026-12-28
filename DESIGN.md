@@ -16,6 +16,10 @@ Home offers Practice, Read, Talk and Scrapbook in a grid, with
 **Stash anything** below. The bottom chat bar opens quick Talk threads
 and keeps **Tutor** at the far right.
 
+For the next desktop Home, see [Journal first](design/home.md). It describes
+how to preserve the Stash flows and make past material easy to reopen.
+The four rooms below describe the current app.
+
 ## What opening the app should feel like (settled)
 
 1. **"I want to do a little Chinese, but I don't know what."** The intent is
@@ -333,7 +337,10 @@ These describe the prototype now, not lasting rules.
 
 ## Feedback awaiting the rewrite
 
-No pending feedback.
+**2026-12-28 · Returning to Home.** On a phone, stacking both desktop
+offers above History buries the first entry. How can a learner reach
+recent material quickly and still spot practice from an older question?
+Consider touch navigation separately. Leave direct tutor prompts open.
 
 ## Decision log
 
@@ -371,3 +378,4 @@ supersede the November Home layout and build order.
 | 2026-12-13 | Drop the Home date and keep desktop Home on one screen, including open Stash anything flows. | Justin, Home layout request |
 | 2026-12-14 | Retire the desktop wall and town plan and its build order. Home uses the same four-room grid on desktop and phone. Projects and scenes belong under Later. | Justin, framing review |
 | 2026-12-14 | Reserve the layout from first draw. On desktop, keep the Stash anything frame in place at 1024 × 768 or larger. | [Home layout](browser-tests/home-grid.spec.mjs) and [first draw](browser-tests/first-draw.spec.mjs) |
+| 2026-12-28 | Choose Journal first for the next desktop Home. Keep Stash above Practice and Read, followed by a simple dated History. Defer the tutor banner and phone layout. | [Home study](design/home.md), design discussion with Justin |
