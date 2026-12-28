@@ -1,5 +1,5 @@
 export { plainEnglish, voice, conversationVoice } from '../reply-prompts.ts';
-import { openWritingEnabled } from '../src/practice/open-writing.ts';
+import { openWritingEnabled } from '../../practice/open-writing.ts';
 import type { Tool } from '@openai/agents';
 import { z } from 'zod';
 import { clozeFields, recallCueError } from './recall.ts';

@@ -23,9 +23,9 @@ import { signalsFrom, type Signal } from './priority.ts';
 import { coolingReadForms, isCooling, readCheckCandidates, type ReadCheck } from './read-checks.ts';
 import { documentsFor } from '../reading/reading.ts';
 import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from '../../record.ts';
-import type { ExternalTriage } from '../../situations/external-triage.ts';
-import { learnerLines } from '../../chat-notices.ts';
-import type { Notice } from '../../situations/notice.ts';
+import type { ExternalTriage } from '../tutor/situations/external-triage.ts';
+import { learnerLines } from '../tutor/chat-notices.ts';
+import type { Notice } from '../tutor/situations/notice.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 
 type Source = 'target' | 'material' | 'observation' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save' | 'practice-save'

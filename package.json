@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.ts",
-    "journal:tutor-mcp": "node tutor-mcp.ts",
+    "journal:tutor-mcp": "node src/tutor/tutor-mcp.ts",
     "journal:tutor-tunnel": "zsh -f start-tutor-tunnel.zsh",
     "journal:configure-tunnel": "zsh -f start-tutor-tunnel.zsh --configure",
     "start:live": "node start-live.ts",

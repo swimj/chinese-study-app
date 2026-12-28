@@ -3,11 +3,11 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { openJournal } from '../../journal.ts';
 import { events, judgments, targetByForm } from '../../record.ts';
-import { promptVersions, validateTurn } from '../../situations/index.ts';
+import { promptVersions, validateTurn } from '../tutor/situations/index.ts';
 import { checkWriting } from '../../test/card-writing.ts';
 import { seedQueued } from '../../test/queued.ts';
 import { answerAndNext, demo, sandbox, settle, wrapPractice } from '../../test/session.ts';
-import type { TutorResult, TurnContext } from '../../tutor.ts';
+import type { TutorResult, TurnContext } from '../tutor/tutor.ts';
 
 const phrase = '一次从外看不出来的全面升级';
 const original = {

@@ -132,7 +132,7 @@ of 30, replenishing one per second. Only connection intake shares that limit.
    result or starts streaming. Request IDs, fields and attachments come
    from the caller. Account selection always comes from the binding.
    For a connection, web rechecks the binding under lock in this transaction
-   and on each reply check. Only the validated [note](../external-learning-moment.ts)
+   and on each reply check. Only the validated [note](../src/tutor/external-learning-moment.ts)
    or [article](../src/reading/extension-import.ts) and JSON content type accompany
    the route. Browser jobs retain selected headers. Notifications
    wake the worker. A one-second scan covers missed notifications and

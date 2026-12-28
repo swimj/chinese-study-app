@@ -10,10 +10,10 @@ import { catalogue, demoTutor } from './practice.ts';
 import { awaitingPreparation, recordRequest } from './practice-requests.ts';
 import { appendEvent, events, upsertTarget } from '../../record.ts';
 import { newSession } from './session.ts';
-import { instructionsFor } from '../../situations/index.ts';
+import { instructionsFor } from '../tutor/situations/index.ts';
 import { demo, fixture, idle, start } from '../../test/curation.ts';
 import { sandbox } from '../../test/session.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 const open = catalogue[3];
 const ask = (form: string) => ({ id: form, type: 'tutor' as const, surface: 'home', source: '', message: 'Queue practice for ' + form + '.' });

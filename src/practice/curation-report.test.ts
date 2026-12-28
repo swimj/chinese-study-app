@@ -18,7 +18,7 @@ import { readerLedger } from '../reading/reader-ledger.ts';
 import { initializeTeaching } from './teaching-events.ts';
 import { addJudgment, appendEvent, createRecordTables, upsertTarget } from '../../record.ts';
 import { setDecisionKey } from '../../test/decision-client.ts';
-import { TUTOR_MODEL } from '../../tutor.ts';
+import { TUTOR_MODEL } from '../tutor/tutor.ts';
 
 function sandbox(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'curation-'));

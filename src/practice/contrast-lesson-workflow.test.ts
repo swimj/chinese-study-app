@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { checkWriting } from '../../test/card-writing.ts';
-import { promptVersions } from '../../situations/index.ts';
+import { promptVersions } from '../tutor/situations/index.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +15,7 @@ import { traceReport } from './curation-history.ts';
 import { appendEvent, events, upsertTarget } from '../../record.ts';
 import { comparePair, lookupPair } from '../../test/contrast.ts';
 import { seedCatalogue, seedQueued } from '../../test/queued.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 type Journal = ReturnType<typeof openJournal>;
 async function idle(j: Journal) {

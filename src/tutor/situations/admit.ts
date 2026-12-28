@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { AdmissionDecision } from '../src/intake/admission.ts';
+import type { AdmissionDecision } from '../../intake/admission.ts';
 import { sourceView } from '../history-view.ts';
-import { describeLookupSources, lookupView } from '../src/reading/lookup-encounters.ts';
+import { describeLookupSources, lookupView } from '../../reading/lookup-encounters.ts';
 import type { TurnContext } from '../tutor.ts';
 import { rejectOtherEffects, type Situation } from './core.ts';
 

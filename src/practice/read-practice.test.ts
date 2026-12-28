@@ -13,7 +13,7 @@ import { lookupReviews } from '../intake/lookup-admission.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
 import { appendEvent, eventById, events, judgments } from '../../record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
-import type { TurnContext, TutorResult } from '../../tutor.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 import { seedFinishedSession, seedQueued } from '../../test/queued.ts';
 
 const known = 'Knew it';

@@ -9,7 +9,7 @@ import test from 'node:test';
 import { connectionTokenPattern, newConnectionToken, tokenHash } from '../../connection-token.ts';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
-import { runTutorMcp } from '../../tutor-mcp.ts';
+import { runTutorMcp } from '../../src/tutor/tutor-mcp.ts';
 import { setEnabled } from '../storage/admin.ts';
 import { transaction } from '../storage/transaction.ts';
 import { createConnection, revokeConnection } from '../storage/connections.ts';

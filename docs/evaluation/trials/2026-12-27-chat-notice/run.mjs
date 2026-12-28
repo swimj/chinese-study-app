@@ -1,10 +1,10 @@
 // Synthetic exchanges only. No journal, storage or partner call. A live run
 // makes up to six paid notice calls. Inspect the judgments beside each case.
-import { chatTurns } from '../../../../chat-notices.ts';
-import { demoTutor } from '../../../../practice.ts';
-import { CHAT_NOTICE_PROMPT, chatNotice } from '../../../../situations/chat-notice.ts';
-import { validateTurn } from '../../../../situations/index.ts';
-import { TUTOR_MODEL, tutorTurn } from '../../../../tutor.ts';
+import { chatTurns } from '../../../../src/tutor/chat-notices.ts';
+import { demoTutor } from '../../../../src/practice/practice.ts';
+import { CHAT_NOTICE_PROMPT, chatNotice } from '../../../../src/tutor/situations/chat-notice.ts';
+import { validateTurn } from '../../../../src/tutor/situations/index.ts';
+import { TUTOR_MODEL, tutorTurn } from '../../../../src/tutor/tutor.ts';
 
 const live = process.argv.includes('--live');
 if (live && !process.env.OPENAI_API_KEY) throw new Error('Set OPENAI_API_KEY to run live.');

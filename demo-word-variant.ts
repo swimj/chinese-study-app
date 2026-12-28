@@ -1,5 +1,5 @@
-import { cueParts, repeatsRecall } from './situations/recall.ts';
-import type { WordVariantExample, WordVariantRequest } from './situations/word-variant.ts';
+import { cueParts, repeatsRecall } from './src/tutor/situations/recall.ts';
+import type { WordVariantExample, WordVariantRequest } from './src/tutor/situations/word-variant.ts';
 
 // Script only senses the offline tutor can ground in the original card.
 const examples: Record<string, { sense: RegExp; examples: WordVariantExample[] }> = {

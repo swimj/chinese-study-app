@@ -10,7 +10,7 @@ import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
 import { upsertTarget } from './record.ts';
 import { seedFinishedSession, seedCatalogue, seedQueued } from './test/queued.ts';
-import type { TurnContext } from './tutor.ts';
+import type { TurnContext } from './src/tutor/tutor.ts';
 const demo = {
   mode: 'demo' as const,
   tutor: async (ctx: TurnContext) => demoTutor(ctx),

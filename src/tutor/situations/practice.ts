@@ -1,5 +1,5 @@
-import { openWritingEnabled } from '../src/practice/open-writing.ts';
-import { choiceForms, writtenForm } from '../src/practice/contrast.ts';
+import { openWritingEnabled } from '../../practice/open-writing.ts';
+import { choiceForms, writtenForm } from '../../practice/contrast.ts';
 import { z } from 'zod';
 import { normalizedCue } from './recall.ts';
 import { checkExercise, exerciseAction, focusedExerciseSchema, exerciseDesign, rejectOtherEffects, type Situation, type ExerciseAction } from './core.ts';

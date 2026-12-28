@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { openJournal } from '../journal.ts';
 import { catalogue, demoFriend, demoTutor } from '../src/practice/practice.ts';
 import { newSession, type Purpose, type Session } from '../src/practice/session.ts';
-import type { TurnContext } from '../tutor.ts';
+import type { TurnContext } from '../src/tutor/tutor.ts';
 
 export const demo = {
   mode: 'demo' as const,

@@ -12,8 +12,8 @@ import { guideCapture } from '../intake/capture-guide.ts';
 import { judgeImport } from '../reading/import-judge.ts';
 import type { LookupEncounter } from '../reading/lookup-encounters.ts';
 import { modelCalls, recallResults, type Call } from './model-calls.ts';
-import { situations, type SituationName } from '../../situations/index.ts';
-import { friendTurn, runSituation, type TurnContext } from '../../tutor.ts';
+import { situations, type SituationName } from '../tutor/situations/index.ts';
+import { friendTurn, runSituation, type TurnContext } from '../tutor/tutor.ts';
 
 // Inspect the expressions before JSON.stringify or a broad return annotation
 // erases optional fields. A fixture can't tell us what else a spread can send.
@@ -84,7 +84,7 @@ function check(label: string, actual: string[], expected: string[]) {
 }
 
 function builderFields(name: SituationName) {
-  const registry = declaration('situations/index', 'situations');
+  const registry = declaration('src/tutor/situations/index', 'situations');
   const entry = checker.getTypeAtLocation(registry).getProperty(name)!.valueDeclaration!;
   assert.ok(ts.isShorthandPropertyAssignment(entry));
   const symbol = checker.getShorthandAssignmentValueSymbol(entry)!;
@@ -108,7 +108,7 @@ function schemaFields(node: ts.Node) {
 }
 
 const otherCalls = {
-  friendTurn: 'tutor', guideCapture: 'src/intake/capture-guide', judgeImport: 'src/reading/import-judge', curate: 'src/practice/curation-report',
+  friendTurn: 'src/tutor/tutor', guideCapture: 'src/intake/capture-guide', judgeImport: 'src/reading/import-judge', curate: 'src/practice/curation-report',
   runModel: 'lookup-experiment/models', judgeReaderGrowth: 'src/reading/reader-growth', apiJudge: 'src/reading/reader-gloss-report',
   decideReaderCard: 'src/reading/reader-decision', runRecallShadow: 'src/practice/recall-shadow-provider',
 } satisfies Record<Exclude<keyof typeof modelCalls, SituationName>, string>;

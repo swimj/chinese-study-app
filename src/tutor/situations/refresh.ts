@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { TeachTarget } from '../src/practice/teaching.ts';
+import type { TeachTarget } from '../../practice/teaching.ts';
 import { cardExplanation, plainEnglish, recallFraming, rejectOtherEffects, type Situation } from './core.ts';
 import { changesRecordedReading, normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 

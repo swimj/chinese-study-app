@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Window } from 'happy-dom';
-import { initialReading } from './src/reading/reading.ts';
+import { initialReading } from '../reading/reading.ts';
 
 const noteId = 'external-note';
 const wordId = 'saved-word';
@@ -22,7 +22,7 @@ async function until(check) {
 test('the saved note updates in place through retry and links its destinations and original wording', async t => {
   const window = new Window({ url: 'http://localhost/' + noteHref, settings: { disableCSSFileLoading: true } });
   const { document } = window;
-  const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
   document.write(html);
   const globals = {
     window, document, location: window.location, history: window.history, sessionStorage: window.sessionStorage,
@@ -80,7 +80,7 @@ test('the saved note updates in place through retry and links its destinations a
     return window.happyDOM.close();
   });
 
-  await import('./public/app.js');
+  await import('../../public/app.js');
   const noteCard = () => document.querySelector('#saved-items [data-piece="saved:' + noteId + '"] .scrap');
   const outcome = () => noteCard()?.querySelector('.external-triage');
   await until(() => outcome()?.textContent.includes('Checking where this note fits'));

@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { promptVersions } from '../../situations/index.ts';
+import { promptVersions } from '../tutor/situations/index.ts';
 import { checkWriting } from '../../test/card-writing.ts';
 import { openJournal } from '../../journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { addJudgment, appendEvent, eventById, events, targetByForm } from '../../record.ts';
 import { RECALL_GAP } from './session.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 import { createActivity } from '../activity/activity.ts';
 import { seedFinishedSession, seedQueued } from '../../test/queued.ts';
 

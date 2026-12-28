@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readChatStream } from './public/chat-stream.js';
+import { readChatStream } from '../../public/chat-stream.js';
 
 test('split UTF-8 and line boundaries preserve Mandarin while rendering before commit', async () => {
   let controller;

@@ -9,8 +9,8 @@ import { readAttachment, saveAttachment } from '../../attachments.ts';
 import { actionSchema, openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from '../practice/practice.ts';
 import { eventById, judgments } from '../../record.ts';
-import { situations } from '../../situations/index.ts';
-import type { TurnContext } from '../../tutor.ts';
+import { situations } from '../tutor/situations/index.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 const demo = {
   mode: 'demo' as const,

@@ -3,7 +3,7 @@
 // the particular words the notice identifies, including in multi-line reflections.
 import type { Store } from '../../unit.ts';
 import { targetByForm, upsertTarget, type NoticedCorrection, type RecordedEvent } from '../../record.ts';
-import type { Notice } from '../../situations/notice.ts';
+import type { Notice } from '../tutor/situations/notice.ts';
 
 type Slip = { line: string; flawedForm: string };
 

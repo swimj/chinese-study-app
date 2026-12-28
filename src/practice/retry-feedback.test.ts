@@ -12,7 +12,7 @@ import { demoFriend, demoTutor } from './practice.ts';
 import { priorityReport } from '../../priority-report.ts';
 import { signalsFrom } from './priority.ts';
 import { appendEvent, eventById, events, judgments, upsertTarget } from '../../record.ts';
-import type { TurnContext, TutorResult } from '../../tutor.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 import { scriptedQueued, seedQueued } from '../../test/queued.ts';
 
 const construction = '把…看得太绝对';

@@ -54,7 +54,7 @@ if [[ $mode == --configure || $mode == --configure-hosted ]]; then
   trap 'rm -f -- "$temporary"' EXIT
   if [[ $mode == --configure-hosted ]]; then
     builtin printf '%s\n' "$journal_origin" "$journal_token" > "$temporary"
-    node tutor-mcp.ts --check-hosted "$temporary"
+    node src/tutor/tutor-mcp.ts --check-hosted "$temporary"
     mv -f -- "$temporary" "$hosted"
     print "Saved Journal connection for the next --hosted start."
   else
@@ -103,8 +103,8 @@ if ! whence -p node >/dev/null; then
 fi
 
 if [[ $mode == --hosted ]]; then
-  node tutor-mcp.ts --check-hosted
-  adapter='node tutor-mcp.ts --hosted'
+  node src/tutor/tutor-mcp.ts --check-hosted
+  adapter='node src/tutor/tutor-mcp.ts --hosted'
   print -u2 'Journal tutor target is the configured hosted Journal.'
 else
   default_port=4320
@@ -114,7 +114,7 @@ else
     print -u2 'JOURNAL_PORT must be a port number between 1 and 65535.'
     exit 1
   fi
-  adapter="JOURNAL_PORT=$JOURNAL_PORT node tutor-mcp.ts"
+  adapter="JOURNAL_PORT=$JOURNAL_PORT node src/tutor/tutor-mcp.ts"
   print -u2 "Journal tutor target is http://127.0.0.1:$JOURNAL_PORT."
   if [[ $mode != --configured ]]; then
     print -u2 "Check the running journal's startup line."

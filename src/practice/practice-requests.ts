@@ -3,7 +3,7 @@
 import type { Store } from '../../unit.ts';
 import { requests } from './curation-storage.ts';
 export { recordRequest, awaitingPreparation, initializeRequests } from './curation-storage.ts';
-import type { TutorAction } from '../../situations/core.ts';
+import type { TutorAction } from '../tutor/situations/core.ts';
 
 export type PracticeRequest = Omit<Extract<TutorAction, { kind: 'practice' }>, 'kind'> & {
   eventId: string;

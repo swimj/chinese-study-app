@@ -14,9 +14,9 @@ import { openReaderCatalog } from './src/reading/reader-catalog.ts';
 import { openLanguageRelease } from './src/reading/reader-language-release.ts';
 import { createLookupService } from './src/reading/reader-lookup-service.ts';
 import { addJudgment, appendEvent, createRecordTables, events, judgments, nextUnjudged, targets, type RecordedEvent, type Target } from './record.ts';
-import { notice, noticeSourcesFor } from './situations/notice.ts';
+import { notice, noticeSourcesFor } from './src/tutor/situations/notice.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
+import type { TurnContext, TutorResult } from './src/tutor/tutor.ts';
 import { seedQueued } from './test/queued.ts';
 
 const demo = {

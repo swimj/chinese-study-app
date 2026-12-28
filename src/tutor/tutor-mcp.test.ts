@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test, { type TestContext } from 'node:test';
-import { newConnectionToken } from './connection-token.ts';
+import { newConnectionToken } from '../../connection-token.ts';
 import type { z } from 'zod';
 import type { learningMomentSchema } from './external-learning-moment.ts';
 import { runTutorMcp } from './tutor-mcp.ts';
@@ -244,12 +244,12 @@ test('standalone hosted launcher passes no Journal credential to the tunnel or i
   writeFileSync(client, `#!/usr/bin/env node
 const args = process.argv.slice(2);
 const command = args[args.indexOf('--mcp.command') + 1];
-if (process.env.CONTROL_PLANE_TUNNEL_ID !== 'test-tunnel' || !command.endsWith(' node tutor-mcp.ts --hosted')) process.exit(1);
+if (process.env.CONTROL_PLANE_TUNNEL_ID !== 'test-tunnel' || !command.endsWith(' node src/tutor/tutor-mcp.ts --hosted')) process.exit(1);
 const token = require('node:fs').readFileSync(process.env.XDG_CONFIG_HOME + '/mandarin-journal/tutor-hosted.credentials', 'utf8').split('\\n')[1];
 if (JSON.stringify([process.env, args]).includes(token)) process.exit(2);
 process.stdout.write('ready');
 `, { mode: 0o700 });
-  const launch = () => spawnSync('zsh', ['-f', 'start-tutor-tunnel.zsh', '--hosted'], {
+  const launch = () => spawnSync('zsh', ['-f', fileURLToPath(new URL('../../start-tutor-tunnel.zsh', import.meta.url)), '--hosted'], {
     encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir,
       JOURNAL_TUNNEL_CLIENT_BIN: client, JOURNAL_PORT: 'invalid-local-port' },
   });

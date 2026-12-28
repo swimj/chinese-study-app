@@ -1,4 +1,4 @@
-import { repeatsRefreshMaterial, type RefreshPair, type RefreshRequest } from './situations/refresh.ts';
+import { repeatsRefreshMaterial, type RefreshPair, type RefreshRequest } from './src/tutor/situations/refresh.ts';
 
 // Each pair is for a particular use. These scenes are authored examples; the
 // journal supplies the callback from an actual encounter at display time.

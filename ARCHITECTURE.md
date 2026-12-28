@@ -22,7 +22,7 @@ Words, expressions and sentence constructions share one table, `targets`. Each r
 | Which calls did an action cause? | [Model activity](#model-activity) |
 | Could I see everything the journal knows about one word? | [Open questions](#open-questions) |
 
-The [situation registry](situations/index.ts) defines each tutor task’s inputs and outputs. It includes background work such as `externalTriage` and `notice` alongside tasks that produce dialogue.
+The [situation registry](src/tutor/situations/index.ts) defines each tutor task’s inputs and outputs. It includes background work such as `externalTriage` and `notice` alongside tasks that produce dialogue.
 
 ## Storage and revisions
 

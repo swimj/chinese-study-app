@@ -7,7 +7,7 @@ import { openJournal, practicePriorities } from '../../journal.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../../record.ts';
 import { demo, fixture, idle, start, type Backend } from '../../test/curation.ts';
 import { cleanRecall, scheduledWord } from '../../test/preparation-run.ts';
-import type { TurnContext } from '../../tutor.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 
 const form = '在用法上有什么区别';
 const other = '当中有什么用法的区别';

@@ -13,7 +13,7 @@ import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './src/prac
 import { practiceHistoryByForm } from './src/practice/practice.ts';
 import { signalsFrom, type Signal } from './src/practice/priority.ts';
 import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from './record.ts';
-import type { Notice } from './situations/notice.ts';
+import type { Notice } from './src/tutor/situations/notice.ts';
 
 /** One newly taught word in the graduation experiment, replayed under every policy. */
 export type ExperimentRow = { form: string; taughtAt: string; taughtOn: string; assigned: PolicyId; version: string; under: Record<PolicyId, Lifecycle> };

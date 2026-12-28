@@ -19,7 +19,7 @@ import { addDays, learningDay, practiceDay } from './day.ts';
 import { READ_CHECK_KNOWN_DAYS } from './read-checks.ts';
 import type { QueuedCard, State } from '../../journal.ts';
 import type { CardKind } from './session.ts';
-import { TUTOR_MODEL, type PreparationRetry } from '../../tutor.ts';
+import { TUTOR_MODEL, type PreparationRetry } from '../tutor/tutor.ts';
 
 type Snapshot = Pick<ReturnType<typeof collectCuration>, 'input' | 'eventIds'>;
 export type Compare = (input: CurationView) => Promise<Group[]>;

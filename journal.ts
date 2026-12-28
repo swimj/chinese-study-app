@@ -17,7 +17,7 @@ import { contentGap, curationWorker, finalGap, initializeCuration, retireUnsuppo
 import { requested, scheduled, scheduledTarget, type Stock } from './src/practice/curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './src/practice/practice-requests.ts';
 import type { CardWriting } from './src/practice/card-writing.ts';
-import type { ExerciseAction } from './situations/core.ts';
+import type { ExerciseAction } from './src/tutor/situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './src/practice/teaching-events.ts';
 import { z } from 'zod';
@@ -25,14 +25,14 @@ import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, t
 import type { PracticeVisit } from './src/reading/reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './src/activity/activity.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
-import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
+import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './src/tutor/situations/capture.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './src/reading/import-validation.ts';
 import { extractArticle, ImportError } from './src/reading/article.ts';
 import { judgeImport } from './src/reading/import-judge.ts';
 import { articleUrl, importArticle } from './src/reading/import-reading.ts';
 import { importRenderedReading, type ExtensionImport } from './src/reading/extension-import.ts';
-import { capturedMoment, routeExternalMoment, type NoteTriage } from './external-triage.ts';
-import { learningMomentFields, momentWindowMs, sameLearningMoment } from './external-learning-moment.ts';
+import { capturedMoment, routeExternalMoment, type NoteTriage } from './src/tutor/external-triage.ts';
+import { learningMomentFields, momentWindowMs, sameLearningMoment } from './src/tutor/external-learning-moment.ts';
 import {
   initialReading,
   documentsFor,
@@ -60,18 +60,18 @@ import { runPracticeRecallShadow } from './src/practice/practice-recall-shadow.t
 import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, recallShadowJob } from './src/activity/recall-shadow-activity.ts';
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './src/practice/recall-shadow-provider.ts';
 import { likelyRecallTypo, type RecallLexicon } from './src/practice/recall-typo.ts';
-import { refreshNote, refreshTargetRanges } from './situations/refresh.ts';
-import { cueContext, cueParts, givesReading, repeatsRecall } from './situations/recall.ts';
+import { refreshNote, refreshTargetRanges } from './src/tutor/situations/refresh.ts';
+import { cueContext, cueParts, givesReading, repeatsRecall } from './src/tutor/situations/recall.ts';
 import { inferredKind, rotatingExercise, VARIANTS_PER_WORD, type WordLapse } from './src/practice/word-lapse.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import type { Beat, TeachTarget } from './src/practice/teaching.ts';
 import { assignPolicy } from './src/practice/lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './src/practice/day.ts';
 import { coolingReadForms, isCooling, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './src/practice/read-checks.ts';
-import { conversationContext, quickChatTitle } from './conversation-context.ts';
-import { partnerTurnLimit, tutorTurnLimit } from './history-view.ts';
-import { friendTurn, RejectedDraft, situationPrompt, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
-import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
+import { conversationContext, quickChatTitle } from './src/tutor/conversation-context.ts';
+import { partnerTurnLimit, tutorTurnLimit } from './src/tutor/history-view.ts';
+import { friendTurn, RejectedDraft, situationPrompt, TUTOR_MODEL, tutorTurn, type TurnContext } from './src/tutor/tutor.ts';
+import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './src/tutor/situations/index.ts';
 
 import {
   addWord, addWordAction, clarifyWordAction, retryWordAction, resumeWord, reusableWord, finishWord, wordRequest,
@@ -86,12 +86,12 @@ import {
 } from './src/intake/lookup-admission.ts';
 import { discardOldPictures } from './legacy-pictures.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './src/practice/noticed-lessons.ts';
-import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
+import { OfflineCorrectionUnavailable } from './src/tutor/situations/correction-lesson.ts';
 import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './src/practice/noticed-targets.ts';
-import { CHAT_QUIET_MS, chatTurns, nextChatStretch, recordChatNotice, reflectionText } from './chat-notices.ts';
-import { CHAT_NOTICE_SOURCE } from './situations/chat-notice.ts';
-import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
-import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RecallProposal, type RetryJudgment } from './situations/feedback.ts';
+import { CHAT_QUIET_MS, chatTurns, nextChatStretch, recordChatNotice, reflectionText } from './src/tutor/chat-notices.ts';
+import { CHAT_NOTICE_SOURCE } from './src/tutor/situations/chat-notice.ts';
+import { noticeSourcesFor, type NoticeRequest } from './src/tutor/situations/notice.ts';
+import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RecallProposal, type RetryJudgment } from './src/tutor/situations/feedback.ts';
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,

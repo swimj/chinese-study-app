@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { journalPage, until } from './test/journal-page.mjs';
+import { journalPage, until } from '../../test/journal-page.mjs';
 
 async function checkDestinations(t, page, initial, select, selected, room) {
   const sends = [];

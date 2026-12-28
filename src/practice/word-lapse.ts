@@ -2,7 +2,7 @@
 // still owns its single reserved retry and the gap before it can be shown.
 import type { CardWriting } from './card-writing.ts';
 import type { Card } from './practice.ts';
-import type { RecallCallback } from '../../situations/feedback.ts';
+import type { RecallCallback } from '../tutor/situations/feedback.ts';
 
 export type WordLapse = {
   form: string;

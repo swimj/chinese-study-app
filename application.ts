@@ -16,7 +16,7 @@ import { ZodError, type z } from 'zod';
 import { actionSchema, engine, isQuickPracticeAction, JournalConflict, openJournal } from './journal.ts';
 import { extensionAuthorized, extensionImport, extensionImportPath } from './src/reading/extension-import.ts';
 import { jsonBodyLimit, jsonTooLarge } from './http-response.ts';
-import { learningMomentPath, learningMomentRequest } from './external-learning-moment.ts';
+import { learningMomentPath, learningMomentRequest } from './src/tutor/external-learning-moment.ts';
 import { createLookupService } from './src/reading/reader-lookup-service.ts';
 import { dictionaryPage } from './src/reading/reader-catalog-report.ts';
 import { openReaderCatalog } from './src/reading/reader-catalog.ts';

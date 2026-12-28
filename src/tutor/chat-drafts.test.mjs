@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chatMessage, editPastes, restoreChatDraft } from './public/chat-drafts.js';
+import { chatMessage, editPastes, restoreChatDraft } from '../../public/chat-drafts.js';
 
 test('only pasted spans survive edits, trimming and recovery of an unsent chat', () => {
   const ui = { chatPastes: {}, chatDrafts: {} };

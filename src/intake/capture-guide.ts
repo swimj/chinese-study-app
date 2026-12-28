@@ -3,8 +3,8 @@ import { Agent, user } from '@openai/agents';
 import { z } from 'zod';
 import { agentRun, journalRunner } from '../activity/agent-activity.ts';
 import { attachmentIdSchema, fetchAttachment } from '../../attachments.ts';
-import { captureFocusSchema, captureIntentSchema } from '../../situations/capture.ts';
-import { TUTOR_MODEL } from '../../tutor.ts';
+import { captureFocusSchema, captureIntentSchema } from '../tutor/situations/capture.ts';
+import { TUTOR_MODEL } from '../tutor/tutor.ts';
 
 const text = z.string().trim().max(2048);
 export const captureGuideRequest = z.discriminatedUnion('kind', [
