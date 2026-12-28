@@ -37,8 +37,9 @@ Use browser tests only for browser behavior or wiring you can't verify another w
 - [hosted/](hosted/) handles sign-in, PostgreSQL and background work.
 - [scenarios/](scenarios/) tests learner journeys. [browser-tests/](browser-tests/) covers browser interactions.
 
-See the [learning model](MODEL.md) for practice and grading, [design notes](DESIGN.md)
-for the interface and [Stash anything](design/stash-anything.md) for Home capture and Tutor previews.
+See the [learning model](MODEL.md) for practice and grading and [design notes](DESIGN.md)
+for the interface. For Home, read the [arrival study](design/home.md) alongside
+[Stash anything](design/stash-anything.md) for capture and Tutor previews.
 
 <a id="11-project-context-and-task-scope"></a>
 
