@@ -14,7 +14,7 @@ import { saveAttachment, saveJpeg } from './attachments.ts';
 import { devNotes } from './dev-notes.ts';
 import { buildFixture } from './fixture.ts';
 import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { demoFriend, demoTutor } from './src/practice/practice.ts';
 import { openReaderCatalog } from './src/reading/reader-catalog.ts';
 import { openLanguageRelease } from './src/reading/reader-language-release.ts';
 import { readerLedger } from './src/reading/reader-ledger.ts';

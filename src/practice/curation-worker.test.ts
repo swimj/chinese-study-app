@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { checkWriting } from './test/card-writing.ts';
+import { checkWriting } from '../../test/card-writing.ts';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { activityStep, createActivity } from './src/activity/activity.ts';
+import { activityStep, createActivity } from '../activity/activity.ts';
 import { traceReport } from './curation-history.ts';
 import { dailyOpenings, previewSupply } from './curation-supply.ts';
 import { collectCuration } from './curation-pool.ts';
@@ -17,18 +17,18 @@ import { curationView } from './curation-view.ts';
 import { decisions, instructions } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import { invalidatePlans } from './curation-worker.ts';
-import { diagnostics } from './diagnostics.ts';
-import { demoCuration } from './demo-curation.ts';
-import { openJournal, practicePriorities } from './journal.ts';
+import { diagnostics } from '../../diagnostics.ts';
+import { demoCuration } from '../../demo-curation.ts';
+import { openJournal, practicePriorities } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
-import { addJudgment, appendEvent, upsertTarget } from './record.ts';
+import { readerLedger } from '../reading/reader-ledger.ts';
+import { addJudgment, appendEvent, upsertTarget } from '../../record.ts';
 import { newSession } from './session.ts';
-import { promptVersions, situations } from './situations/index.ts';
-import { cleanRecall, preparePair, reviewWriter, scheduledWord } from './test/preparation-run.ts';
-import { demo, fixture, idle, start, type Backend, type Journal } from './test/curation.ts';
-import { seedCatalogue, seedQueued } from './test/queued.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
+import { promptVersions, situations } from '../../situations/index.ts';
+import { cleanRecall, preparePair, reviewWriter, scheduledWord } from '../../test/preparation-run.ts';
+import { demo, fixture, idle, start, type Backend, type Journal } from '../../test/curation.ts';
+import { seedCatalogue, seedQueued } from '../../test/queued.ts';
+import type { TurnContext, TutorResult } from '../../tutor.ts';
 
 function gate() {
   let resolve!: () => void;
@@ -124,7 +124,7 @@ test('the same writer retries the cited contrast and both attempts survive assig
   const story = activity.trace(actions[0].id)!.preparation!;
   assert.equal(story.cards[0].result, 'ready');
   assert.equal(story.cards[0].exercises[0].servings[0].events[0].kind, 'admissionWithdrawn');
-  const trace = execFileSync(process.execPath, [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)),
+  const trace = execFileSync(process.execPath, [fileURLToPath(new URL('../../journal-cli.ts', import.meta.url)),
     'trace', '--form', '通用'], { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
   assert.match(trace, /Attempt 1 · rejected · exercise · .*selected contrast/);
   assert.match(trace, /Attempt 2 · ready · Validated/);

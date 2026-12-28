@@ -1,11 +1,11 @@
 // Supply is measured in tutor-picked openings. A lesson and its closer share
 // a decision, and switching decks can assign the same opening more than once.
 import { preparationRows, type LocalSnapshot } from './curation-local.ts';
-import type { Store } from './unit.ts';
+import type { Store } from '../../unit.ts';
 import { assignedOpenings } from './curation-storage.ts';
 import type { Plan, Selection } from './curation-worker.ts';
 import { practiceDay } from './day.ts';
-import type { QueuedCard } from './journal.ts';
+import type { QueuedCard } from '../../journal.ts';
 import { scheduledOpening } from './session.ts';
 
 export const INITIAL_DAILY_OPENINGS = 10;

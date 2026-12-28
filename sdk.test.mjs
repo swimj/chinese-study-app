@@ -100,7 +100,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.equal(ask.previousPrompts, undefined);
   // Drive both reading paths from the journal through the real SDK serializer.
   const { openJournal } = await import('./journal.ts');
-  const { demoTutor } = await import('./practice.ts');
+  const { demoTutor } = await import('./src/practice/practice.ts');
   for (const [type, whole] of [['annotationPost', false], ['tutor', false], ['annotationPost', true], ['tutor', true]]) {
     const journal = openJournal(':memory:', {
       mode: 'demo', friend: async () => '好。',
@@ -357,7 +357,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
 });
 
 test('offline reflection anchors scoped learner lines and practice respects the requested target', async () => {
-  const { demoTutor, demoFriend } = await import('./practice.ts');
+  const { demoTutor, demoFriend } = await import('./src/practice/practice.ts');
   const input = {
     surface: 'Chat',
     source: '',

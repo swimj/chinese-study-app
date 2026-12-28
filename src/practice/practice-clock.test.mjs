@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { practiceClock, IDLE_MS } from './public/practice-clock.js';
+import { practiceClock, IDLE_MS } from '../../public/practice-clock.js';
 
 test('four active minutes survive repeated renders, then idle stops exactly at the deadline', () => {
   const saved = [];

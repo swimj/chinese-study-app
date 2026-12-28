@@ -72,7 +72,7 @@ field on the disposable SQLite duplicate. Do not share the output.
 TMPDIR="$SESSION/scratch" node --input-type=module - "$SET" 2>/dev/null <<'JS'
 import { verifiedFiles } from './hosted/source/manifest.ts';
 import { readDatabase } from './hosted/source/sqlite.ts';
-import { validZone } from './day.ts';
+import { validZone } from './src/practice/day.ts';
 const dir = process.argv[2];
 const { root, files } = verifiedFiles(dir + '/copy', dir + '/manifest.json');
 const zone = readDatabase(root, files, db =>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
-import { appendPracticeFormActions } from './public/practice-form-actions.js';
+import { appendPracticeFormActions } from '../../public/practice-form-actions.js';
 
 function controls(t, removalForms, { kind = 'recall', skipItems = [], answered = false } = {}) {
   const window = new Window();

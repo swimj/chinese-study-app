@@ -1,17 +1,17 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { buildFixture } from './fixture.ts';
-import { openJournal } from './journal.ts';
+import { buildFixture } from '../../fixture.ts';
+import { openJournal } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
-import { eventById, events, judgments } from './record.ts';
+import { eventById, events, judgments } from '../../record.ts';
 import { formsFor } from './session.ts';
-import { situations } from './situations/index.ts';
-import { seedFinishedSession, scriptedQueued, seedQueued } from './test/queued.ts';
-import { answerAndNext, body, demo, finishFixtureCard, legacyLesson, sandbox, settle, wrapPractice } from './test/session.ts';
-import type { TurnContext } from './tutor.ts';
+import { situations } from '../../situations/index.ts';
+import { seedFinishedSession, scriptedQueued, seedQueued } from '../../test/queued.ts';
+import { answerAndNext, body, demo, finishFixtureCard, legacyLesson, sandbox, settle, wrapPractice } from '../../test/session.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 test('writing sources authorize only open cards when writing is enabled', () => {
   assert.deepEqual(formsFor('material'), ['open']);

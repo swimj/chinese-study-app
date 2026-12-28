@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createActivity } from './activity.ts';
 import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows, recallShadowTrace } from './recall-shadow-activity.ts';
-import type { RecallShadowResult } from '../../recall-shadow-provider.ts';
+import type { RecallShadowResult } from '../practice/recall-shadow-provider.ts';
 import { addJudgment, appendEvent, createRecordTables } from '../../record.ts';
 
 const version = 'shadow-test-v1';

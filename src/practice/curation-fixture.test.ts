@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 import type { CurationInput } from './curation-pool.ts';
 import type { CurationView } from './curation-view.ts';
 import type { Group } from './curation-report.ts';
-import { buildFixture } from './fixture.ts';
-import { openJournal } from './journal.ts';
+import { buildFixture } from '../../fixture.ts';
+import { openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 
 type Trace = {
@@ -62,7 +62,7 @@ test('the fixture CLI identifies requested practice and traces a prepared openin
   const { session, queued, opening, reveal, recall, answer } = await playFixture(path);
 
   const cli = (...args: string[]) => execFileSync(process.execPath,
-    [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)), 'trace', ...args],
+    [fileURLToPath(new URL('../../journal-cli.ts', import.meta.url)), 'trace', ...args],
     { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
   const trace: Trace = JSON.parse(cli('--session', session, '--json'));
   assert.equal(trace.session, session);

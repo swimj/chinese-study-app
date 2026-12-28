@@ -2,7 +2,7 @@
 
 The learner can attach a subject to one question. The next message uses the current room and recent turns. They can select the subject again to make the link explicit.
 
-Limiting the selection to one message protects the learning record. Reusing 透透气 as the subject of an unrelated question about 散场 would put 透透气 in the [practice evidence](../curation-pool.ts) even if the tutor answered correctly.
+Limiting the selection to one message protects the learning record. Reusing 透透气 as the subject of an unrelated question about 散场 would put 透透气 in the [practice evidence](../src/practice/curation-pool.ts) even if the tutor answered correctly.
 
 ## Selecting and removing a subject
 

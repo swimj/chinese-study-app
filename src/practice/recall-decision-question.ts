@@ -1,4 +1,4 @@
-import type { DecisionOption } from './lookup-experiment/decision-provider.ts';
+import type { DecisionOption } from '../../lookup-experiment/decision-provider.ts';
 
 export const meaningRecallArms = ['meaning-binary', 'meaning-graded'] as const;
 export const recallArms = ['blank-binary', 'blank-graded', 'speaker-binary', 'speaker-graded', ...meaningRecallArms] as const;

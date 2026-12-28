@@ -4,9 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Compare } from './curation-worker.ts';
+import type { Compare } from './src/practice/curation-worker.ts';
 import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { demoFriend, demoTutor } from './src/practice/practice.ts';
 import { readerLedger } from './src/reading/reader-ledger.ts';
 import type { TurnContext } from './tutor.ts';
 

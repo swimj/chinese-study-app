@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { checkWriting } from './test/card-writing.ts';
-import { promptVersions } from './situations/index.ts';
+import { checkWriting } from '../../test/card-writing.ts';
+import { promptVersions } from '../../situations/index.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,14 +8,14 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
-import { openJournal, practicePriorities } from './journal.ts';
+import { openJournal, practicePriorities } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { dailyOpenings } from './curation-supply.ts';
 import { traceReport } from './curation-history.ts';
-import { appendEvent, events, upsertTarget } from './record.ts';
-import { comparePair, lookupPair } from './test/contrast.ts';
-import { seedCatalogue, seedQueued } from './test/queued.ts';
-import type { TurnContext } from './tutor.ts';
+import { appendEvent, events, upsertTarget } from '../../record.ts';
+import { comparePair, lookupPair } from '../../test/contrast.ts';
+import { seedCatalogue, seedQueued } from '../../test/queued.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 type Journal = ReturnType<typeof openJournal>;
 async function idle(j: Journal) {

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { buildFixture } from './fixture.ts';
 import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { demoFriend, demoTutor } from './src/practice/practice.ts';
 import { events, judgments, targets } from './record.ts';
 import type { TurnContext } from './tutor.ts';
 

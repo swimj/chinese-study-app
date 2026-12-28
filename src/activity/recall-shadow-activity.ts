@@ -1,5 +1,5 @@
 import { isUnit, type Store, type Unit } from '../../unit.ts';
-import type { RecallShadowResult } from '../../recall-shadow-provider.ts';
+import type { RecallShadowResult } from '../practice/recall-shadow-provider.ts';
 import { recallShadowPolicy } from '../reading/decision-policy.ts';
 import { hasRecord } from '../../record.ts';
 

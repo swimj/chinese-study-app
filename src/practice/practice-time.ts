@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { learnerZone, practiceDay } from './day.ts';
-import type { State } from './journal.ts';
+import type { State } from '../../journal.ts';
 import { currentCard } from './session.ts';
 
 export const practiceInterval = z.object({

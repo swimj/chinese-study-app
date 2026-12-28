@@ -1,23 +1,23 @@
 import { openWritingEnabled } from './open-writing.ts';
-import { demoConditional, demoExternalTriage } from './situations/external-triage.ts';
-import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
-import type { NoticedCorrection, RecordedEvent } from './record.ts';
+import { demoConditional, demoExternalTriage } from '../../situations/external-triage.ts';
+import { demoCapture, requestsCaptureNote } from '../../situations/capture.ts';
+import type { NoticedCorrection, RecordedEvent } from '../../record.ts';
 import { choiceForms } from './contrast.ts';
 import { correctionForms } from './noticed-lessons.ts';
-import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts';
-import { demoWordVariant } from './demo-word-variant.ts';
-import { demoContrastLesson } from './situations/contrast-lesson.ts';
-import { demoCorrectionLesson } from './situations/correction-lesson.ts';
-import { demoRefresh } from './demo-refresh.ts';
-import { demoAdmission } from './situations/admit.ts';
-import { demoChatNotice } from './situations/chat-notice.ts';
-import { demoNotice } from './situations/notice.ts';
-import { exerciseSchema, type OpenFormat } from './situations/core.ts';
+import { demoIntake, demoStashGlosses, isDemoWord } from '../../word-intake-demo.ts';
+import { demoWordVariant } from '../../demo-word-variant.ts';
+import { demoContrastLesson } from '../../situations/contrast-lesson.ts';
+import { demoCorrectionLesson } from '../../situations/correction-lesson.ts';
+import { demoRefresh } from '../../demo-refresh.ts';
+import { demoAdmission } from '../../situations/admit.ts';
+import { demoChatNotice } from '../../situations/chat-notice.ts';
+import { demoNotice } from '../../situations/notice.ts';
+import { exerciseSchema, type OpenFormat } from '../../situations/core.ts';
 import { z } from 'zod';
-import type { RevealCard } from './situations/reveal.ts';
+import type { RevealCard } from '../../situations/reveal.ts';
 import type { Beat, BeatPart, TeachTarget } from './teaching.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
-import { cueParts, repeatsRecall, type Cue } from './situations/recall.ts';
+import type { TurnContext, TutorResult } from '../../tutor.ts';
+import { cueParts, repeatsRecall, type Cue } from '../../situations/recall.ts';
 
 export type Card = Cue & {
   id: string;

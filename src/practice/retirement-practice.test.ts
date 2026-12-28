@@ -1,4 +1,4 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -6,15 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { EXPLICIT_SOURCE } from './src/intake/admission.ts';
-import { rejudgeAdmissions } from './admission-rerun.ts';
-import { openJournal, removablePracticeForms } from './journal.ts';
+import { EXPLICIT_SOURCE } from '../intake/admission.ts';
+import { rejudgeAdmissions } from '../../admission-rerun.ts';
+import { openJournal, removablePracticeForms } from '../../journal.ts';
 import { catalogue, demoFriend, demoTutor, practiceHistoryByForm } from './practice.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
-import { addJudgment, appendEvent, events, judgments, upsertTarget } from './record.ts';
-import { seedFinishedSession, seedCatalogue, seedQueued } from './test/queued.ts';
+import { readerLedger } from '../reading/reader-ledger.ts';
+import { addJudgment, appendEvent, events, judgments, upsertTarget } from '../../record.ts';
+import { seedFinishedSession, seedCatalogue, seedQueued } from '../../test/queued.ts';
 import { newSession } from './session.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
+import type { TurnContext, TutorResult } from '../../tutor.ts';
 
 function fixture(t: TestContext, respond?: (ctx: TurnContext) => TutorResult | undefined | Promise<TutorResult | undefined>) {
   const directory = mkdtempSync(join(tmpdir(), 'journal-retired-practice-'));

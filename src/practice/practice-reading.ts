@@ -1,4 +1,4 @@
-import { lookupLocal, type Dictionary } from './src/reading/reader-dictionary.ts';
+import { lookupLocal, type Dictionary } from '../reading/reader-dictionary.ts';
 
 type Readings = readonly { pinyin: string }[];
 

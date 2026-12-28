@@ -1,31 +1,31 @@
-import type { JournalStorage } from './journal-storage.ts';
+import type { JournalStorage } from '../../journal-storage.ts';
 import { openWritingEnabled } from './open-writing.ts';
 // The same evidence cutoff feeds background curation and the private preview.
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Store } from './unit.ts';
+import type { Store } from '../../unit.ts';
 import { hasComparisons, topicPreferences } from './curation-storage.ts';
 import { openSnapshot } from './curation-local.ts';
-import { isAdmission, type AdmissionBody } from './src/intake/admission.ts';
-import { describeAnnotation, JournalConflict } from './src/reading/annotations.ts';
+import { isAdmission, type AdmissionBody } from '../intake/admission.ts';
+import { describeAnnotation, JournalConflict } from '../reading/annotations.ts';
 import { practiceList, type Eligibility } from './curation-eligibility.ts';
 import { addPrior } from './curation-history.ts';
 import { previewSupply } from './curation-supply.ts';
 import { learningDay } from './day.ts';
-import { admittedOf, practicePriorities, zoneOf } from './journal.ts';
-import { lookupOutcomes, lookupReviews } from './src/intake/lookup-admission.ts';
-import { readingEvidence, type LookupEncounter } from './src/reading/lookup-encounters.ts';
+import { admittedOf, practicePriorities, zoneOf } from '../../journal.ts';
+import { lookupOutcomes, lookupReviews } from '../intake/lookup-admission.ts';
+import { readingEvidence, type LookupEncounter } from '../reading/lookup-encounters.ts';
 import { requestsForCuration, type PracticeRequest } from './practice-requests.ts';
 import { practiceHistoryByForm } from './practice.ts';
-import { practiceContext } from './practice-storage.ts';
-import { requireJournalCopy } from './private-report.ts';
+import { practiceContext } from '../../practice-storage.ts';
+import { requireJournalCopy } from '../../private-report.ts';
 import { signalsFrom, type Signal } from './priority.ts';
 import { coolingReadForms, isCooling, readCheckCandidates, type ReadCheck } from './read-checks.ts';
-import { documentsFor } from './src/reading/reading.ts';
-import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from './record.ts';
-import type { ExternalTriage } from './situations/external-triage.ts';
-import { learnerLines } from './chat-notices.ts';
-import type { Notice } from './situations/notice.ts';
+import { documentsFor } from '../reading/reading.ts';
+import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from '../../record.ts';
+import type { ExternalTriage } from '../../situations/external-triage.ts';
+import { learnerLines } from '../../chat-notices.ts';
+import type { Notice } from '../../situations/notice.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 
 type Source = 'target' | 'material' | 'observation' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save' | 'practice-save'

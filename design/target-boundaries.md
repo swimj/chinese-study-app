@@ -7,7 +7,7 @@ compare the recorded target, the curator’s focus and the writer’s answer.
 
 ## Reproducing the mismatch
 
-The [offline reproduction](../target-use.test.ts) starts with a valid target,
+The [offline reproduction](../src/practice/target-use.test.ts) starts with a valid target,
 its gloss and the observation “从外看，这座楼像个车站。” A scripted curator
 selects them together. A scripted writer supplies one of two six-character
 answers. The real Journal validates and serves both under 从外看.
@@ -17,7 +17,7 @@ answers. The real Journal validates and serves both under 从外看.
 | 这家店**从外看很普通**，里面却很漂亮。 | 从外看 introduces how the shop looks from outside. The extra words are useful practice. |
 | 这扇门修过，**从外看不出来**。 | 从外 supplies the viewpoint and 看不出来 says the repair is hard to detect. The characters span two units. |
 
-1. The [curator](../curation-report.ts) chooses a focus. For direct recall,
+1. The [curator](../src/practice/curation-report.ts) chooses a focus. For direct recall,
    [`supportedIntroduction` and `generateCard`](../journal.ts) pass the target,
    available gloss, focus and encounter to [`practiceGen`](../situations/practice.ts).
    The observation can supply that encounter. The writer supplies the answer.
@@ -26,8 +26,8 @@ answers. The real Journal validates and serves both under 从外看.
    [`splitsRecallTarget`](../situations/recall.ts) catches a shorter answer
    leaving part of the target printed outside the blank. Here the full
    spelling is inside the answer.
-3. During [preparation](../curation-worker.ts), [`planGap`](../journal.ts) calls
-   [`recallsForm`](../noticed-targets.ts). Its helper `citedSpan` accepts
+3. During [preparation](../src/practice/curation-worker.ts), [`planGap`](../journal.ts) calls
+   [`recallsForm`](../src/practice/noticed-targets.ts). Its helper `citedSpan` accepts
    `answer.includes(form)` immediately. Neither asks which words the characters
    belong to, so the draft passes without a rewrite.
 
@@ -39,7 +39,7 @@ a test lexicon exposes the overlap. Clear edges alone cannot establish meaning.
 ## Tracing a card
 
 The [diagnostic labels](../diagnostics.ts) `target`, `noticed` and `observation`
-describe [plan members](../curation-pool.ts). They cannot tell you whether
+describe [plan members](../src/practice/curation-pool.ts). They cannot tell you whether
 the curator shifted the focus or the writer lost it.
 
 In a [private trace](../RUNBOOK.md#trace-practice-curation) with
@@ -52,7 +52,7 @@ view and the prepared answer switches units, review the writer.
 
 ## How forms first enter the record
 
-[Target history](../target-history.ts) reports the current origin, linked events
+[Target history](../src/practice/target-history.ts) reports the current origin, linked events
 in log order, matching judgments and lookup reviews. Compare `target.createdAt`
 with callback, retry and judgment times. The first linked event can predate
 the write. Lookups and imports can lack events. [`upsertTarget`](../record.ts)
@@ -63,10 +63,10 @@ shows a notice at creation followed by a save.
 | Path and origin | What chooses the form | Current checks |
 | --- | --- | --- |
 | [Feedback](../situations/feedback.ts) → [`callbackEvent`, `record`](../journal.ts) · noticed | Recall one expression from the reply. Contrast reuses the retry target. | Trimmed, contains Han, ≤40 UTF-16 units, reply substring, short reason, valid fresh cue. Requires a reservation. Revisions excluded. |
-| [Phrase retries](../phrase-parts.test.ts) · noticed | After a miss, focus on one or two reusable parts of the answer. | Each reserved part passes the feedback checks and must occur in the retry target as a shorter, distinct part. |
+| [Phrase retries](../src/practice/phrase-parts.test.ts) · noticed | After a miss, focus on one or two reusable parts of the answer. | Each reserved part passes the feedback checks and must occur in the retry target as a shorter, distinct part. |
 | [Retry answer](../journal.ts) · noticed | Inherits a shared form or `exerciseForm` (first target, expression, catalogue match or answer). | `retryOf`, Han in first target, exactly one target and a timestamp. No new model choice. |
-| [Language notice](../situations/notice.ts) → [`recordNoticedTargets`](../noticed-targets.ts) · noticed | Cite dictionary or grammar forms for needs and flawed uses in reflections, questions, annotations or open answers. | Nonblank, contains Han, ≤40. Needs quote learner evidence. The form can be absent. Natural uses alone never create targets. |
-| [Quiet chat](../situations/chat-notice.ts) → [noticed targets](../noticed-targets.ts) · noticed | Cite the expression to teach for a slip or reach in Talk or quick chat. | Han, ≤40. Quote one learner line in the specified turn. A slip also quotes the faulty words. Teach before recall even for an existing target. |
+| [Language notice](../situations/notice.ts) → [`recordNoticedTargets`](../src/practice/noticed-targets.ts) · noticed | Cite dictionary or grammar forms for needs and flawed uses in reflections, questions, annotations or open answers. | Nonblank, contains Han, ≤40. Needs quote learner evidence. The form can be absent. Natural uses alone never create targets. |
+| [Quiet chat](../situations/chat-notice.ts) → [noticed targets](../src/practice/noticed-targets.ts) · noticed | Cite the expression to teach for a slip or reach in Talk or quick chat. | Han, ≤40. Quote one learner line in the specified turn. A slip also quotes the faulty words. Teach before recall even for an existing target. |
 | [External triage](../situations/external-triage.ts) → [correction](../external-triage.ts) · noticed | Cite a natural replacement for an attributable slip. | Unique, trimmed, single-line Han-containing forms ≤40. Distinct flawed text quoted in one learner line, gloss and explanation required. |
 | [Word intake](../situations/word-intake.ts) → [`finishWord`](../src/intake/word-intake.ts) · saved | Direct input, [Home](../situations/capture.ts) or external word routing. Preserve fixed expressions and clarify uncertain boundaries. | Home checks a source substring and Han (≤320). External words must match a supplied form or learner text. Ready titles contain Han and appear in their examples. Changing or splitting the initial title requires clarification. Reuse can skip generation. |
 | [Tutor stash](../situations/ask.ts) and existing Word pieces → [`syncTargets`](../journal.ts) · saved | Explicit save of the intended expression and sense. Existing titles also sync on upgrade. | [`checkAction`](../situations/core.ts) requires nonblank title and detail. Sync takes every Word title, including intake, independently of practice admission. |

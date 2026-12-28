@@ -11,20 +11,20 @@
 // raises priority, but a natural use never counts as clean, because the card
 // itself steered the learner toward the expression.
 //
-// A word taught on a lesson card follows its own bounded lifecycle (lifecycle.ts):
+// A word taught on a lesson card follows its own bounded lifecycle (src/practice/lifecycle.ts):
 // only typed recall counts toward its graduation, due recalls rank high, and a word
 // whose first recall has not happened yet is first in line. An exercise the learner
 // flagged as bad counts for nothing either way.
 //
 // A saved word waits to be taught once a relevance judgment admits it (src/intake/admission.ts).
-import { correctionNotice } from './external-triage.ts';
-import type { ExternalTriage } from './situations/external-triage.ts';
-import type { ReadingSense } from './src/reading/lookup-encounters.ts';
+import { correctionNotice } from '../../external-triage.ts';
+import type { ExternalTriage } from '../../situations/external-triage.ts';
+import type { ReadingSense } from '../reading/lookup-encounters.ts';
 import { answerContrast, competingForm, contrastsFrom, type ComparisonRecall, type Contrast } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
-import type { Notice } from './situations/notice.ts';
-import type { JudgmentRecord, RecordedEvent, Target } from './record.ts';
+import type { Notice } from '../../situations/notice.ts';
+import type { JudgmentRecord, RecordedEvent, Target } from '../../record.ts';
 
 export const POLICY = 'priority-v0';
 const DAY = 86_400_000;
@@ -132,7 +132,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
  * lesson card is settled by recall (stage: its first recall, a scheduled one, or the
  * check-up); a flaw or need in the learner's own Chinese is a weakness; anything else (a
  * miss, a word taught before lesson cards, the hosted app's due words) is a review. All
- * are tested by typed recall (session.ts formsFor).
+ * are tested by typed recall (src/practice/session.ts formsFor).
  * life: the lifecycle of a word taught on a lesson card, under its assigned policy.
  * contrast: the learner has demonstrably confused this target with another form: a
  * miss on it twice, or a slip in their own Chinese followed by a bounded exercise on
@@ -178,7 +178,7 @@ function hostedScore(t: Target, now: number): { score: number; reason?: string }
  * was only asked about and not admitted is never offered for teaching; with no admissions
  * passed, none is.
  * zone: the learner's IANA time zone. Clean days, today's teaching and practice, and
- * recall due days are the learner's local days in it (day.ts).
+ * recall due days are the learner's local days in it (src/practice/day.ts).
  */
 export function targetStates(targetList: Target[], signals: Signal[], nowDate: Date, zone: string, admitted: ReadonlyMap<string, string> = new Map(),
   contrasts = contrastsFrom(signals, zone), retired: ReadonlySet<string> = new Set()): Ranked[] {

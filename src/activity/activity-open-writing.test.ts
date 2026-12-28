@@ -6,7 +6,7 @@ import test from 'node:test';
 import { activityStep, createActivity } from './activity.ts';
 import { demoCuration } from '../../demo-curation.ts';
 import { openJournal } from '../../journal.ts';
-import { demoTutor } from '../../practice.ts';
+import { demoTutor } from '../practice/practice.ts';
 import { demo, idle } from '../../test/curation.ts';
 
 test('curation and generation run as background jobs while notices follow their event', async () => {

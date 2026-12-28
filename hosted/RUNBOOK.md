@@ -323,7 +323,7 @@ socket checks.
   says **No practice ready yet**, ask Tutor directly, for example “Please
   queue typed recall for 迫不及待 in Practice.” A practice request
   [starts selection](../journal.ts) without waiting for the
-  [quiet period](../curation-worker.ts). Once preparation finishes, choose
+  [quiet period](../src/practice/curation-worker.ts). Once preparation finishes, choose
   **Check again**. Check provider usage and the account’s Model activity
   where available. Verify card preparation and grading separately. An
   [accepted typed answer](../journal.ts) earns immediate rule credit.

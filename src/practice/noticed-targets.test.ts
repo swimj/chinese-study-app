@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { recallsForm, recordNoticedTargets } from './noticed-targets.ts';
-import { createRecordTables, targetByForm, upsertTarget } from './record.ts';
-import type { Notice } from './situations/notice.ts';
+import { createRecordTables, targetByForm, upsertTarget } from '../../record.ts';
+import type { Notice } from '../../situations/notice.ts';
 
 const at = '2026-12-05T18:00:00.000Z';
 const line = '下乡这个事情并不能看待得那么绝对。';

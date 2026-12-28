@@ -1,4 +1,4 @@
-import { catalogReading } from '../../practice-reading.ts';
+import { catalogReading } from '../practice/practice-reading.ts';
 import { demoPracticeLookup } from '../../demo-practice-lookup.ts';
 import { activityStep } from '../activity/activity.ts';
 import { createHash } from 'node:crypto';
@@ -11,7 +11,7 @@ import { readProviderMetadata } from '../activity/provider-metadata.ts';
 import { characterLookup, passageLookups } from '../../public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { openSeedRelease, type LanguageRelease } from './reader-language.ts';
-import type { RecallLexicon } from '../../recall-typo.ts';
+import type { RecallLexicon } from '../practice/recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
 import { insideBounds, type TextLookupSource } from './reader-lookup-input.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';

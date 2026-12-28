@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { traceReport } from './curation-history.ts';
-import { openJournal, practicePriorities } from './journal.ts';
-import { addJudgment, appendEvent, upsertTarget } from './record.ts';
-import { demo, fixture, idle, start, type Backend } from './test/curation.ts';
-import { cleanRecall, scheduledWord } from './test/preparation-run.ts';
-import type { TurnContext } from './tutor.ts';
+import { openJournal, practicePriorities } from '../../journal.ts';
+import { addJudgment, appendEvent, upsertTarget } from '../../record.ts';
+import { demo, fixture, idle, start, type Backend } from '../../test/curation.ts';
+import { cleanRecall, scheduledWord } from '../../test/preparation-run.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const form = '在用法上有什么区别';
 const other = '当中有什么用法的区别';

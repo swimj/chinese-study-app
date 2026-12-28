@@ -2,9 +2,9 @@ import { eventById } from './record.ts';
 import { consistentRead } from './journal-repository.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { openLocal } from './unit.ts';
-import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from './card-writing.ts';
-import { reviewTriggerLabel } from './curation-history.ts';
-import { preparationWorkers, type Plan } from './curation-worker.ts';
+import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from './src/practice/card-writing.ts';
+import { reviewTriggerLabel } from './src/practice/curation-history.ts';
+import { preparationWorkers, type Plan } from './src/practice/curation-worker.ts';
 import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from './journal.ts';
 
 const maxBytes = 64 * 1024;

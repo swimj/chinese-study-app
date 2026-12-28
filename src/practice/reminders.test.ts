@@ -1,14 +1,14 @@
-import { recordOldReminder, reminder, reminderDeck } from './test/legacy-reminders.ts';
-import { demo, fixture, idle, start, type Journal } from './test/curation.ts';
+import { recordOldReminder, reminder, reminderDeck } from '../../test/legacy-reminders.ts';
+import { demo, fixture, idle, start, type Journal } from '../../test/curation.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { openJournal } from './journal.ts';
-import { seedFinishedSession } from './test/queued.ts';
+import { openJournal } from '../../journal.ts';
+import { seedFinishedSession } from '../../test/queued.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { catalogue, demoTutor, practiceHistoryByForm } from './practice.ts';
-import { addJudgment, appendEvent, events, upsertTarget } from './record.ts';
+import { addJudgment, appendEvent, events, upsertTarget } from '../../record.ts';
 
 const quietForm = '屠龙之技';
 const encounter = 'I came across 屠龙之技 in a literary footnote.';

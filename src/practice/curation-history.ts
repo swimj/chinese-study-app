@@ -1,9 +1,9 @@
-import { atomic, consistentRead } from './journal-repository.ts';
+import { atomic, consistentRead } from '../../journal-repository.ts';
 // The comparison history belongs to the journal. Plans may expire, but no
 // later preparation, lesson or change of mind rewrites the tutor's decision.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { Store } from './unit.ts';
+import type { Store } from '../../unit.ts';
 import { openSnapshot, comparisonTrace, assignmentTrace, type LocalSnapshot } from './curation-local.ts';
 export { initializeHistory } from './curation-local.ts';
 import { insertPass, recordMember, opportunityFor, addOpportunity, addRevision, revisionMatches, addDecision,
@@ -14,9 +14,9 @@ import type { inventory } from './curation-supply.ts';
 import type { Group } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import type { Plan } from './curation-worker.ts';
-import type { QueuedCard } from './journal.ts';
+import type { QueuedCard } from '../../journal.ts';
 import { targetHistory } from './target-history.ts';
-import { requireJournalCopy } from './private-report.ts';
+import { requireJournalCopy } from '../../private-report.ts';
 
 type Snapshot = Pick<ReturnType<typeof curationPool>, 'input' | 'eventIds'>;
 type StockTrace = ReturnType<typeof inventory> & {

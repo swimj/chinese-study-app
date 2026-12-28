@@ -1,19 +1,19 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
-import { checkWriting } from './test/card-writing.ts';
-import { promptVersions } from './situations/index.ts';
+import { checkWriting } from '../../test/card-writing.ts';
+import { promptVersions } from '../../situations/index.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { answerEvidenceReport } from './answer-evidence-report.ts';
-import { openJournal } from './journal.ts';
+import { answerEvidenceReport } from '../../answer-evidence-report.ts';
+import { openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { eventById, events, judgments } from './record.ts';
-import { validateTurn } from './situations/index.ts';
-import type { TurnContext } from './tutor.ts';
-import { seedFinishedSession, scriptedQueued, seedQueued } from './test/queued.ts';
+import { eventById, events, judgments } from '../../record.ts';
+import { validateTurn } from '../../situations/index.ts';
+import type { TurnContext } from '../../tutor.ts';
+import { seedFinishedSession, scriptedQueued, seedQueued } from '../../test/queued.ts';
 
 const original = '我可不可以先用英文说吗？';
 const flawed = '我可不可以明天再交吗？';

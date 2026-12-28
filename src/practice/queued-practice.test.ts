@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { openJournal } from './journal.ts';
+import { openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { scriptedQueued, seedQueued } from './test/queued.ts';
+import { scriptedQueued, seedQueued } from '../../test/queued.ts';
 
 test('Daily mix refills the lookahead from prepared personal cards before declaring exhaustion', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'journal-queued-practice-'));

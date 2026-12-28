@@ -6,12 +6,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { copyPath, fixturePath, livePath } from './storage.ts';
 import { isAdmission, type AdmissionBody } from './src/intake/admission.ts';
 import { lookupReviews } from './src/intake/lookup-admission.ts';
-import { CONTRAST_CORRECT_DAYS } from './contrast.ts';
-import { learningDay } from './day.ts';
+import { CONTRAST_CORRECT_DAYS } from './src/practice/contrast.ts';
+import { learningDay } from './src/practice/day.ts';
 import { practicePriorities, storedZone, zoneOf } from './journal.ts';
-import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './lifecycle.ts';
-import { practiceHistoryByForm } from './practice.ts';
-import { signalsFrom, type Signal } from './priority.ts';
+import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './src/practice/lifecycle.ts';
+import { practiceHistoryByForm } from './src/practice/practice.ts';
+import { signalsFrom, type Signal } from './src/practice/priority.ts';
 import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from './record.ts';
 import type { Notice } from './situations/notice.ts';
 

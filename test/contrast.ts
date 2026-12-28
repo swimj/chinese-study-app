@@ -1,5 +1,5 @@
-import { decisions } from '../curation-report.ts';
-import type { CurationView } from '../curation-view.ts';
+import { decisions } from '../src/practice/curation-report.ts';
+import type { CurationView } from '../src/practice/curation-view.ts';
 import { readerLedger } from '../src/reading/reader-ledger.ts';
 
 export function lookupPair(path: string, forms = ['只', '只是']) {

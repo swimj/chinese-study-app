@@ -1,13 +1,13 @@
 // A curation pass is atomic with its selections. These operations modify
 // the current learner's unit or the current local transaction. The worker
 // decides what should happen, including rechecking after a model call.
-import { isUnit, type Store, type Unit } from './unit.ts';
+import { isUnit, type Store, type Unit } from '../../unit.ts';
 import type { Pass as Comparison } from './curation-history.ts';
 import type { Candidate, collectCuration } from './curation-pool.ts';
 import type { Group } from './curation-report.ts';
-import type { QueuedCard } from './journal.ts';
+import type { QueuedCard } from '../../journal.ts';
 import * as local from './curation-local.ts';
-import { hasPracticeSlice } from './practice-storage.ts';
+import { hasPracticeSlice } from '../../practice-storage.ts';
 import type { PracticeRequest } from './practice-requests.ts';
 import type { Plan } from './curation-worker.ts';
 
@@ -24,7 +24,7 @@ type Rows = Unit['rows'];
 // Comparison history
 type Decision = Rows['curation_decisions'][number];
 type Revision = Rows['curation_revisions'][number];
-type Pass = Rows['curation_passes'][number] & import('./unit.ts').ComparisonTrace;
+type Pass = Rows['curation_passes'][number] & import('../../unit.ts').ComparisonTrace;
 type Member = Rows['curation_members'][number];
 type Preparation = Rows['curation_preparations'][number];
 

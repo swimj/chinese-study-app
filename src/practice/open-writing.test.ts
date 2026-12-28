@@ -5,15 +5,15 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { collectCuration } from './curation-pool.ts';
 import { decisions, instructions } from './curation-report.ts';
-import { openJournal } from './journal.ts';
+import { openJournal } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { awaitingPreparation, recordRequest } from './practice-requests.ts';
-import { appendEvent, events, upsertTarget } from './record.ts';
+import { appendEvent, events, upsertTarget } from '../../record.ts';
 import { newSession } from './session.ts';
-import { instructionsFor } from './situations/index.ts';
-import { demo, fixture, idle, start } from './test/curation.ts';
-import { sandbox } from './test/session.ts';
-import type { TurnContext } from './tutor.ts';
+import { instructionsFor } from '../../situations/index.ts';
+import { demo, fixture, idle, start } from '../../test/curation.ts';
+import { sandbox } from '../../test/session.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const open = catalogue[3];
 const ask = (form: string) => ({ id: form, type: 'tutor' as const, surface: 'home', source: '', message: 'Queue practice for ' + form + '.' });
@@ -132,7 +132,7 @@ test('a saved request without a focused exercise reaches the existing failure pa
 test('past writing keeps feedback, notice and comparison evidence, preferences and a reserved revision', async t => {
   const box = sandbox();
   t.after(box.done);
-  execFileSync(process.execPath, [fileURLToPath(new URL('./test/writing-history.ts', import.meta.url)), box.path]);
+  execFileSync(process.execPath, [fileURLToPath(new URL('../../test/writing-history.ts', import.meta.url)), box.path]);
   using db = new DatabaseSync(box.path);
   const cards = db.prepare("SELECT card FROM curation_preparations WHERE status='ready'").all();
   assert.ok(cards.some(row => JSON.parse(String(row.card)).everydayQuestion));

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import type { State } from './journal.ts';
-import { appendEvent, createRecordTables, events, targets } from './record.ts';
+import type { State } from '../../journal.ts';
+import { appendEvent, createRecordTables, events, targets } from '../../record.ts';
 import { newSession } from './session.ts';
 import {
   confirmDisplay, displayInput, evidenceOfTeaching, initializeTeaching, recordReadReveal, syncTeaching,

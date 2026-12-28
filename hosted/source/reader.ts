@@ -7,7 +7,7 @@ import { lookupOutcomes, lookupReviews, MIN_LOOKUPS } from '../../src/intake/loo
 import { readPracticeStorage } from '../../practice-storage.ts';
 import { openLanguageRelease } from '../../src/reading/reader-language-release.ts';
 import { events, judgments, productionKinds, targets, type EventKind } from '../../record.ts';
-import { openWork } from '../../session.ts';
+import { openWork } from '../../src/practice/session.ts';
 import { checked, requireSource } from './errors.ts';
 import { checkLinks } from './links.ts';
 import { verifiedFiles } from './manifest.ts';

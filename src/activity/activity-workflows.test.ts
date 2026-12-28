@@ -11,7 +11,7 @@ import { seedFinishedSession, seedCatalogue } from '../../test/queued.ts';
 import { decisionResponse, stubDecision } from '../../test/decision-client.ts';
 import { activityStep, createActivity } from './activity.ts';
 import { openJournal } from '../../journal.ts';
-import { demoFriend, demoTutor } from '../../practice.ts';
+import { demoFriend, demoTutor } from '../practice/practice.ts';
 import { events } from '../../record.ts';
 import { openReaderCatalog } from '../reading/reader-catalog.ts';
 import { startReaderGrowth } from '../reading/reader-growth-queue.ts';

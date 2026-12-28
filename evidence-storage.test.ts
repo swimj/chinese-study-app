@@ -5,7 +5,7 @@ import test from 'node:test';
 import { initial } from './journal.ts';
 import { lookupRequest, lookupReviews, storeLookupReview } from './src/intake/lookup-admission.ts';
 import { appendEvent, createRecordTables, targetByForm, targets, upsertTarget } from './record.ts';
-import { evidenceOfTeaching, initializeTeaching, syncTeaching } from './teaching-events.ts';
+import { evidenceOfTeaching, initializeTeaching, syncTeaching } from './src/practice/teaching-events.ts';
 import { Unit } from './unit.ts';
 
 function empty() {

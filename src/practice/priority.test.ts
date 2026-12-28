@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { rank, signalsFrom, type Signal } from './priority.ts';
-import type { JudgmentRecord, RecordedEvent, Target } from './record.ts';
+import type { JudgmentRecord, RecordedEvent, Target } from '../../record.ts';
 
 const at = (day: number) => new Date(Date.UTC(2026, 10, day, 12)).toISOString();
 const now = new Date(at(20));

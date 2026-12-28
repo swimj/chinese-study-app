@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { comparisonRetry, comparisonTiming, groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery } from './test/practice-list.ts';
+import { comparisonRetry, comparisonTiming, groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery } from '../../test/practice-list.ts';
 
 for (const run of [comparisonRetry, comparisonTiming, groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery]) {
   test('SQLite practice list · ' + run.name, async t => {

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { JournalConflict } from './src/reading/annotations.ts';
-import type { QueuedCard, State } from './journal.ts';
-import { answerParts, feedbackParts } from './public/practice-text.js';
-import { practiceVisit, validFocus } from './src/reading/reader-lookup-input.ts';
-import { refreshNote, refreshTargetRanges } from './situations/refresh.ts';
+import { JournalConflict } from '../reading/annotations.ts';
+import type { QueuedCard, State } from '../../journal.ts';
+import { answerParts, feedbackParts } from '../../public/practice-text.js';
+import { practiceVisit, validFocus } from '../reading/reader-lookup-input.ts';
+import { refreshNote, refreshTargetRanges } from '../../situations/refresh.ts';
 
 export const practiceSelection = z.strictObject({
   cardId: z.string().min(1), visit: practiceVisit.optional(), part: z.string().min(1),

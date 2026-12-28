@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lessonPinyin } from './public/lesson-pinyin.js';
+import { lessonPinyin } from '../../public/lesson-pinyin.js';
 
 function words(text, pinyin) {
   return lessonPinyin(text, pinyin)?.map(({ start, end, reading }) => [text.slice(start, end), reading]);

@@ -1,8 +1,8 @@
-import { openWritingEnabled } from './open-writing.ts';
+import { openWritingEnabled } from './src/practice/open-writing.ts';
 // Scripted judgments for the offline journal. Fixtures can inject a different
 // comparison, including an empty one, without changing preparation or serving.
-import type { CurationView } from './curation-view.ts';
-import type { Group } from './curation-report.ts';
+import type { CurationView } from './src/practice/curation-view.ts';
+import type { Group } from './src/practice/curation-report.ts';
 
 export async function demoCuration(input: CurationView, allRefreshes = false): Promise<Group[]> {
   let rank = 0;

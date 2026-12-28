@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout } from 'node:timers/promises';
-import { setDecisionKey } from './test/decision-client.ts';
-import { loadRecallCases } from './lookup-experiment/recall-cases.ts';
-import { recallQuestion } from './lookup-experiment/recall-questions.ts';
+import { setDecisionKey } from '../../test/decision-client.ts';
+import { loadRecallCases } from '../../lookup-experiment/recall-cases.ts';
+import { recallQuestion } from '../../lookup-experiment/recall-questions.ts';
 import { recallShadowArms, recallShadowPolicy, runRecallShadow } from './recall-shadow-provider.ts';
 
 const card = loadRecallCases().find(item => item.id === 'reports')!;

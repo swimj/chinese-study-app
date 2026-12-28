@@ -1,18 +1,18 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createActivity } from './src/activity/activity.ts';
-import { demoCuration } from './demo-curation.ts';
-import { openJournal } from './journal.ts';
+import { createActivity } from '../activity/activity.ts';
+import { demoCuration } from '../../demo-curation.ts';
+import { openJournal } from '../../journal.ts';
 import { demoTutor, demoFriend } from './practice.ts';
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
-import { setDecisionKey, decisionResponse } from './test/decision-client.ts';
-import { feedback } from './situations/feedback.ts';
-import { events } from './record.ts';
-import type { TurnContext } from './tutor.ts';
-import { seedQueued } from './test/queued.ts';
+import { setDecisionKey, decisionResponse } from '../../test/decision-client.ts';
+import { feedback } from '../../situations/feedback.ts';
+import { events } from '../../record.ts';
+import type { TurnContext } from '../../tutor.ts';
+import { seedQueued } from '../../test/queued.ts';
 
 const prompt = '两份报告____。';
 const hint = 'completely unrelated';

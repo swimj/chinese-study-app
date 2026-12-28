@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Store } from './unit.ts';
 import { learningMomentSchema } from './external-learning-moment.ts';
-import { recordNoticedTargets } from './noticed-targets.ts';
+import { recordNoticedTargets } from './src/practice/noticed-targets.ts';
 import { appendEvent, type RecordedEvent } from './record.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import type { Notice } from './situations/notice.ts';

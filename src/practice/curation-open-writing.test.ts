@@ -1,13 +1,13 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
-import { checkWriting } from './test/card-writing.ts';
-import { materialPrompt } from './situations/practice.ts';
+import { checkWriting } from '../../test/card-writing.ts';
+import { materialPrompt } from '../../situations/practice.ts';
 import test from 'node:test';
-import { demoCuration } from './demo-curation.ts';
+import { demoCuration } from '../../demo-curation.ts';
 import { demoTutor } from './practice.ts';
-import { appendEvent } from './record.ts';
-import { situations } from './situations/index.ts';
-import { demo, fixture, idle, start } from './test/curation.ts';
+import { appendEvent } from '../../record.ts';
+import { situations } from '../../situations/index.ts';
+import { demo, fixture, idle, start } from '../../test/curation.ts';
 
 test('an everyday question cannot replace chosen material, even on retry', async t => {
   const { db, j } = fixture(t, { ...demo, async tutor(ctx) {

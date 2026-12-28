@@ -6,19 +6,19 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createActivity } from './src/activity/activity.ts';
+import { createActivity } from '../activity/activity.ts';
 import { addPrior, traceReport } from './curation-history.ts';
 import { curationWorker, initializeCuration } from './curation-worker.ts';
 import { collectCuration, curationPool, type CurationInput } from './curation-pool.ts';
 import { curationReport, decisions } from './curation-report.ts';
 import { curationView, type CurationView } from './curation-view.ts';
-import { buildFixture } from './fixture.ts';
-import { openJournal } from './journal.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
+import { buildFixture } from '../../fixture.ts';
+import { openJournal } from '../../journal.ts';
+import { readerLedger } from '../reading/reader-ledger.ts';
 import { initializeTeaching } from './teaching-events.ts';
-import { addJudgment, appendEvent, createRecordTables, upsertTarget } from './record.ts';
-import { setDecisionKey } from './test/decision-client.ts';
-import { TUTOR_MODEL } from './tutor.ts';
+import { addJudgment, appendEvent, createRecordTables, upsertTarget } from '../../record.ts';
+import { setDecisionKey } from '../../test/decision-client.ts';
+import { TUTOR_MODEL } from '../../tutor.ts';
 
 function sandbox(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'curation-'));
@@ -44,7 +44,7 @@ test('offline CLI compares the actual fixture without changing the database, led
     .map(file => [file, readFileSync(join(root, file))]);
   const before = inputs();
   const output = execFileSync(process.execPath,
-    [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)), 'curate', '--dry-run'],
+    [fileURLToPath(new URL('../../journal-cli.ts', import.meta.url)), 'curate', '--dry-run'],
     { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
   assert.match(output, /offline stub.*candidates/);
   assert.match(output, /Card feasibility was not checked/);

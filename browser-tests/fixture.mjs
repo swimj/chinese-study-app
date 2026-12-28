@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { demoCuration } from '../demo-curation.ts';
 import { openJournal } from '../journal.ts';
-import { demoFriend, demoTutor } from '../practice.ts';
+import { demoFriend, demoTutor } from '../src/practice/practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
 import { upsertTarget } from '../record.ts';
 import { scriptedQueued, seedCatalogue, seedQueued } from '../test/queued.ts';

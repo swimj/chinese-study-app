@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { describeLookupSources, distinctLookupSources, lookupEncounters, readingEvidence } from './lookup-encounters.ts';
 import { lookupCandidates, lookupOutcomes, type LookupReview } from '../intake/lookup-admission.ts';
-import { readCheckCandidates } from '../../read-checks.ts';
+import { readCheckCandidates } from '../practice/read-checks.ts';
 import { readerLedger, type Decision } from './reader-ledger.ts';
 import type { TextLookupSource } from './reader-lookup-input.ts';
 import { createRecordTables } from '../../record.ts';

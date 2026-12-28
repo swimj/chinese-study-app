@@ -108,9 +108,9 @@ function schemaFields(node: ts.Node) {
 }
 
 const otherCalls = {
-  friendTurn: 'tutor', guideCapture: 'src/intake/capture-guide', judgeImport: 'src/reading/import-judge', curate: 'curation-report',
+  friendTurn: 'tutor', guideCapture: 'src/intake/capture-guide', judgeImport: 'src/reading/import-judge', curate: 'src/practice/curation-report',
   runModel: 'lookup-experiment/models', judgeReaderGrowth: 'src/reading/reader-growth', apiJudge: 'src/reading/reader-gloss-report',
-  decideReaderCard: 'src/reading/reader-decision', runRecallShadow: 'recall-shadow-provider',
+  decideReaderCard: 'src/reading/reader-decision', runRecallShadow: 'src/practice/recall-shadow-provider',
 } satisfies Record<Exclude<keyof typeof modelCalls, SituationName>, string>;
 
 for (const name of Object.keys(otherCalls) as (keyof typeof otherCalls)[]) {

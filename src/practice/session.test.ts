@@ -1,26 +1,26 @@
 import assert from 'node:assert/strict';
-import { checkWriting } from './test/card-writing.ts';
-import { promptVersions } from './situations/index.ts';
+import { checkWriting } from '../../test/card-writing.ts';
+import { promptVersions } from '../../situations/index.ts';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { scriptedQueued, seedCatalogue, seedFinishedSession, seedQueued } from './test/queued.ts';
+import { scriptedQueued, seedCatalogue, seedFinishedSession, seedQueued } from '../../test/queued.ts';
 import { collectCuration } from './curation-pool.ts';
 import { curationView } from './curation-view.ts';
-import { demoCuration } from './demo-curation.ts';
-import { buildFixture } from './fixture.ts';
-import { importHosted, type HostedExport } from './hosted-import.ts';
-import { openJournal, readJournal, type QueuedCard } from './journal.ts';
+import { demoCuration } from '../../demo-curation.ts';
+import { buildFixture } from '../../fixture.ts';
+import { importHosted, type HostedExport } from '../../hosted-import.ts';
+import { openJournal, readJournal, type QueuedCard } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
-import { appendEvent, eventById, events, judgments, skippedPracticeForms, upsertTarget } from './record.ts';
+import { appendEvent, eventById, events, judgments, skippedPracticeForms, upsertTarget } from '../../record.ts';
 import {
   AHEAD, cardsInPracticeDay, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
   newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, stale,
   type Purpose,
 } from './session.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
+import type { TurnContext, TutorResult } from '../../tutor.ts';
 import { answerAndNext, body, demo, finishFixtureCard, legacyLesson, sandbox, settle, wrapPractice,
-  type Journal, type Stored } from './test/session.ts';
+  type Journal, type Stored } from '../../test/session.ts';
 
 // Recreate the persisted format used before practice had tables. Tests can
 // start with real journal actions and vary only the historical fields at issue.

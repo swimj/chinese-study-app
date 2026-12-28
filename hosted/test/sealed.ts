@@ -11,7 +11,7 @@ import { devNotes } from '../../dev-notes.ts';
 import { beginRecallShadow, recallShadowJob } from '../../src/activity/recall-shadow-activity.ts';
 import { openReaderCatalog } from '../../src/reading/reader-catalog.ts';
 import { readerLedger } from '../../src/reading/reader-ledger.ts';
-import { confirmDisplay, syncTeaching } from '../../teaching-events.ts';
+import { confirmDisplay, syncTeaching } from '../../src/practice/teaching-events.ts';
 import { readingSource } from '../../src/reading/reading.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../../record.ts';
 import { openJournal, readJournal, type State } from '../../journal.ts';

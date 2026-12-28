@@ -6,12 +6,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { addDays, learnerZone, learningDay, practiceDay, serverZone } from './day.ts';
-import { actionSchema, openJournal, priorityOf, storedZone, zoneOf } from './journal.ts';
+import { actionSchema, openJournal, priorityOf, storedZone, zoneOf } from '../../journal.ts';
 import { GRADUATION_VERSION, isDue, lifecycle, type Outcome } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { rank, type Signal } from './priority.ts';
-import { addJudgment, appendEvent, createRecordTables, judgedToday, type Target } from './record.ts';
-import type { TurnContext } from './tutor.ts';
+import { addJudgment, appendEvent, createRecordTables, judgedToday, type Target } from '../../record.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const NY = 'America/New_York';
 const recall = (at: string, correct = true): Outcome => ({ at, correct, typed: true });

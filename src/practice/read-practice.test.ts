@@ -1,4 +1,4 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -6,15 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { demoCuration } from './demo-curation.ts';
-import { openJournal } from './journal.ts';
+import { demoCuration } from '../../demo-curation.ts';
+import { openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { lookupReviews } from './src/intake/lookup-admission.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
-import { appendEvent, eventById, events, judgments } from './record.ts';
+import { lookupReviews } from '../intake/lookup-admission.ts';
+import { readerLedger } from '../reading/reader-ledger.ts';
+import { appendEvent, eventById, events, judgments } from '../../record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
-import { seedFinishedSession, seedQueued } from './test/queued.ts';
+import type { TurnContext, TutorResult } from '../../tutor.ts';
+import { seedFinishedSession, seedQueued } from '../../test/queued.ts';
 
 const known = 'Knew it';
 const notKnown = "Didn't know";

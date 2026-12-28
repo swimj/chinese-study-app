@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { demoFriend, demoTutor } from './src/practice/practice.ts';
 import type { TurnContext } from './tutor.ts';
 
 const action = () => ({ type: 'tutor' as const, id: randomUUID(), surface: 'read', source: 'fixture', message: 'Save this note.' });

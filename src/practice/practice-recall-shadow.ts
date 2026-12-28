@@ -1,10 +1,10 @@
-import type { Store } from './unit.ts';
-import { activityStep } from './src/activity/activity.ts';
-import { finishRecallShadowCall } from './src/activity/recall-shadow-activity.ts';
+import type { Store } from '../../unit.ts';
+import { activityStep } from '../activity/activity.ts';
+import { finishRecallShadowCall } from '../activity/recall-shadow-activity.ts';
 import {
   recallShadowArms, recallShadowPolicy, type RecallShadowProvider, type RecallShadowResult,
 } from './recall-shadow-provider.ts';
-import type { Cue } from './situations/recall.ts';
+import type { Cue } from '../../situations/recall.ts';
 
 // Only legacy cards need parsing. For a bilingual cloze, use its Mandarin
 // frame and the surrounding cue. Keep the full context for mixed-script frames.

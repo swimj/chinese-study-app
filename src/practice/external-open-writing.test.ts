@@ -1,11 +1,11 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { demoTutor } from './practice.ts';
-import { eventById } from './record.ts';
-import type { TurnContext } from './tutor.ts';
-import { capture, fixture, material, settle } from './test/external-triage.ts';
+import { eventById } from '../../record.ts';
+import type { TurnContext } from '../../tutor.ts';
+import { capture, fixture, material, settle } from '../../test/external-triage.ts';
 
 test('a writing exercise and its feedback retain the original external source', async t => {
   const calls: TurnContext[] = [];

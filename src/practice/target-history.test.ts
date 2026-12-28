@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { traceReport } from './curation-history.ts';
-import { lookupRequest, storeLookupReview } from './src/intake/lookup-admission.ts';
+import { lookupRequest, storeLookupReview } from '../intake/lookup-admission.ts';
 import { recordNoticedTargets } from './noticed-targets.ts';
-import { addJudgment, appendEvent, createRecordTables, upsertTarget } from './record.ts';
+import { addJudgment, appendEvent, createRecordTables, upsertTarget } from '../../record.ts';
 import { targetHistory } from './target-history.ts';
-import type { Notice } from './situations/notice.ts';
+import type { Notice } from '../../situations/notice.ts';
 
 test('target trace separates the first linked event, callback, later notice and retry without writing', t => {
   const dir = mkdtempSync(join(tmpdir(), 'target-history-'));

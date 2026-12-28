@@ -1,5 +1,5 @@
 import { defaultChatModel, defaultTutorModel, partnerInstructions } from './reply-prompts.ts';
-import { openWritingEnabled } from './open-writing.ts';
+import { openWritingEnabled } from './src/practice/open-writing.ts';
 import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './src/activity/agent-activity.ts';
 import { z } from 'zod';
@@ -23,7 +23,7 @@ import type { CorrectionLessonRequest, CorrectionLesson } from './situations/cor
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
-import type { TeachRequest } from './teaching.ts';
+import type { TeachRequest } from './src/practice/teaching.ts';
 import type { AdmissionDecision, AdmissionRequest } from './src/intake/admission.ts';
 import { instructionsFor, type preparationSteps, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 

@@ -15,11 +15,11 @@ import { z } from 'zod';
 import { activityStep, createActivity } from './src/activity/activity.ts';
 import { diagnostics, endpoints } from './diagnostics.ts';
 import { openJournal } from './journal.ts';
-import { catalogue, demoFriend, demoTutor } from './practice.ts';
+import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
 // @ts-expect-error The browser's plain JavaScript module has no TypeScript declarations.
 import { traceLayout } from './public/model-activity.js';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
-import { newSession } from './session.ts';
+import { newSession } from './src/practice/session.ts';
 import { promptVersions } from './situations/index.ts';
 import { seedQueued } from './test/queued.ts';
 

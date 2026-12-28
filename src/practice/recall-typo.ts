@@ -1,4 +1,4 @@
-import { alignVocabularyPinyin, tonelessSyllable } from './src/reading/align-vocabulary-pinyin.ts';
+import { alignVocabularyPinyin, tonelessSyllable } from '../reading/align-vocabulary-pinyin.ts';
 
 export type RecallLexicon = {
   hasForm(form: string): boolean;

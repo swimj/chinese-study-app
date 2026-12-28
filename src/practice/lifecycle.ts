@@ -3,7 +3,7 @@
 // word is randomly assigned one policy, recorded on its lesson event, and every
 // policy can also be scored in shadow over the same evidence. Nothing here is
 // stored; the state is derived from the record each time (MODEL.md principles 1, 9).
-// Days are the learner's local days (day.ts), derived from the stored UTC instants.
+// Days are the learner's local days (src/practice/day.ts), derived from the stored UTC instants.
 import { addDays, learningDay } from './day.ts';
 
 export const GRADUATION_VERSION = 'graduation-v1';

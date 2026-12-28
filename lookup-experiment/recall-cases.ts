@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { recallGradeIds } from '../recall-decision-question.ts';
+import { recallGradeIds } from '../src/practice/recall-decision-question.ts';
 
 export const categories = ['listed', 'alternative', 'clear_miss', 'ime_typo', 'wrong_sense', 'partial', 'cue_mismatch'] as const;
 export const goldLabel = z.enum(recallGradeIds);

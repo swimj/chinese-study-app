@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { choiceForms, contrastsFrom } from './contrast.ts';
 import { signalsFrom, rank } from './priority.ts';
-import type { JudgmentRecord, RecordedEvent, Target } from './record.ts';
+import type { JudgmentRecord, RecordedEvent, Target } from '../../record.ts';
 import { formsFor } from './session.ts';
-import { practiceGen } from './situations/practice.ts';
-import type { TurnContext } from './tutor.ts';
+import { practiceGen } from '../../situations/practice.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const form = '修复';
 const target: Target = { id: 1, form, origin: 'noticed', kind: 'word', gloss: null, pinyin: null, createdAt: '2026-11-01T00:00:00Z', hosted: null };

@@ -23,7 +23,7 @@ opportunities, prepares cards and records decisions.
   [word catalog](src/reading/reader-catalog.ts) identifies readings and senses
   independently. A lookup can exist without a target.
 - **Opportunities** group evidence for a learning intention. One spelling can
-  support several intentions. The [curation history](curation-history.ts)
+  support several intentions. The [curation history](src/practice/curation-history.ts)
   preserves decisions even when no card follows, and links new revisions
   to their predecessors after a merge or split.
 
@@ -80,18 +80,18 @@ events. Neither grades the card.
 The [hosted vocabulary importer](hosted-import.ts) keeps studied words and
 unstudied stash words as targets with a per-word summary of recall history,
 recent mistakes, schedule and dismissal. It excludes unstudied words outside
-the stash. [Target selection](priority.ts) excludes dismissed targets and
+the stash. [Target selection](src/practice/priority.ts) excludes dismissed targets and
 allows an unstudied stash word to qualify for a first lesson without an
 intake grant. Imported recall counts are distinct from journal attempts.
 
 ## Daily practice
 
-Store timestamps as UTC instants. Derive both [day keys](day.ts) in the
+Store timestamps as UTC instants. Derive both [day keys](src/practice/day.ts) in the
 learner's time zone. Local midnight starts the calendar day for recall,
 clean days, cooldowns and **Skip for today**. The waking day starts at
 4 a.m. for practice time, pool renewal and **Skip exercise**.
 
-[Practice time](practice-time.ts) counts while the learner has a visible,
+[Practice time](src/practice/practice-time.ts) counts while the learner has a visible,
 focused Practice window on a card, its feedback or the wait for the next
 card. Asking the Tutor there counts. Leaving the room, opening a linked
 answer or losing focus pauses the clock. After two minutes without input
@@ -167,7 +167,7 @@ wrap-up or exhaustion. After a voluntary finish, the session summary offers
 
 ## Teaching and follow-ups
 
-[Teaching events](teaching-events.ts) record the excerpt and source on a
+[Teaching events](src/practice/teaching-events.ts) record the excerpt and source on a
 reply's first confirmed display, an explicit reveal or lesson completion.
 Assignment, display and teaching have separate records. A mention or an
 undelivered reply cannot establish teaching. A reveal of the expected answer
@@ -219,7 +219,7 @@ exercise. Teach an unseen refinement before testing it.
   `confirmed` or `forgotten` to the same ungraded attempt. Every choice
   reserves one typed recall in a fresh situation. Only that recall supplies
   a grade. Opening pinyin adds no practice evidence.
-- **[Noticed correction](noticed-lessons.ts).** A lesson quotes the learner's
+- **[Noticed correction](src/practice/noticed-lessons.ts).** A lesson quotes the learner's
   line and shows the change in context. The explanation names the wording
   used in the corrected sentence, including a simpler verb when that sounds
   more natural. A separable verb can take an aspect marker between its parts.
@@ -260,7 +260,7 @@ history always include the translation. Graders get the wording the
 learner saw, including the translation only if opened. Opening it carries
 no penalty and has no role in scheduling. Older cards keep their original cue.
 
-On typed recall, a [possible typo](recall-typo.ts) can prompt one check
+On typed recall, a [possible typo](src/practice/recall-typo.ts) can prompt one check
 before revealing the answer. Only the submission the learner keeps counts.
 On first attempts and retries, the rule accepts the reference and listed
 alternatives. For a nonmatch the journal saves the pending submission before
@@ -301,7 +301,7 @@ separates the effective grade from interpretations and shadow judgments.
 
 A choice is graded against the expected option. Correct choices count for
 recognition and can close session work. Each pair of target and competing form
-has its own [contrast history](contrast.ts). Correct choices on two distinct
+has its own [contrast history](src/practice/contrast.ts). Correct choices on two distinct
 local days retire the pair. A later substitution reopens it and resets its count.
 
 When a pair retires, the journal [schedules one review](design/practice-curation.md#scheduled-reviews)
@@ -369,7 +369,7 @@ keeps it for a separate purpose. If the follow-up cannot be reserved, the
 ordinary retry stands. The learner can set aside either part independently.
 The tutor can choose this follow-up for an initial submitted miss.
 
-A [single-word lapse](word-lapse.ts) needs two successes after the latest
+A [single-word lapse](src/practice/word-lapse.ts) needs two successes after the latest
 miss unless released or set aside. The original exercise remains available
 while fresh clozes are prepared. Expressions and constructions need one
 success on the retry. These counts govern session work independently of
@@ -400,7 +400,7 @@ graduation.
 
 ## Recall and graduation
 
-[Lifecycle replay](lifecycle.ts) uses the random policy and version recorded
+[Lifecycle replay](src/practice/lifecycle.ts) uses the random policy and version recorded
 on the vocabulary lesson. The first interval starts at teaching or the
 latest miss. Subsequent intervals start at the preceding clean recall.
 
@@ -419,7 +419,7 @@ withdraws the expression. Mistakes remain evidence for the tutor.
 The [priority report](priority-report.ts) also replays
 each policy in shadow to compare check-up results and recalls to graduation.
 
-[Weakness tracking](priority.ts) separately counts clean days after a need,
+[Weakness tracking](src/practice/priority.ts) separately counts clean days after a need,
 flaw or other qualifying weakness, including older teaching without an
 assigned policy. A correct recall or natural use outside practice can earn
 a clean day here. Two distinct clean days settle the weakness. Neither a

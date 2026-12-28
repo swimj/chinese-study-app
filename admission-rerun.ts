@@ -15,7 +15,7 @@ import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
 } from './src/intake/lookup-admission.ts';
 import { describeLookupSources, readingEvidence } from './src/reading/lookup-encounters.ts';
-import { demoTutor, practiceHistoryByForm } from './practice.ts';
+import { demoTutor, practiceHistoryByForm } from './src/practice/practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,
   type JudgmentRecord, type NewEvent, type RecordedEvent, type Target,

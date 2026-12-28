@@ -1,9 +1,9 @@
 // A request belongs to the learner's message. Its preparation, including
 // whether it has been served or failed, lives only in the curation worker.
-import type { Store } from './unit.ts';
+import type { Store } from '../../unit.ts';
 import { requests } from './curation-storage.ts';
 export { recordRequest, awaitingPreparation, initializeRequests } from './curation-storage.ts';
-import type { TutorAction } from './situations/core.ts';
+import type { TutorAction } from '../../situations/core.ts';
 
 export type PracticeRequest = Omit<Extract<TutorAction, { kind: 'practice' }>, 'kind'> & {
   eventId: string;

@@ -1,6 +1,6 @@
-import { recordProviderUsage, type ActivitySpan } from './src/activity/activity.ts';
-import { recallShadowPolicy } from './src/reading/decision-policy.ts';
-import { runNativeDecision, type DecisionResult } from './lookup-experiment/decision-provider.ts';
+import { recordProviderUsage, type ActivitySpan } from '../activity/activity.ts';
+import { recallShadowPolicy } from '../reading/decision-policy.ts';
+import { runNativeDecision, type DecisionResult } from '../../lookup-experiment/decision-provider.ts';
 import { meaningRecallArms, recallQuestion, type RecallQuestionInput } from './recall-decision-question.ts';
 
 export { type RecallQuestionInput } from './recall-decision-question.ts';

@@ -2,8 +2,8 @@
 // evidence here so new fields in the journal don't silently enter the request.
 import type { CurationInput } from './curation-pool.ts';
 import { emptySupply, type Planning } from './curation-supply.ts';
-import { lookupView, lookupSourceView, type ReadingSense } from './src/reading/lookup-encounters.ts';
-import type { NoticedCorrection } from './record.ts';
+import { lookupView, lookupSourceView, type ReadingSense } from '../reading/lookup-encounters.ts';
+import type { NoticedCorrection } from '../../record.ts';
 
 function correction({ line, flawedForm, reach, form, relatedForms, note }: NoticedCorrection) {
   return { line, flawedForm, ...(reach && { reach }), form, relatedForms, note };

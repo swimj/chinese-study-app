@@ -1,14 +1,14 @@
-import { atomic } from './journal-repository.ts';
-import type { JournalStorage } from './journal-storage.ts';
+import { atomic } from '../../journal-repository.ts';
+import type { JournalStorage } from '../../journal-storage.ts';
 import { materialOnly, openWritingEnabled } from './open-writing.ts';
 // Comparisons only add plans. The original decision owns the card through
 // preparation, temporary holds, assignment or concrete retirement.
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
-import type { Store } from './unit.ts';
+import type { Store } from '../../unit.ts';
 import * as storage from './curation-storage.ts';
 export { initializeCuration, waitingExercises } from './curation-storage.ts';
-import type { ActivityStore } from './src/activity/activity.ts';
+import type { ActivityStore } from '../activity/activity.ts';
 import { addPrior, appendPass, reviewTriggerLabel, tutorTriggers,
   type HistoricalDecision, type ReviewTrigger } from './curation-history.ts';
 import { collectCuration, recheckList, type Candidate } from './curation-pool.ts';
@@ -17,9 +17,9 @@ import { dailyOpenings, inventory, requested, scheduled, scheduledTarget, type S
 import { curationView, type CurationView } from './curation-view.ts';
 import { addDays, learningDay, practiceDay } from './day.ts';
 import { READ_CHECK_KNOWN_DAYS } from './read-checks.ts';
-import type { QueuedCard, State } from './journal.ts';
+import type { QueuedCard, State } from '../../journal.ts';
 import type { CardKind } from './session.ts';
-import { TUTOR_MODEL, type PreparationRetry } from './tutor.ts';
+import { TUTOR_MODEL, type PreparationRetry } from '../../tutor.ts';
 
 type Snapshot = Pick<ReturnType<typeof collectCuration>, 'input' | 'eventIds'>;
 export type Compare = (input: CurationView) => Promise<Group[]>;

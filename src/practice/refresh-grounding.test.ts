@@ -5,13 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { demoCuration } from './demo-curation.ts';
+import { demoCuration } from '../../demo-curation.ts';
 import type { CurationView } from './curation-view.ts';
-import { openJournal } from './journal.ts';
+import { openJournal } from '../../journal.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { addJudgment, appendEvent, eventById, upsertTarget } from './record.ts';
-import type { TurnContext } from './tutor.ts';
+import { addJudgment, appendEvent, eventById, upsertTarget } from '../../record.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const form = '行';
 const lessonDay = new Date(Date.now() - 3 * 86_400_000);

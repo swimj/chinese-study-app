@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoTutor } from './practice.ts';
-import { situationFor, situations, validateTurn } from './situations/index.ts';
-import type { WordVariantExample, WordVariantRequest } from './situations/word-variant.ts';
-import type { TurnContext } from './tutor.ts';
+import { situationFor, situations, validateTurn } from '../../situations/index.ts';
+import type { WordVariantExample, WordVariantRequest } from '../../situations/word-variant.ts';
+import type { TurnContext } from '../../tutor.ts';
 import { rotatingExercise, type WordLapse } from './word-lapse.ts';
 
 const target: WordVariantRequest = {

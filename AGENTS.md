@@ -27,7 +27,8 @@ Use browser tests only for browser behavior or wiring you can't verify another w
 - [src/reading/](src/reading/) holds readings, imports, lookups, the dictionary and their tests.
 - [src/intake/](src/intake/) holds capture, word intake, admission and their tests.
 - [src/activity/](src/activity/) holds the model call list, costs, model activity and their tests.
-- The root holds the TypeScript server, learning rules, local storage and most Node tests.
+- [src/practice/](src/practice/) holds sessions, scheduling, exercises, curation and their tests.
+- The root holds the TypeScript server, journal, local storage and remaining Node tests.
   [ARCHITECTURE.md](ARCHITECTURE.md) traces lookups, tutor turns and practice.
 - [public/](public/) holds the browser UI. [extension/](extension/) imports readings from Chrome.
 - [situations/](situations/) defines tutor tasks. [language-assets/](language-assets/) supplies the lexicon and word catalog.

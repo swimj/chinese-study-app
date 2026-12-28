@@ -1,4 +1,4 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { createActivity } from './src/activity/activity.ts';
-import { actionSchema, openJournal } from './journal.ts';
+import { createActivity } from '../activity/activity.ts';
+import { actionSchema, openJournal } from '../../journal.ts';
 import { demoTutor } from './practice.ts';
-import { situations } from './situations/index.ts';
-import { seedQueued } from './test/queued.ts';
-import type { TurnContext } from './tutor.ts';
-import { demo, idle } from './test/curation.ts';
+import { situations } from '../../situations/index.ts';
+import { seedQueued } from '../../test/queued.ts';
+import type { TurnContext } from '../../tutor.ts';
+import { demo, idle } from '../../test/curation.ts';
 
 test('a real journal carries chat into practice and retains the served exercise and outcome on reopen', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'mandarin-journal-test-')),
