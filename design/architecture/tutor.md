@@ -44,7 +44,7 @@ Home captures are classified and answered without a recent Tutor message window.
 
 The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview highlights that exchange even if another answer has arrived. [Follow up](../tutor-about.md) attaches it to the next message. An outstanding clarification retains its reply target after the new-question cue clears.
 
-Talk, quick chats and ordinary Tutor questions can stream provisional text. `application.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. The SDK can stream the reply field for both `ask` and `guidedAsk`. The Home capture and clarification HTTP responses use JSON. [HTTP handler](../../application.ts) · [Streaming client](../../public/chat-stream.js)
+Talk, quick chats and ordinary Tutor questions can stream provisional text. `src/server/application.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. The SDK can stream the reply field for both `ask` and `guidedAsk`. The Home capture and clarification HTTP responses use JSON. [HTTP handler](../../src/server/application.ts) · [Streaming client](../../public/chat-stream.js)
 
 ## Tutor situations
 
@@ -126,12 +126,12 @@ The diagram shows local storage. The first delivery attempt runs immediately. If
 
 ## From ChatGPT to an External tutor note
 
-ChatGPT can call the single MCP tool `save_learning_moment` with a title, the learner's quote, difficulty, relevant forms, save intent and any feedback already given. The configured tunnel runs a local stdio adapter. That adapter validates the fields, supplies a fresh request UUID and sends them either to the local journal over direct loopback or to the [hosted Journal](../../hosted/RUNBOOK.md#connect-chatgpt-from-the-mini) over HTTPS with a connection token. It refuses redirects. After the journal confirms the ID, the adapter returns the save receipt for ChatGPT to display. At that point the note is durable and its review may still be pending. [Tunnel launcher](../../start-tutor-tunnel.zsh) · [MCP adapter](../../src/tutor/tutor-mcp.ts) · [Capture payload](../../src/tutor/external-learning-moment.ts)
+ChatGPT can call the single MCP tool `save_learning_moment` with a title, the learner's quote, difficulty, relevant forms, save intent and any feedback already given. The configured tunnel runs a local stdio adapter. That adapter validates the fields, supplies a fresh request UUID and sends them either to the local journal over direct loopback or to the [hosted Journal](../../hosted/RUNBOOK.md#connect-chatgpt-from-the-mini) over HTTPS with a connection token. It refuses redirects. After the journal confirms the ID, the adapter returns the save receipt for ChatGPT to display. At that point the note is durable and its review may still be pending. [Tunnel launcher](../../src/server/start-tutor-tunnel.zsh) · [MCP adapter](../../src/tutor/tutor-mcp.ts) · [Capture payload](../../src/tutor/external-learning-moment.ts)
 
 ```mermaid
 flowchart TD
-    G["ChatGPT · save_learning_moment"] --> T["start-tutor-tunnel.zsh<br/>tunnel-client → src/tutor/tutor-mcp.ts (stdio)"]
-    T -->|Direct loopback| H["application.ts<br/>POST /api/tutor-mcp/moments"]
+    G["ChatGPT · save_learning_moment"] --> T["src/server/start-tutor-tunnel.zsh<br/>tunnel-client → src/tutor/tutor-mcp.ts (stdio)"]
+    T -->|Direct loopback| H["src/server/application.ts<br/>POST /api/tutor-mcp/moments"]
     T -->|HTTPS| S["hosted/web.ts · verify connection"]
     S --> Q["Durable request for one learner"]
     Q -->|Worker| H

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dir = dirname(fileURLToPath(import.meta.url));
+const dir = fileURLToPath(new URL('../../', import.meta.url));
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/operator/activity', ['model-activity.html', 'text/html']],

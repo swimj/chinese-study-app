@@ -1,5 +1,5 @@
 import type { Unit } from './unit.ts';
-import type { Content } from '../../content.ts';
+import type { Content } from '../server/content.ts';
 
 export type Continuation = { calendar: string; day: string; quietAt?: number };
 

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test, { type TestContext } from 'node:test';
-import { newConnectionToken } from '../../connection-token.ts';
+import { newConnectionToken } from '../server/connection-token.ts';
 import type { z } from 'zod';
 import type { learningMomentSchema } from './external-learning-moment.ts';
 import { runTutorMcp } from './tutor-mcp.ts';
@@ -249,7 +249,7 @@ const token = require('node:fs').readFileSync(process.env.XDG_CONFIG_HOME + '/ma
 if (JSON.stringify([process.env, args]).includes(token)) process.exit(2);
 process.stdout.write('ready');
 `, { mode: 0o700 });
-  const launch = () => spawnSync('zsh', ['-f', fileURLToPath(new URL('../../start-tutor-tunnel.zsh', import.meta.url)), '--hosted'], {
+  const launch = () => spawnSync('zsh', ['-f', fileURLToPath(new URL('../server/start-tutor-tunnel.zsh', import.meta.url)), '--hosted'], {
     encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir,
       JOURNAL_TUNNEL_CLIENT_BIN: client, JOURNAL_PORT: 'invalid-local-port' },
   });

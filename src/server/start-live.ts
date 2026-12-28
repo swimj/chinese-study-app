@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-const cwd = fileURLToPath(new URL('.', import.meta.url));
-const journal = fork(join(cwd, 'server.ts'), [], {
+const cwd = fileURLToPath(new URL('../../', import.meta.url));
+const journal = fork(join(cwd, 'src/server/server.ts'), [], {
   cwd,
   env: { ...process.env, JOURNAL_PROFILE: 'live' },
   execArgv: ['--env-file-if-exists=.env.keys', '--env-file-if-exists=.env'],
@@ -66,7 +66,7 @@ async function tunnelStatus(healthFile: string) {
 function startTunnel(port: number) {
   const dir = mkdtempSync(join(tmpdir(), 'journal-tunnel-'));
   const healthFile = join(dir, 'health.url');
-  const child = spawn('zsh', ['-f', 'start-tutor-tunnel.zsh', '--configured', healthFile], {
+  const child = spawn('zsh', ['-f', 'src/server/start-tutor-tunnel.zsh', '--configured', healthFile], {
     cwd,
     // Provider keys from the journal's .env files belong only to the journal.
     env: { ...process.env, JOURNAL_PORT: String(port) },

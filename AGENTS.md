@@ -31,7 +31,8 @@ Use browser tests only for browser behavior or wiring you can't verify another w
 - [src/tutor/](src/tutor/) holds Tutor, Talk, prompts, notes from ChatGPT and their tests.
   [src/tutor/situations/](src/tutor/situations/) defines tutor tasks.
 - [src/storage/](src/storage/) holds the learning record, SQLite, backups, attachments and their tests.
-- The root holds the TypeScript server, journal and remaining Node tests.
+- [src/server/](src/server/) holds the local server, startup, access checks, shared HTTP code and their tests.
+- The root holds the journal, commands, reports, demo data and remaining Node tests.
   [ARCHITECTURE.md](ARCHITECTURE.md) traces lookups, tutor turns and practice.
 - [public/](public/) holds the browser UI. [extension/](extension/) imports readings from Chrome.
 - [language-assets/](language-assets/) supplies the lexicon and word catalog.

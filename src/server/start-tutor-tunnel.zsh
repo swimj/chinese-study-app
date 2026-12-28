@@ -2,7 +2,7 @@
 set -eu
 unsetopt XTRACE VERBOSE
 
-cd -- "${0:A:h}"
+cd -- "${0:A:h:h:h}"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mandarin-journal"
 credentials="$config_dir/tutor-tunnel.credentials"
 hosted="$config_dir/tutor-hosted.credentials"

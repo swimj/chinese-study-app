@@ -12,16 +12,16 @@ import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { parse } from 'smol-toml';
 import { z } from 'zod';
-import { activityStep, createActivity } from './src/activity/activity.ts';
+import { activityStep, createActivity } from '../activity/activity.ts';
 import { diagnostics, endpoints } from './diagnostics.ts';
-import { openJournal } from './journal.ts';
-import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
+import { openJournal } from '../../journal.ts';
+import { catalogue, demoFriend, demoTutor } from '../practice/practice.ts';
 // @ts-expect-error The browser's plain JavaScript module has no TypeScript declarations.
-import { traceLayout } from './public/model-activity.js';
-import { addJudgment, appendEvent, upsertTarget } from './src/storage/record.ts';
-import { newSession } from './src/practice/session.ts';
-import { promptVersions } from './src/tutor/situations/index.ts';
-import { seedQueued } from './test/queued.ts';
+import { traceLayout } from '../../public/model-activity.js';
+import { addJudgment, appendEvent, upsertTarget } from '../storage/record.ts';
+import { newSession } from '../practice/session.ts';
+import { promptVersions } from '../tutor/situations/index.ts';
+import { seedQueued } from '../../test/queued.ts';
 
 const prefix = '/api/diagnostics/';
 const secret = 'PRIVATE-SYNTHETIC-MARKER';
@@ -309,7 +309,7 @@ async function server(t: TestContext) {
 }
 
 test('sm declaration is a regular, complete TOML file and each request works on the synthetic server', async t => {
-  const file = new URL('./ops/diagnostics.toml', import.meta.url);
+  const file = new URL('../../ops/diagnostics.toml', import.meta.url);
   const stat = lstatSync(file);
   assert.ok(stat.isFile() && stat.size <= 65536);
   const name = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);

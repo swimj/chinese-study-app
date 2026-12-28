@@ -26,7 +26,7 @@ The decision model sees the marked occurrence in its sentence, or the full input
 
 ## Catalog growth and learner evidence
 
-Before replying, the workflow writes an immutable decision with the input, source, release identity, candidates, route and returned answer. A recheck has its own ID and records its parent decision in `previousDecisionId`. The learner can mark a contextual answer wrong. The local ledger stores flags in separate files. The [hosted store](../../hosted/storage/journal.ts) keeps feedback beside the original decision in PostgreSQL. [Lookup ledger](../../src/reading/reader-ledger.ts) · [HTTP routes](../../application.ts)
+Before replying, the workflow writes an immutable decision with the input, source, release identity, candidates, route and returned answer. A recheck has its own ID and records its parent decision in `previousDecisionId`. The learner can mark a contextual answer wrong. The local ledger stores flags in separate files. The [hosted store](../../hosted/storage/journal.ts) keeps feedback beside the original decision in PostgreSQL. [Lookup ledger](../../src/reading/reader-ledger.ts) · [HTTP routes](../../src/server/application.ts)
 
 ```mermaid
 flowchart TD

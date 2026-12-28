@@ -1,4 +1,4 @@
-// Real loopback HTTP through server.ts and through the packaged web + worker.
+// Real loopback HTTP through src/server/server.ts and through the packaged web + worker.
 // Seed PostgreSQL from the exact same rows before opening either application.
 import test from 'node:test';
 import { journal } from '../../scenarios/setup/journal.mjs';

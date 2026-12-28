@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { jwtVerify } from 'jose';
 import type { Pool } from 'pg';
-import { connectionTokenPattern, tokenHash } from '../connection-token.ts';
+import { connectionTokenPattern, tokenHash } from '../src/server/connection-token.ts';
 import { resolveConnection, type Operation } from './storage/connections.ts';
 import type { browserConfig } from './config.ts';
 import { AccessDenied, verifiedRequest, type Identity } from './storage/transaction.ts';

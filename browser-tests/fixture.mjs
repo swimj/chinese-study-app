@@ -205,4 +205,4 @@ if (process.argv[2] === 'legacy-reading') {
     db.close();
   }
 }
-await import('../server.ts');
+await import('../src/server/server.ts');

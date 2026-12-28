@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { diagnostics } from '../diagnostics.ts';
+import { diagnostics } from '../src/server/diagnostics.ts';
 
 /** Check the operator result by either the exercise ID or the answer ID. */
 export function checkWriting(path: string, id: string, version: string, at?: string) {

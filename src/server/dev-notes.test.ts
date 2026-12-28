@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { maxAttachmentBytes, saveJpeg } from './src/storage/attachments.ts';
+import { maxAttachmentBytes, saveJpeg } from '../storage/attachments.ts';
 import { devNotePage, devNotes } from './dev-notes.ts';
 
 const note = { text: 'Check this label', context: { room: 'practice', revision: 3 } };
@@ -83,7 +83,7 @@ async function start(t: TestContext, enabled: boolean) {
   return { root, base, db, post, path, after };
 }
 
-const jpeg = readFileSync(new URL('./test/river-postcard.jpg', import.meta.url));
+const jpeg = readFileSync(new URL('../../test/river-postcard.jpg', import.meta.url));
 const images = '/api/dev-notes/screenshots';
 const upload = (url: string, bytes: Buffer) => fetch(url, {
   method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: new Uint8Array(bytes),
@@ -189,7 +189,7 @@ console.log('hand-in-' + process.argv.at(-1));
     const args = ['pull-dev-notes.ts', '--from', base];
     if (destination) args.push('--to', destination);
     const result = spawnSync(process.execPath, args, {
-      cwd: import.meta.dirname, encoding: 'utf8',
+      cwd: join(import.meta.dirname, '../..'), encoding: 'utf8',
       env: { PATH: root, INBOX: inbox, FAIL_REF: failRef, SM_HOME: 'unrelated', XDG_STATE_HOME: root, ATTACH: attach ? '1' : undefined },
     });
     assert.equal(result.status, failRef ? 1 : 0, result.stderr);

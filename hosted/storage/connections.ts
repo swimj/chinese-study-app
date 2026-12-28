@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { newConnectionToken, tokenHash } from '../../connection-token.ts';
+import { newConnectionToken, tokenHash } from '../../src/server/connection-token.ts';
 import { AccessDenied, transaction, verifiedRequest, type Identity } from './transaction.ts';
 
 export type Operation = 'save_learning_moment' | 'import_article';

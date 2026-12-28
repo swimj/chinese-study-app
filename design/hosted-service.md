@@ -30,11 +30,11 @@ The [release build](../hosted/build.sh) checks that both can load this way.
 PostgreSQL 17 holds the learner records, work queue, images and dictionary.
 The hosted and local schemas evolve independently.
 
-Both use [the screens](../public/index.html), [application.ts](../application.ts),
+Both use [the screens](../public/index.html), [src/server/application.ts](../src/server/application.ts),
 [journal.ts](../journal.ts), the [practice rules](../ARCHITECTURE.md) and
 the same reader and model clients. There are two ways to reach data.
 
-* A single [content read](../content.ts) asks for an image, a conversation
+* A single [content read](../src/server/content.ts) asks for an image, a conversation
   or a document's paragraphs. [Web](../hosted/web.ts) can answer with a
   [scoped query](../hosted/storage/content.ts) in the same transaction as
   the session check. The worker also requests specific JPEGs when preparing

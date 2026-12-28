@@ -17,7 +17,7 @@ import { curationView } from './curation-view.ts';
 import { decisions, instructions } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import { invalidatePlans } from './curation-worker.ts';
-import { diagnostics } from '../../diagnostics.ts';
+import { diagnostics } from '../server/diagnostics.ts';
 import { demoCuration } from '../../demo-curation.ts';
 import { openJournal, practicePriorities } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
-import { connectionTokenPattern } from '../../connection-token.ts';
+import { connectionTokenPattern } from '../server/connection-token.ts';
 import { learningMomentPath, learningMomentSchema } from './external-learning-moment.ts';
 
 const receiptPrefix = '✅ Saved to Mandarin Journal ·';

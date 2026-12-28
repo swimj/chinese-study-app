@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { createActivity } from './src/activity/activity.ts';
-import { actionSchema, openJournal } from './journal.ts';
-import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
-import { upsertTarget } from './src/storage/record.ts';
-import { seedFinishedSession, seedCatalogue, seedQueued } from './test/queued.ts';
-import type { TurnContext } from './src/tutor/tutor.ts';
+import { createActivity } from '../activity/activity.ts';
+import { actionSchema, openJournal } from '../../journal.ts';
+import { catalogue, demoFriend, demoTutor } from '../practice/practice.ts';
+import { upsertTarget } from '../storage/record.ts';
+import { seedFinishedSession, seedCatalogue, seedQueued } from '../../test/queued.ts';
+import type { TurnContext } from '../tutor/tutor.ts';
 const demo = {
   mode: 'demo' as const,
   tutor: async (ctx: TurnContext) => demoTutor(ctx),
