@@ -149,7 +149,7 @@ if (process.argv[2] === 'preparation') {
   deck.cards.unshift({ ...scriptedQueued('让人觉得'), id: crypto.randomUUID(),
     hint: 'makes you feel', translation: 'The empty station makes you feel a little uneasy.' });
   db.prepare('UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1').run(JSON.stringify(deck));
-} else await buildFixture(process.env.JOURNAL_DB);
+} else if (process.argv[2] !== 'first-visit') await buildFixture(process.env.JOURNAL_DB);
 if (process.argv[2] === 'practice-history') {
   // Keep the week's current deck and feedback links, with older synthetic history behind them.
   using db = new DatabaseSync(process.env.JOURNAL_DB);

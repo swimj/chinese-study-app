@@ -11,10 +11,11 @@ fixtureTest('Home shows a bar for the reading underway and the Library shows its
   const percent = inProgress.progress.percent;
 
   await page.goto(fixtureURL);
-  const tile = page.getByRole('link', { name: /^Read 河边的报刊亭/ });
+  const tile = page.locator('#wall-read').filter({ hasText: '河边的报刊亭' });
   const bar = tile.getByRole('progressbar', { name: 'Reading progress' });
   await expect(tile).toHaveAttribute('href', '#read/source/riverside-kiosk');
-  await expect(tile).not.toContainText(/\d+%|left off/);
+  await expect(tile).toContainText(percent + '% read');
+  await expect(tile).toContainText('Continue reading');
   await expect(bar).toBeVisible();
   await expect(bar).toHaveAttribute('aria-valuenow', String(percent));
   await expect(bar).toHaveAttribute('aria-valuetext', percent + '% read');

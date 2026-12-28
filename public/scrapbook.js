@@ -262,23 +262,30 @@ export function practiceOffer(view) {
   return { practice: 'Start a session', practiceTime, start: true };
 }
 
-// The wall and the room use the same filtered collection, including archive and deletion.
-export function wallOffers(state, clusters) {
-  const visible = new Map(clusters.map(group => [group.key, group]));
-  const conversation = state.threads.find(t => t.id === state.activeThreadId && visible.has('chat:' + t.id)
-    && (t.hasTurns || state.chat.length)) || state.threads.findLast(t => t.hasTurns && visible.has('chat:' + t.id));
-  const pieces = new Map(clusters.flatMap(group => group.scraps.map(piece => [pieceKey(piece), piece])));
-  const note = state.annotationThreads.findLast(item => pieces.has('annotation:' + item.id));
-  const save = state.saved.findLast(item => pieces.has('saved:' + item.id));
-  const noteTime = note?.capturedAt || note?.messages[0]?.at || '';
-  const preferSave = save && (!note || (save.savedAt && save.savedAt >= noteTime));
-  const recent = preferSave ? pieces.get('saved:' + save.id) : note && pieces.get('annotation:' + note.id);
-  const offeredPiece = recent || clusters.find(group => group.scraps.length)?.scraps[0];
-  const piece = offeredPiece && {
-    title: offeredPiece.title || offeredPiece.quote || offeredPiece.text || offeredPiece.item.caption,
-    href: '#scrapbook/piece/' + encodeURIComponent(pieceKey(offeredPiece)),
-  };
-  return { ...practiceOffer(state.practice), reading: readingOffer(state), conversation, piece, pieceCount: pieces.size };
+// Use exactly the pieces that the Scrapbook can focus, including its group visibility rules.
+export function homeEntries(state, clusters) {
+  const entries = [];
+  const saved = new Map(state.saved.map(item => [item.id, item]));
+  function add(at, label, text, href, more = 0) {
+    const time = Date.parse(at);
+    if (Number.isFinite(time)) entries.push({ time, label, text, href, more });
+  }
+  for (const group of clusters) {
+    if (group.kind === 'read') {
+      add(state.reading.bookmarkedAt[group.id], 'Read', group.title, '#read/source/' + encodeURIComponent(group.id));
+    }
+    for (const piece of group.scraps) {
+      if (pieceKinds[piece.kind] !== 'saved') continue;
+      const item = saved.get(piece.id);
+      add(item.savedAt, 'Saved', item.title, savedPieceHref(item.id));
+    }
+  }
+  for (const exchange of state.historyExchanges ?? []) {
+    const chat = Boolean(exchange.threadId);
+    const path = chat ? '#chat/line/' : '#home/exchange/';
+    add(exchange.at, chat ? 'Chatted' : 'Asked', exchange.text, path + encodeURIComponent(exchange.id), exchange.more);
+  }
+  return entries.sort((a, b) => b.time - a.time);
 }
 
 function pieceKey(piece) {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { historyDay } from './public/home-history.js';
 import * as scrapbook from './public/scrapbook.js';
 import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, readingSummary } from './src/reading/reading.ts';
 
@@ -105,10 +106,11 @@ test('an unreflected conversation restored while another thread is open has a bo
 
 function offers(state) {
   state.reading.recentIds = recentReadingIds(state.reading);
-  return scrapbook.wallOffers(publicView(state), buildScrapbook(state));
+  return { ...scrapbook.practiceOffer(state.practice), reading: scrapbook.readingOffer(publicView(state)),
+    entries: scrapbook.homeEntries(state, buildScrapbook(state)) };
 }
 
-test('wall offers point to the current session, exact paragraph, conversation and visible piece', () => {
+test('Home offers the current session and exact paragraph and dates only recorded visits and saves', () => {
   const state = journal({
     practice: { card: { id: 'c1' }, done: false, daily: { spentSeconds: 128, targetSeconds: 600 } },
     activity: [{ text: 'Queued practice · An older exercise' }],
@@ -119,10 +121,23 @@ test('wall offers point to the current session, exact paragraph, conversation an
   assert.equal(wall.reading.href, '#read/source/kiosk');
   assert.equal(wall.reading.paragraphId, 'p2');
   assert.equal(wall.reading.progress.percent, 81);
-  assert.equal(wall.conversation.id, 'library');
-  assert.equal(wall.piece.href, '#scrapbook/piece/annotation%3An1');
+  assert.deepEqual(wall.entries, []);
+  state.reading.bookmarkedAt.kiosk = '2026-11-25T01:00:00Z';
   state.saved.at(-1).savedAt = '2026-11-25T01:23:00Z';
-  assert.equal(offers(state).piece.href, '#scrapbook/piece/saved%3Aw3');
+  state.historyExchanges = [
+    { id: 'question/2', text: 'How do I suggest another day?', at: '2026-11-24T21:30:00-04:00', more: 2 },
+    { id: 'line', threadId: 'birds', text: '今天好冷。', at: '2026-11-24T03:00:00Z', more: 0 },
+  ];
+  assert.deepEqual(offers(state).entries.map(({ label, text, href, more }) => [label, text, href, more]), [
+    ['Asked', 'How do I suggest another day?', '#home/exchange/question%2F2', 2],
+    ['Saved', '等', '#scrapbook/piece/saved%3Aw3', 0],
+    ['Read', kiosk.title, '#read/source/kiosk', 0],
+    ['Chatted', '今天好冷。', '#chat/line/line', 0],
+  ]);
+  state.board = { archivedGroups: ['read:kiosk'], deletedPieces: [{ kind: 'saved', pieceId: 'w3' }] };
+  assert.deepEqual(offers(state).entries.map(e => e.label), ['Asked', 'Chatted']);
+  state.board.archivedGroups = [];
+  assert.deepEqual(offers(state).entries.map(e => e.label), ['Asked', 'Read', 'Chatted']);
   state.practice.result = { feedback: 'Try again' };
   assert.equal(offers(state).practice, 'Continue after feedback');
 });
@@ -280,13 +295,18 @@ test('wall skips hidden pieces and invalid bookmarks and can open on a fresh jou
   state.reading.positions.kiosk = 'missing';
   const wall = offers(state);
   assert.equal(wall.reading, undefined);
-  assert.equal(wall.conversation, undefined);
-  assert.equal(wall.piece.href, '#scrapbook/piece/saved%3Aw2');
+  for (const piece of state.saved) piece.savedAt = '2026-11-25T01:00:00Z';
+  assert.deepEqual(offers(state).entries.map(e => e.href), ['#scrapbook/piece/saved%3Aw2']);
   const fresh = offers(journal({ threads: [], chat: [], reflections: [], annotationThreads: [], saved: [],
     practice: { card: null, done: false }, reading: { ...initialReading(), documents: [] } }));
   assert.equal(fresh.practice, 'Start a session');
   assert.equal(fresh.reading, undefined);
-  assert.equal(fresh.conversation, undefined);
-  assert.ok(!fresh.piece);
-  assert.equal(fresh.pieceCount, 0);
+  assert.deepEqual(fresh.entries, []);
+});
+
+test('History groups by the local calendar across midnight and the new year', () => {
+  const now = new Date(2026, 0, 1, 0, 1);
+  assert.equal(historyDay(now.getTime(), now), 'Today');
+  assert.equal(historyDay(new Date(2025, 11, 31, 23, 59), now), 'Yesterday');
+  assert.equal(historyDay(new Date(2025, 11, 30, 20), now), 'Dec 30, 2025');
 });

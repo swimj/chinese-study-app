@@ -1,0 +1,98 @@
+import type { State } from '../../journal.ts';
+
+type Message = State['tutor'][number];
+type MessageEvent = { at: string | null; surface: string };
+type Exchange = { id: string; threadId?: string; at: string; text: string; more: number };
+const pause = 3 * 60 * 60 * 1000;
+
+function excerpt(turn: Message) {
+  const text = turn.text.trim() || (turn.captureIntent && turn.sourceLabel) || 'Photo';
+  if (text.length <= 200) return text;
+  const characters = Array.from(text);
+  return characters.length <= 200 ? text : characters.slice(0, 199).join('') + '…';
+}
+
+// About is a one-message selection. An ordinary follow-up doesn't clear the
+// exchange's subject. The ambient Talk title and recent turns aren't selections.
+function subject(turn: Message, event?: MessageEvent) {
+  if (turn.reference) return JSON.stringify([turn.reference.kind, turn.reference.id, turn.reference.quote]);
+  if (turn.captureKind) return turn.text || 'your photo';
+  if (event?.surface !== 'chat') return turn.sourceLabel;
+}
+
+/** Project only an opening line and an address per exchange. Message IDs
+ * match the original event or nothing; converted events have their own IDs. */
+export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEvent>) {
+  const historyExchanges: Exchange[] = [];
+  const undatedQuestions = { tutor: false, chat: false };
+  const hidden = new Set([...s.board.archivedGroups, ...s.board.deletedGroups]);
+  const deletedLines = new Set(s.board.deletedPieces.filter(p => p.kind === 'line').map(p => p.pieceId));
+  const savedWords = new Set(s.wordIntakes.filter(i => i.savedIds?.length).map(i => i.id));
+
+  // The intake can begin on a later answer to “What would you like to do?”
+  // In that case the piece also represents the original Stash submission.
+  for (const turn of s.tutor) {
+    if (turn.captureOriginId && turn.id && savedWords.has(turn.id)) savedWords.add(turn.captureOriginId);
+  }
+
+  function collect(turns: Message[], threadId?: string) {
+    let current: Exchange | undefined;
+    let last = 0;
+    let about: string | undefined;
+    // A clarification can arrive after intervening questions, even days later.
+    const byMessage = new Map<string, Exchange | undefined>();
+    for (const turn of turns) {
+      if (turn.role !== 'user') continue;
+      const { id } = turn;
+      if (!threadId && id) byMessage.set(id, undefined);
+      const event = id ? events.get(id) : undefined;
+      const at = turn.at ?? event?.at;
+      const time = at ? Date.parse(at) : NaN;
+      if (!threadId && (turn.reference?.kind === 'reading' || event?.surface === 'read')) {
+        current = undefined;
+        continue;
+      }
+      const reply = turn.captureOriginId ?? turn.wordIntakeId;
+      // An old word intake or external note can have no originating learner
+      // turn in Tutor. In that case its first reply is the addressable opener.
+      if (reply && byMessage.has(reply)) {
+        current = byMessage.get(reply);
+        if (current) {
+          current.more++;
+          if (id) byMessage.set(id, current);
+          last = Number.isFinite(time) ? time : Date.parse(current.at);
+          about = current.text;
+        }
+        continue;
+      }
+      if (id && (threadId ? deletedLines.has(id) : savedWords.has(id))) {
+        current = undefined;
+        continue;
+      }
+      if (!id || !at || !Number.isFinite(time)) {
+        undatedQuestions[threadId ? 'chat' : 'tutor'] = true;
+        current = undefined;
+        continue;
+      }
+      const selection = threadId ? undefined : subject(turn, event);
+      if (!current || reply || turn.captureKind || turn.fromStash || time - last >= pause || (selection && selection !== about)) {
+        current = { id, ...(threadId && { threadId }), at, text: excerpt(turn), more: 0 };
+        historyExchanges.push(current);
+        about = selection;
+      } else {
+        current.more++;
+      }
+      if (!threadId) {
+        byMessage.set(id, current);
+        if (reply) byMessage.set(reply, current);
+      }
+      last = time;
+    }
+  }
+
+  collect(s.tutor);
+  for (const thread of s.threads) {
+    if (!hidden.has('chat:' + thread.id)) collect(thread.turns, thread.id);
+  }
+  return { historyExchanges, undatedQuestions };
+}

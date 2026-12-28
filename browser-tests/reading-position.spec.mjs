@@ -146,7 +146,7 @@ function savedPosition(page, paragraphId) {
 
 fixtureTest('reload from Home resumes where scrolling saved the bookmark', async ({ page, fixtureURL }) => {
   await page.goto(fixtureURL);
-  await page.getByRole('link', { name: /^Read 河边的报刊亭/ }).click();
+  await page.locator('#wall-read').filter({ hasText: '河边的报刊亭' }).click();
   await expect(paragraph(page, 'key')).toBeFocused();
   const saved = savedPosition(page, 'clock');
   await scrollToParagraph(page, 'clock');

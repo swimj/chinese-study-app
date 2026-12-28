@@ -12,13 +12,10 @@ the rooms, the tutor and the conversation partner, and the phone.
 
 ## Focus now
 
-Home offers Practice, Read, Talk and Scrapbook in a grid, with
-**Stash anything** below. The bottom chat bar opens quick Talk threads
-and keeps **Tutor** at the far right.
-
-For the next desktop Home, see [Journal first](design/home.md). It describes
-how to preserve the Stash flows and make past material easy to reopen.
-The four rooms below describe the current app.
+[Journal first](design/home.md) starts with **Stash anything**, then
+Practice and Read. History lets the learner return to a reading, a saved
+piece or a question. The bottom chat bar opens quick Talk threads and
+keeps **Tutor** at the far right.
 
 ## What opening the app should feel like (settled)
 
@@ -38,10 +35,10 @@ The four rooms below describe the current app.
 | --- | --- |
 | **Practice** | Start or resume Daily mix or see when practice is ready. |
 | **Read** | Resume a reading, open the latest visible import or bring a reading. **Library** opens the full list. |
-| **Talk** | Continue the conversation shown or start talking without naming a topic. |
-| **Scrapbook** | Open the collection. When a piece is available, **Revisit** goes straight to it. |
+| **Talk** | Open Talk beside History to choose a conversation. **New chat** starts one from the chat bar. |
+| **Scrapbook** | Browse the collection, archived items and Journal activity from the link beside History. |
 
-**Stash anything** offers five choices beneath the rooms. **A word**
+**Stash anything** offers five choices first. **A word**
 starts word intake and **Ask a question** goes straight to the tutor.
 With **A phrase or line** or **Photo or screenshot**, the learner can
 keep the original or ask for help. They can point to a detail while
@@ -62,12 +59,15 @@ Rules for the landing page:
   If crowding becomes a problem, the time dimension can help: rotating what
   is shown rather than showing everything at once.
 
-Each room’s coloured heading sits above its offer. The four entrances
-form two columns and stack when space is tight. At 1024 × 768 or larger,
-Stash anything fills the space between the rooms and the chat bar. Its
-frame stays fixed as the learner chooses a path, adds context, gets a
-receipt or goes back. Longer flows scroll inside the frame. On narrower
-or shorter screens, the page scrolls instead.
+On a first visit, “What’s come up in your Chinese lately?” appears
+above Stash. Practice and Read sit side by side below it and stack in
+that order on a phone. The page scrolls through longer Stash flows.
+
+**History** appears below the offers as soon as there’s a dated entry.
+The full row opens its original. **Earlier entries** reveals more in
+place. Returning keeps the open list and Stash draft. A question can
+be worth keeping even when it never leads to practice.
+[How History groups entries](design/home.md#history)
 
 The first draw reserves the final layout, even on a slow connection.
 Offers, previews, progress and chat tabs fill their places as they arrive.
@@ -344,8 +344,8 @@ Consider touch navigation separately. Leave direct tutor prompts open.
 
 ## Decision log
 
-Earlier entries record the decisions at the time. The Dec 14 entries
-supersede the November Home layout and build order.
+Earlier entries record the decisions at the time. The Dec 28 entries
+supersede the four-room grid and fixed Stash frame.
 
 | Date | Decision | Where it came from |
 | --- | --- | --- |
@@ -379,3 +379,4 @@ supersede the November Home layout and build order.
 | 2026-12-14 | Retire the desktop wall and town plan and its build order. Home uses the same four-room grid on desktop and phone. Projects and scenes belong under Later. | Justin, framing review |
 | 2026-12-14 | Reserve the layout from first draw. On desktop, keep the Stash anything frame in place at 1024 × 768 or larger. | [Home layout](browser-tests/home-grid.spec.mjs) and [first draw](browser-tests/first-draw.spec.mjs) |
 | 2026-12-28 | Choose Journal first for the next desktop Home. Keep Stash above Practice and Read, followed by a simple dated History. Defer the tutor banner and phone layout. | [Home study](design/home.md), design discussion with Justin |
+| 2026-12-28 | Use one scrolling Home. Stack Practice and Read on phones and keep Talk and Scrapbook beside History. | [Home layout](browser-tests/home-grid.spec.mjs), Journal first implementation brief |

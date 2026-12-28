@@ -16,7 +16,8 @@ import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { answerParts, feedbackParts } from './practice-text.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
-import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
+import { createHomeHistory } from './home-history.js';
+import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, homeEntries } from './scrapbook.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
@@ -168,6 +169,7 @@ function setFullState(updated, fromHistory = false) {
 }
 let page;
 let busy = false;
+let deferredLine;
 let pendingError = '';
 const getPending = () => ({ action: ui.pending, busy, error: pendingError });
 const retryPending = () => {
@@ -282,7 +284,7 @@ async function refreshScrapbookProgress() {
   const revision = requestRevision;
   const updated = await responseJson(await journalRequest('/api/state', { cache: 'no-store' }));
   if (revision !== requestRevision || busy || ui.pending) return;
-  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor']
+  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor', 'historyExchanges', 'undatedQuestions']
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
   state.wordIntakes = updated.wordIntakes;
   state.saved = updated.saved;
@@ -290,6 +292,8 @@ async function refreshScrapbookProgress() {
   state.board = updated.board;
   state.activity = updated.activity;
   state.tutor = updated.tutor;
+  state.historyExchanges = updated.historyExchanges;
+  state.undatedQuestions = updated.undatedQuestions;
   renderTutor();
   annotations.render();
   watchScrapbookProgress();
@@ -466,10 +470,10 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
+const homeHistory = createHomeHistory({ get, node, link });
 function renderWall(clusters) {
-  const offers = wallOffers(state, clusters);
-  renderPracticeTicket(offers);
-  const { reading, conversation, piece, pieceCount } = offers;
+  renderPracticeTicket();
+  const reading = readingOffer(state);
   const book = get('wall-read');
   book.href = reading?.href || '#home/import';
   book.querySelector('.offer').textContent = reading?.title || 'Bring a reading';
@@ -480,31 +484,9 @@ function renderWall(clusters) {
     detail.dataset.readingPreview = preview;
   }
   renderReadingProgress(book.querySelector('.home-reading-progress'), reading?.progress);
-  const talk = get('wall-talk');
-  talk.href = conversation ? href('chat', 'thread', conversation.id) : '#chat';
-  talk.onclick = !conversation && state.chat.length ? event => { event.preventDefault(); justTalk(); } : null;
-  const turns = conversation?.id === state.activeThreadId ? state.chat : [];
-  const lastLearnerLine = turns.findLast(turn => turn.role === 'user');
-  const quoteAsTitle = conversation?.title === 'Conversation' && lastLearnerLine;
-  talk.querySelector('.offer').textContent = quoteAsTitle ? lastLearnerLine.text : conversation?.title || 'Just talk';
-  const caption = quoteAsTitle ? turns.at(-1) : lastLearnerLine;
-  const postscript = get('wall-talk-line');
-  postscript.textContent = caption && !(quoteAsTitle && caption === lastLearnerLine) ? caption.text : '';
-  postscript.hidden = !postscript.textContent;
-  get('wall-just-talk').hidden = !conversation;
-  const revisit = get('wall-piece');
-  revisit.hidden = !piece;
-  if (piece) {
-    revisit.textContent = pieceCount + (pieceCount === 1 ? ' piece' : ' pieces') + ' · Revisit ' + piece.title;
-    revisit.href = piece.href;
-  }
-}
-get('wall-just-talk').onclick = justTalk;
-async function justTalk() {
-  const origin = location.hash;
-  const empty = state.threads.find(t => !t.hasTurns && !t.source && t.title === 'Conversation');
-  const action = empty ? { type: 'selectThread', threadId: empty.id } : { type: 'newThread', title: 'Conversation' };
-  if (await submit(action) && location.hash === origin) location.hash = 'chat';
+  get('continue-reading').hidden = !reading?.progress;
+  get('percent-read').textContent = reading?.progress ? reading.progress.percent + '% read' : '';
+  homeHistory.render(homeEntries(state, clusters), state);
 }
 
 const rail = createChatRail({
@@ -528,7 +510,15 @@ function acceptRailState(updated, closedId) {
 }
 
 function setTutor(open, focus = false, remember = true, opener = document.activeElement) {
-  if (remember) { ui.tutorOpen = open; persist(); }
+  if (remember) {
+    ui.tutorOpen = open;
+    persist();
+    if (!open && location.hash.startsWith('#home/exchange/')) {
+      // A linked exchange is a panel over Home. A pasted link has no Home entry to pop.
+      if (focus && history.state?.fromHome) history.back();
+      else history.replaceState(null, '', location.href.split('#')[0]);
+    }
+  }
   if (!open && typeof scrapbook !== 'undefined') { scrapbook.stopPicking(); scrapbook.clearAsked(); }
   const body = get('tutor-body');
   const changed = tutorToggle.getAttribute('aria-expanded') !== String(open);
@@ -557,19 +547,38 @@ function captureContext(turn, reply) {
   const source = [turn.text, turn.sourceLabel, turn.source, 'Tutor: ' + reply.text].filter(Boolean).join('\n');
   return { surface: 'home', label: turn.text || 'your photo', source: source.slice(0, 12000) };
 }
+// Each clarification follows its learner turn. Later clarifications still
+// point back to the capture that started the exchange.
+function clarifies(turn, index, id) {
+  if (turn.role !== 'assistant') return false;
+  if (turn.wordIntakeId === id) return Boolean(replyTarget(state, turn));
+  return turn.captureQuestionId && !turn.captureResolved &&
+    (turn.captureQuestionId === id || state.tutor[index - 1]?.captureOriginId === id);
+}
 function openExchange(id) {
+  if (!id) return false;
   const index = state.tutor.findIndex(turn => turn.id === id);
-  if (index < 0) return;
+  if (index < 0) return false;
   const turn = state.tutor[index];
-  const reply = replyTarget(state, turn);
+  // Previews link an answer. History links the learner's original.
+  const question = turn.role === 'user' ? state.tutor.findLast((item, i) => clarifies(item, i, id)) : turn;
+  const reply = replyTarget(state, question);
   if (reply && !hasTutorDraft()) chooseReply(reply);
-  else setTutor(true, true);
+  else {
+    if (turn.role === 'user' && !hasTutorDraft()) {
+      delete ui.tutorReply;
+      expireUnusedAbout();
+      renderTutorContext();
+    }
+    setTutor(true, true);
+  }
   const history = get('tutor-history');
   const target = history.children[index];
   history.querySelector('.selected-exchange')?.classList.remove('selected-exchange');
   target.classList.add('selected-exchange');
   const messages = get('tutor-messages');
   messages.scrollTop += target.getBoundingClientRect().top - messages.getBoundingClientRect().top - 16;
+  return true;
 }
 tutorToggle.onclick = event => {
   if (get('tutor-body').inert && tutorToggle.classList.contains('needs-reply')) {
@@ -587,6 +596,7 @@ function defaultReply() {
   if (page !== 'home' || ui.pending?.type === 'tutor' || ui.tutorRetry || ui.tutorContext || !state || importDialog.open) return;
   const reply = replyTarget(state, state.tutor.at(-1));
   const target = route();
+  if (target.kind === 'exchange' && reply && !clarifies(state.tutor.at(-1), state.tutor.length - 1, target.id)) return;
   if (target.kind === 'words' && target.id && reply?.wordReplyTo?.intakeId !== target.id) return;
   if (reply && (reply.captureQuestionId || reply.wordReplyTo.requestId) !== ui.dismissedQuestion) return reply;
 }
@@ -1805,8 +1815,8 @@ async function navigate(initial = false) {
   document.body.dataset.view = page;
   get('tutor-point').hidden = page !== 'scrapbook';
   if (page !== 'scrapbook') scrapbook.stopPicking();
-  // A restored full-screen chat would make the linked piece inert on a phone.
-  if (page === 'scrapbook' && target.kind && get('content').inert) {
+  // A restored full-screen chat would make the linked destination inert on a phone.
+  if (get('content').inert && ((page === 'scrapbook' && target.kind) || (page === 'chat' && target.kind === 'line'))) {
     ui.quickOpen = [];
     ui.tutorOpen = false;
   }
@@ -1815,7 +1825,8 @@ async function navigate(initial = false) {
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
   persist();
-  if (!initial && (previous !== page || page === 'scrapbook') && !target.kind) {
+  const restored = page === 'home' && !target.kind && homeHistory.restore();
+  if (!initial && !restored && (previous !== page || page === 'scrapbook') && !target.kind) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
@@ -1865,14 +1876,17 @@ async function navigate(initial = false) {
       importUrl = '';
     }
   }
+  if (page === 'home' && target.kind === 'exchange' && !openExchange(target.id)) {
+    showError('This exchange could not be found.');
+  }
   if (page === 'home' && target.kind === 'words') {
     const waiting = state.tutor.findLast(turn => {
       const reply = replyTarget(state, turn);
       return target.id ? reply?.wordReplyTo?.intakeId === target.id : reply;
     });
-    if (waiting) chooseReply(replyTarget(state, waiting));
+    if (waiting && !hasTutorDraft()) chooseReply(replyTarget(state, waiting));
     else {
-      if (target.id) {
+      if (target.id && !hasTutorDraft()) {
         delete ui.tutorReply;
         renderTutorContext();
       }
@@ -1919,10 +1933,12 @@ async function navigate(initial = false) {
     if (!showReflection(target.id)) showError('This reflection could not be found.');
   }
   if (page === 'chat' && target.kind === 'line') {
-    const reflection = state.reflections.find((r) => r.takeaways.some((note) => note.messageId === target.id));
-    if (reflection && reflection.threadId !== state.activeThreadId) {
-      if (!await submit({ type: 'selectThread', threadId: reflection.threadId })) return;
-      if (location.hash !== href('chat', 'line', target.id)) return;
+    if (target.id && !state.chat.some(turn => turn.id === target.id)) {
+      // A Stash receipt may still be in flight. Wait for the action slot
+      // before selecting a different conversation.
+      if (busy) { deferredLine = location.hash; return; }
+      const hash = location.hash;
+      if (!await submit({ type: 'selectThread', messageId: target.id }) || location.hash !== hash) return;
     }
     const el = get('chat-line-' + target.id);
     if (el) focusTarget(el);
@@ -1941,7 +1957,14 @@ async function navigate(initial = false) {
   renderPending();
   displayPendingError();
 }
-window.addEventListener('hashchange', () => navigate());
+window.addEventListener('hashchange', event => {
+  const previous = event.oldURL && new URL(event.oldURL).hash;
+  if (!previous && location.hash.startsWith('#home/exchange/')) {
+    history.replaceState({ ...history.state, fromHome: true }, '');
+  }
+  if (previous?.startsWith('#home/exchange/') && !location.hash && ui.tutorOpen) setTutor(false, true);
+  navigate();
+});
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
   if (!a || a.target || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -2221,7 +2244,8 @@ async function runAction(action) {
       }
       delete ui.pending;
       persist();
-      await load();
+      // Reloading a missing message link would submit the same failed selection again.
+      if (action.type !== 'selectThread' || !action.messageId) await load();
       // A stale send can still point to an open question. Only release the
       // restored target if the refreshed journal no longer offers that reply.
       const targetId = action.captureQuestionId || action.wordReplyTo?.requestId;
@@ -2238,7 +2262,9 @@ async function runAction(action) {
     if (ui.tutorRetry && !ui.pending) displayPendingError();
     // The learner may have left the card before its small response arrived.
     const target = route();
-    if (refreshAfterPractice && target.page !== 'practice') await navigate();
+    const openLine = deferredLine === location.hash;
+    deferredLine = undefined;
+    if (openLine || (refreshAfterPractice && target.page !== 'practice')) await navigate();
   }
 }
 function submit(fields) {
@@ -2398,7 +2424,7 @@ get('tutor-form').onsubmit = (e) => {
     submit({ type: 'tutor', message, ...destination, attachmentId, expectedLastTurnId });
   });
 };
-document.querySelector('.capture').style.visibility = '';
+document.querySelector('.home-grid').style.visibility = '';
 navigate(true);
 load(account?.startup.state);
 if (account) delete account.startup.state;

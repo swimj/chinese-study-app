@@ -173,7 +173,7 @@ export async function sealedJournal(release = 'seed', { pending = true, marker =
     state.saved.find(item => item.id === word)!.reference = reflection;
     state.tutor.push(
       { role: 'assistant', text: 'Earlier' },
-      { id: 'photo', role: 'user', text: '哪儿？' + marker, captureKind: 'photo', attachmentId: tutorShot,
+      { id: 'photo', role: 'user', at, text: '哪儿？' + marker, captureKind: 'photo', attachmentId: tutorShot,
         focus: { x: 0, y: 0.25, width: 1, height: 0.5 } },
       { id: 'question', role: 'assistant', text: '哪一行？', captureQuestionId: 'photo', captureResolved: true },
       { id: 'follow', role: 'user', text: '第二行', captureOriginId: 'photo' },

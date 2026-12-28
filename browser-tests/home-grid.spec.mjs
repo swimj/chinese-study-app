@@ -1,29 +1,58 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('Home keeps the four room entrances together as the grid narrows', async ({ page }) => {
-  await page.goto('/');
+test('Stash comes first and History spans the offers as Home narrows', async ({ page, fixtureURL }, info) => {
+  const response = await page.request.post(fixtureURL + '/api/action', { data: {
+    id: crypto.randomUUID(), type: 'capture', captureKind: 'question', text: 'How do I suggest another day?',
+  } });
+  await expect(response).toBeOK();
+  // The fixture replays its week in seconds. Spread it over local days for the return view.
+  await page.route('**/api/state', async route => {
+    const state = await (await route.fetch()).json();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    for (const piece of state.saved) piece.savedAt = yesterday.toISOString();
+    await route.fulfill({ json: state });
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(fixtureURL);
+  await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
+  await expect(page.locator('#history-entries h3')).toHaveText(['Today', 'Yesterday']);
+  await page.screenshot({ path: info.outputPath('return.png') });
   const home = page.getByRole('region', { name: 'Mandarin journal' });
   const practice = home.getByRole('link', { name: /^Practice / });
-  const read = home.getByRole('link', { name: /^Read / });
-  const talk = home.getByRole('link', { name: /^Talk / });
-  const scrapbook = home.getByRole('link', { name: /^Scrapbook / });
+  const read = home.locator('#wall-read');
+  const talk = home.getByRole('link', { name: 'Talk', exact: true });
+  const scrapbook = home.getByRole('link', { name: 'Scrapbook', exact: true });
   await expect(practice).toHaveAttribute('href', '#practice');
   await expect(read).toHaveAttribute('href', /^#read\//);
-  await expect(talk).toHaveAttribute('href', /^#chat\/thread\//);
+  await expect(talk).toHaveAttribute('href', '#chat');
   await expect(scrapbook).toHaveAttribute('href', '#scrapbook');
-  await expect(home.getByRole('button', { name: '…or just talk' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'History' })).toBeVisible();
 
   const columns = () => home.locator('.home-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect.poll(columns).toBe(2);
+  const box = selector => home.locator(selector).boundingBox();
+  const capture = await box('.capture');
+  const history = await box('#home-history');
+  const ticket = await box('#wall-practice');
+  const reading = await box('.home-room--read');
+  expect(ticket.y).toBeGreaterThan(capture.y + capture.height);
+  expect(ticket.y).toBe(reading.y);
+  expect(history.y).toBeGreaterThan(reading.y + reading.height);
+  expect(history.width).toBe(capture.width);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(columns).toBe(1);
+  await page.screenshot({ path: info.outputPath('phone.png'), fullPage: true });
+  expect((await box('.home-room--read')).y).toBeGreaterThan((await box('#wall-practice')).y);
   await page.setViewportSize({ width: 320, height: 680 });
   await expect.poll(columns).toBe(1);
 
   await home.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   await page.getByRole('link', { name: '← Home' }).click();
-  await home.getByRole('link', { name: /Revisit/ }).click();
+  await home.locator('#history-entries a[href^="#scrapbook/piece/"]').first().click();
   await expect(page).toHaveURL(/#scrapbook\/piece\//);
   await expect(page.locator('.scrap:focus')).toBeVisible();
 });
@@ -44,26 +73,17 @@ test('narrow or short windows scroll the page for long Stash flows', async ({ pa
 });
 
 async function expectHomeFits(page, initialFrame) {
-  const layout = await page.evaluate(() => ({
-    height: document.documentElement.scrollHeight,
-    viewport: innerHeight,
-    frame: document.querySelector('.capture').getBoundingClientRect().toJSON(),
-    gridBottom: document.querySelector('.home-grid').getBoundingClientRect().bottom,
-    railTop: document.querySelector('#chat-rail').getBoundingClientRect().top,
-  }));
-  expect(layout.height).toBeLessThanOrEqual(layout.viewport);
-  expect(Math.abs(layout.frame.bottom - layout.gridBottom)).toBeLessThanOrEqual(1);
-  expect(layout.frame.bottom).toBeLessThanOrEqual(layout.railTop);
-  await expect(page.locator('.capture')).toBeInViewport({ ratio: 1 });
-  if (initialFrame) {
-    for (const key of ['x', 'y', 'width', 'height']) {
-      expect(Math.abs(layout.frame[key] - initialFrame[key]), `Stash ${key} change`).toBeLessThanOrEqual(1);
-    }
-  }
-  return layout.frame;
+  const frame = await page.locator('.capture').evaluate(el => {
+    const { x, y, width } = el.getBoundingClientRect();
+    return { x, top: y + scrollY, width };
+  });
+  if (initialFrame) expect(frame).toEqual(initialFrame);
+  expect(await page.locator('.capture-body').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  return frame;
 }
 
-test('Stash stays above the chat bar at the smallest fixed Home layout', async ({ page, fixtureURL }, info) => {
+test('Stash holds its place through keyboard choices, guided replies and a receipt', async ({ page, fixtureURL }, info) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(fixtureURL);
@@ -117,7 +137,7 @@ test('Stash stays above the chat bar at the smallest fixed Home layout', async (
   await expect(page.locator('.scrap:focus')).toContainText('我昨天有去超市');
 });
 
-test('a tall photo scrolls inside Stash even with enlarged text', async ({ page, fixtureURL }, info) => {
+test('a tall photo and actions stay in the page flow with enlarged text', async ({ page, fixtureURL }, info) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(fixtureURL);
@@ -138,12 +158,84 @@ test('a tall photo scrolls inside Stash even with enlarged text', async ({ page,
   await expect(page.locator('.photo-mark')).toBeVisible();
   await expectHomeFits(page, frame);
 
-  await page.addStyleTag({ content: ':root { font-size: 125% }' });
+  await page.addStyleTag({ content: ':root { font-size: 150% }' });
   await page.locator('#capture-submit').focus();
   await expect(page.locator('#capture-submit')).toBeInViewport({ ratio: 1 });
-  expect(await page.locator('.capture-body').evaluate(body => body.scrollTop)).toBeGreaterThan(0);
+  expect(await page.locator('.capture-body').evaluate(body => body.scrollTop)).toBe(0);
   await expectHomeFits(page);
   await page.screenshot({ path: info.outputPath('photo-actions.png') });
   await page.setViewportSize({ width: 1440, height: 900 });
   await expectHomeFits(page);
+});
+
+test.describe('first visit', () => {
+  test.use({ fixtureDeck: 'first-visit' });
+  test('the first quiet save opens the record and returns to the next draft', async ({ page, fixtureURL }, info) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(fixtureURL);
+    await expect(page.locator('#home-welcome')).toBeVisible();
+    await expect(page.locator('#history-title')).toBeHidden();
+    await page.screenshot({ path: info.outputPath('first-visit.png') });
+    await page.locator('#stash-phrase').press('Enter');
+    const input = page.locator('#word-text');
+    await input.fill('我们改天再去吧。');
+    await page.locator('#stash-keep').press('Enter');
+    const saved = page.locator('#history-entries a');
+    await expect(saved).toHaveCount(1);
+    await expect(saved).toContainText('我们改天再去吧。');
+    await expect(page.locator('#home-welcome')).toBeHidden();
+    await input.fill('明天怎么样？');
+    await saved.press('Enter');
+    await expect(page.locator('.scrap:focus')).toContainText('我们改天再去吧。');
+    await page.goBack();
+    await expect(saved).toBeFocused();
+    await expect(input).toHaveValue('明天怎么样？');
+  });
+});
+
+test('expanded History keeps focus and place across updates and navigation', async ({ page, fixtureURL }, info) => {
+  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const old = new Date();
+  old.setDate(old.getDate() - 8);
+  const title = '在河边的报刊亭等朋友的时候，忽然想起来上一次来看报纸已经是很久以前的事了。';
+  state.reading.documents.find(doc => doc.id === 'riverside-kiosk').title = title;
+  for (let i = 0; i < 24; i++) {
+    state.saved.push({ kind: 'Note', id: 'saved-' + i, title: 'A line from a friend ' + i,
+      detail: '我们改天再去吧。', savedAt: old.toISOString() });
+  }
+  state.undatedQuestions = { tutor: true, chat: true };
+  const update = Promise.withResolvers();
+  const waiting = state.saved.at(-1);
+  waiting.triage = { status: 'pending' };
+  let first = true;
+  await page.route('**/api/state', async route => {
+    if (!first) await update.promise;
+    first = false;
+    await route.fulfill({ json: state });
+  });
+  await page.goto(fixtureURL);
+  await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
+  await page.addStyleTag({ content: ':root { font-size: 150% }' });
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectHomeFits(page);
+    await page.screenshot({ path: info.outputPath('long-' + width + '.png'), fullPage: true });
+  }
+  const earlier = page.locator('#history-earlier');
+  await earlier.press('Enter');
+  const entry = page.locator('#history-entries a').nth(15);
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
+  await expect(page.locator('#history-undated a')).toHaveCount(2);
+  waiting.triage = { status: 'failed' };
+  state.saved[0].title = 'Background update';
+  update.resolve();
+  await expect(page.locator('#history-entries')).toContainText('Background update');
+  await expect(entry).toBeFocused();
+  const top = await page.evaluate(() => scrollY);
+  await entry.press('Enter');
+  await expect(page.locator('.scrap:focus')).toBeVisible();
+  await page.getByRole('link', { name: '← Home' }).click();
+  await expect(entry).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
 });
