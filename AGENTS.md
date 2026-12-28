@@ -87,6 +87,9 @@ that part. Ask before hard-to-reverse steps with unclear outcomes.
 - **Developer tools and guides.** Walk through the developer's steps. Keep routine
   tasks short. Explain failures and fixes. Guard against unintended spending and
   data exposure. Keep safeguards only for risks likely or serious enough to justify them.
+- **Design for agents.** Agents do most of the engineering on this project. When
+  building tools and workflows for them, give them room to accomplish their goals.
+  Justify restrictions by the consequences of particular actions.
 - **[Docs](docs/documentation-authoring.md).** [Flag conflicts](docs/documentation-principles.md#intent-evidence-and-disagreement)
   between promises and behavior. Keep guides current. When a promise changes,
   update its contract and tests alongside the code.
