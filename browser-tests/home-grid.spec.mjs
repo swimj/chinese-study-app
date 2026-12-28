@@ -1,29 +1,41 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('Home keeps the four room entrances together as the grid narrows', async ({ page }) => {
+test('Stash comes first and History spans the offers as Home narrows', async ({ page }) => {
   await page.goto('/');
   const home = page.getByRole('region', { name: 'Mandarin journal' });
   const practice = home.getByRole('link', { name: /^Practice / });
-  const read = home.getByRole('link', { name: /^Read / });
-  const talk = home.getByRole('link', { name: /^Talk / });
-  const scrapbook = home.getByRole('link', { name: /^Scrapbook / });
+  const read = home.locator('#wall-read');
+  const talk = home.getByRole('link', { name: 'Talk', exact: true });
+  const scrapbook = home.getByRole('link', { name: 'Scrapbook', exact: true });
   await expect(practice).toHaveAttribute('href', '#practice');
   await expect(read).toHaveAttribute('href', /^#read\//);
-  await expect(talk).toHaveAttribute('href', /^#chat\/thread\//);
+  await expect(talk).toHaveAttribute('href', '#chat');
   await expect(scrapbook).toHaveAttribute('href', '#scrapbook');
-  await expect(home.getByRole('button', { name: '…or just talk' })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'History' })).toBeVisible();
 
   const columns = () => home.locator('.home-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect.poll(columns).toBe(2);
+  const box = selector => home.locator(selector).boundingBox();
+  const capture = await box('.capture');
+  const history = await box('#home-history');
+  const ticket = await box('#wall-practice');
+  const reading = await box('.home-room--read');
+  expect(ticket.y).toBeGreaterThan(capture.y + capture.height);
+  expect(ticket.y).toBe(reading.y);
+  expect(history.y).toBeGreaterThan(reading.y + reading.height);
+  expect(history.width).toBe(capture.width);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(columns).toBe(1);
+  expect((await box('.home-room--read')).y).toBeGreaterThan((await box('#wall-practice')).y);
   await page.setViewportSize({ width: 320, height: 680 });
   await expect.poll(columns).toBe(1);
 
   await home.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   await page.getByRole('link', { name: '← Home' }).click();
-  await home.getByRole('link', { name: /Revisit/ }).click();
+  await home.locator('#history-entries a[href^="#scrapbook/piece/"]').first().click();
   await expect(page).toHaveURL(/#scrapbook\/piece\//);
   await expect(page.locator('.scrap:focus')).toBeVisible();
 });
@@ -44,26 +56,17 @@ test('narrow or short windows scroll the page for long Stash flows', async ({ pa
 });
 
 async function expectHomeFits(page, initialFrame) {
-  const layout = await page.evaluate(() => ({
-    height: document.documentElement.scrollHeight,
-    viewport: innerHeight,
-    frame: document.querySelector('.capture').getBoundingClientRect().toJSON(),
-    gridBottom: document.querySelector('.home-grid').getBoundingClientRect().bottom,
-    railTop: document.querySelector('#chat-rail').getBoundingClientRect().top,
-  }));
-  expect(layout.height).toBeLessThanOrEqual(layout.viewport);
-  expect(Math.abs(layout.frame.bottom - layout.gridBottom)).toBeLessThanOrEqual(1);
-  expect(layout.frame.bottom).toBeLessThanOrEqual(layout.railTop);
-  await expect(page.locator('.capture')).toBeInViewport({ ratio: 1 });
-  if (initialFrame) {
-    for (const key of ['x', 'y', 'width', 'height']) {
-      expect(Math.abs(layout.frame[key] - initialFrame[key]), `Stash ${key} change`).toBeLessThanOrEqual(1);
-    }
-  }
-  return layout.frame;
+  const frame = await page.locator('.capture').evaluate(el => {
+    const { x, y, width } = el.getBoundingClientRect();
+    return { x, top: y + scrollY, width };
+  });
+  if (initialFrame) expect(frame).toEqual(initialFrame);
+  expect(await page.locator('.capture-body').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  return frame;
 }
 
-test('Stash stays above the chat bar at the smallest fixed Home layout', async ({ page, fixtureURL }, info) => {
+test('Stash holds its place through keyboard choices, guided replies and a receipt', async ({ page, fixtureURL }, info) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(fixtureURL);
@@ -117,7 +120,7 @@ test('Stash stays above the chat bar at the smallest fixed Home layout', async (
   await expect(page.locator('.scrap:focus')).toContainText('我昨天有去超市');
 });
 
-test('a tall photo scrolls inside Stash even with enlarged text', async ({ page, fixtureURL }, info) => {
+test('a tall photo and actions stay in the page flow with enlarged text', async ({ page, fixtureURL }, info) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(fixtureURL);
@@ -138,10 +141,10 @@ test('a tall photo scrolls inside Stash even with enlarged text', async ({ page,
   await expect(page.locator('.photo-mark')).toBeVisible();
   await expectHomeFits(page, frame);
 
-  await page.addStyleTag({ content: ':root { font-size: 125% }' });
+  await page.addStyleTag({ content: ':root { font-size: 150% }' });
   await page.locator('#capture-submit').focus();
   await expect(page.locator('#capture-submit')).toBeInViewport({ ratio: 1 });
-  expect(await page.locator('.capture-body').evaluate(body => body.scrollTop)).toBeGreaterThan(0);
+  expect(await page.locator('.capture-body').evaluate(body => body.scrollTop)).toBe(0);
   await expectHomeFits(page);
   await page.screenshot({ path: info.outputPath('photo-actions.png') });
   await page.setViewportSize({ width: 1440, height: 900 });

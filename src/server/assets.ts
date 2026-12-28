@@ -43,6 +43,7 @@ const files = new Map([
   ['/home.css', ['home.css', 'text/css']],
   ['/study.css', ['study.css', 'text/css']],
   ['/style.css', ['style.css', 'text/css']],
+  ['/home-history.js', ['home-history.js', 'text/javascript']],
   ['/scrapbook.js', ['scrapbook.js', 'text/javascript']],
   ['/scrapbook.css', ['scrapbook.css', 'text/css']],
 ]);

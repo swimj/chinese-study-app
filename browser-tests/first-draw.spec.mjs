@@ -15,7 +15,7 @@ async function hold(page, pattern) {
 const rail = ['#chat-rail', '#new-quick-chat', '#tutor-toggle'];
 const home = [
   '.home-header', '.home-stamp', '.home-room--practice', '.home-room--read',
-  '.home-room--talk', '.home-room--scrapbook', '.home-room--read .home-room-action',
+  '.history-heading nav', '#wall-talk', '.home-room--read .home-room-action',
   '.capture', '#stash-choices', ...rail,
 ];
 
@@ -54,7 +54,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     start();
     await requested;
     await checkShell();
-    await expect(page.locator('#wall-just-talk')).toBeHidden();
+    await expect(page.locator('#home-history')).toBeHidden();
     const checkLoading = await snapshot(page, home);
     await page.screenshot({ path: info.outputPath('loading.png'), fullPage: true });
     load();
@@ -114,6 +114,11 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
       const state = await response.json();
       if (empty) {
         state.saved = [];
+        state.historyExchanges = [];
+        state.undatedQuestions = {};
+        state.threads.forEach(t => { t.hasTurns = false; });
+        state.reading.positions = {};
+        state.reading.bookmarkedAt = {};
         state.tutor = [];
         state.wordIntakes = [];
         state.board.archivedGroups = [...state.threads.map(t => 'chat:' + t.id),
@@ -135,15 +140,15 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
     await expect(page.locator('#notice')).toBeHidden();
     if (empty) {
       await expect(page.locator('#wall-read')).toContainText('Bring a reading');
-      await expect(page.locator('#wall-piece, #wall-just-talk, .home-reading-progress').filter({ visible: true })).toHaveCount(0);
+      await expect(page.locator('.home-reading-progress')).toBeHidden();
+      await expect(page.locator('#home-welcome')).toBeVisible();
+      await expect(page.locator('#history-title')).toBeHidden();
     } else {
       await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
       await expect(page.locator('#quick-shelf .quick-tab')).toBeVisible();
-      for (const selector of ['#wall-read .offer', '#wall-talk .offer', '#wall-piece']) {
-        const title = page.locator(selector);
-        await expect(title).toHaveCSS('overflow-y', 'auto');
-        expect(await title.evaluate(el => el.scrollHeight > el.clientHeight), selector).toBe(true);
-      }
+      const title = page.locator('#wall-read .offer');
+      expect(await title.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+      await expect(page.locator('#history-entries')).toContainText('A very long title');
     }
     await check();
   }

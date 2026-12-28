@@ -26,7 +26,7 @@ test('open a Home reply, follow up in Tutor and find the saved note in the Scrap
   await draft.press('Enter');
   await expect(page.locator('#tutor-history')).toContainText(confirmation);
   await page.locator('#tutor-back').click();
-  await page.getByRole('link', { name: /^Scrapbook / }).click();
+  await page.getByRole('link', { name: 'Scrapbook', exact: true }).click();
   await expect(page).toHaveURL(/#scrapbook$/);
   const list = page.locator('#saved-items');
   await expect(list).toBeVisible();

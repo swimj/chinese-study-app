@@ -37,37 +37,7 @@
               <h1 id="wall-title">Mandarin <i>journal</i></h1>
             </header>
             <div class="home-grid">
-              <a class="home-room home-room--practice home-room-link" id="wall-practice" href="#practice">
-                <span class="home-room-name">Practice</span>
-                <strong class="offer" aria-live="polite"></strong>
-                <span class="offer-detail"></span>
-              </a>
-              <article class="home-room home-room--read">
-                <a id="wall-read" class="home-room-link" href="#read">
-                  <span class="home-room-name">Read</span>
-                  <strong class="offer"></strong>
-                  <span class="offer-detail" lang="zh"></span>
-                  <span class="home-reading-progress" role="progressbar" aria-label="Reading progress" hidden>
-                    <span class="home-reading-fill"><span class="home-reading-recent" hidden></span></span>
-                  </span>
-                </a>
-                <a class="home-room-action" href="#library">Library <span aria-hidden="true">→</span></a>
-              </article>
-              <article class="home-room home-room--talk">
-                <a id="wall-talk" class="home-room-link" href="#chat">
-                  <span class="home-room-name">Talk</span>
-                  <strong class="offer"></strong>
-                </a>
-                <p id="wall-talk-line" class="home-conversation-preview" hidden></p>
-                <button id="wall-just-talk" hidden class="home-room-action" type="button" data-mutation>…or just talk</button>
-              </article>
-              <article class="home-room home-room--scrapbook">
-                <a class="home-room-link" href="#scrapbook">
-                  <span class="home-room-name">Scrapbook</span>
-                  <span class="offer">Somehow, it all fits in here.</span>
-                </a>
-                <a class="home-room-action" id="wall-piece" hidden></a>
-              </article>
+              <p id="home-welcome" hidden>What’s come up in your Chinese lately?</p>
               <span class="home-stamp" aria-hidden="true" lang="zh">加油</span>
               <section class="capture" aria-labelledby="word-heading">
                 <h2 id="word-heading" tabindex="-1">Stash anything</h2>
@@ -123,6 +93,38 @@
                   </form>
                 </div>
               </section>
+              <a class="home-room home-room--practice home-room-link" id="wall-practice" href="#practice">
+                <span class="home-room-name">Practice</span>
+                <strong class="offer" aria-live="polite"></strong>
+                <span class="offer-detail"></span>
+              </a>
+              <article class="home-room home-room--read">
+                <a id="wall-read" class="home-room-link" href="#read">
+                  <span class="home-room-name">Read</span>
+                  <strong class="offer"></strong>
+                  <span class="offer-detail" lang="zh"></span>
+                  <span class="reading-place">
+                    <span class="home-reading-progress" role="progressbar" aria-label="Reading progress" hidden>
+                      <span class="home-reading-fill"><span class="home-reading-recent" hidden></span></span>
+                    </span>
+                    <span id="percent-read" aria-hidden="true"></span>
+                  </span>
+                  <span id="continue-reading" hidden>Continue reading <span aria-hidden="true">→</span></span>
+                </a>
+                <a class="home-room-action" href="#library">Library <span aria-hidden="true">→</span></a>
+              </article>
+              <div class="history-heading">
+                <h2 id="history-title" hidden>History</h2>
+                <nav aria-label="Browse">
+                  <a href="#scrapbook">Scrapbook <span aria-hidden="true">→</span></a>
+                  <a id="wall-talk" href="#chat">Talk <span aria-hidden="true">→</span></a>
+                </nav>
+              </div>
+              <section id="home-history" hidden aria-labelledby="history-title">
+                <div id="history-entries"></div>
+                <button type="button" id="history-earlier" hidden>Earlier entries ↓</button>
+              </section>
+              <p id="history-undated" hidden></p>
             </div>
           </section>
           <section data-page="library" hidden class="page study-page library" aria-labelledby="library-title">

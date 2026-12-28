@@ -8,7 +8,7 @@ test('Home opens one scrolling Scrapbook with full details and both activity vie
   await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1',
     JSON.stringify({ scrapView: { x: -7000, y: 8000, s: .3 } })));
   await page.goto(fixtureURL);
-  await page.getByRole('link', { name: /^Scrapbook / }).click();
+  await page.getByRole('link', { name: 'Scrapbook', exact: true }).click();
   await expect(page).toHaveURL(fixtureURL + '/#scrapbook');
   await expect(page.locator('.cluster-title')).toHaveText(groups.map(group => group.title));
   await expect(page.locator('.scrap')).toHaveCount(groups.flatMap(group => group.scraps).length);
@@ -95,7 +95,7 @@ test('pointing supports keyboard selection and cancellation without following a 
 
 test('piece links survive reload and a missing piece keeps the learner in the Scrapbook', async ({ page, fixtureURL }) => {
   await page.goto(fixtureURL);
-  await page.locator('#wall-piece').click();
+  await page.locator('#history-entries a[href^="#scrapbook/piece/"]').first().click();
   const focused = page.locator('.scrap:focus');
   await expect(focused).toBeInViewport();
   const key = await focused.evaluate(el => el.closest('[data-piece]').dataset.piece);

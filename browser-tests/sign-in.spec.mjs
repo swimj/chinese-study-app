@@ -344,7 +344,7 @@ test('the operator can save a developer note and open both private reports', { t
     const { notes } = await (await request.get(fixtureURL + '/api/dev-notes')).json();
     expect(notes[0].text).toBe('Inspect spacing');
   }
-  await page.getByRole('link', { name: /^Scrapbook / }).click();
+  await page.getByRole('link', { name: 'Scrapbook', exact: true }).click();
   await page.getByText('Developer tools', { exact: true }).click();
   await page.getByRole('link', { name: 'Model activity' }).click();
   await page.getByRole('link', { name: 'Reader dictionary' }).click();

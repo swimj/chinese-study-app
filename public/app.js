@@ -16,7 +16,8 @@ import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { answerParts, feedbackParts } from './practice-text.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
-import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
+import { createHomeHistory } from './home-history.js';
+import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, homeEntries } from './scrapbook.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
@@ -282,7 +283,7 @@ async function refreshScrapbookProgress() {
   const revision = requestRevision;
   const updated = await responseJson(await journalRequest('/api/state', { cache: 'no-store' }));
   if (revision !== requestRevision || busy || ui.pending) return;
-  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor']
+  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor', 'historyExchanges', 'undatedQuestions']
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
   state.wordIntakes = updated.wordIntakes;
   state.saved = updated.saved;
@@ -290,6 +291,8 @@ async function refreshScrapbookProgress() {
   state.board = updated.board;
   state.activity = updated.activity;
   state.tutor = updated.tutor;
+  state.historyExchanges = updated.historyExchanges;
+  state.undatedQuestions = updated.undatedQuestions;
   renderTutor();
   annotations.render();
   watchScrapbookProgress();
@@ -466,10 +469,10 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
+const homeHistory = createHomeHistory({ get, node, link });
 function renderWall(clusters) {
-  const offers = wallOffers(state, clusters);
-  renderPracticeTicket(offers);
-  const { reading, conversation, piece, pieceCount } = offers;
+  renderPracticeTicket();
+  const reading = readingOffer(state);
   const book = get('wall-read');
   book.href = reading?.href || '#home/import';
   book.querySelector('.offer').textContent = reading?.title || 'Bring a reading';
@@ -480,31 +483,9 @@ function renderWall(clusters) {
     detail.dataset.readingPreview = preview;
   }
   renderReadingProgress(book.querySelector('.home-reading-progress'), reading?.progress);
-  const talk = get('wall-talk');
-  talk.href = conversation ? href('chat', 'thread', conversation.id) : '#chat';
-  talk.onclick = !conversation && state.chat.length ? event => { event.preventDefault(); justTalk(); } : null;
-  const turns = conversation?.id === state.activeThreadId ? state.chat : [];
-  const lastLearnerLine = turns.findLast(turn => turn.role === 'user');
-  const quoteAsTitle = conversation?.title === 'Conversation' && lastLearnerLine;
-  talk.querySelector('.offer').textContent = quoteAsTitle ? lastLearnerLine.text : conversation?.title || 'Just talk';
-  const caption = quoteAsTitle ? turns.at(-1) : lastLearnerLine;
-  const postscript = get('wall-talk-line');
-  postscript.textContent = caption && !(quoteAsTitle && caption === lastLearnerLine) ? caption.text : '';
-  postscript.hidden = !postscript.textContent;
-  get('wall-just-talk').hidden = !conversation;
-  const revisit = get('wall-piece');
-  revisit.hidden = !piece;
-  if (piece) {
-    revisit.textContent = pieceCount + (pieceCount === 1 ? ' piece' : ' pieces') + ' · Revisit ' + piece.title;
-    revisit.href = piece.href;
-  }
-}
-get('wall-just-talk').onclick = justTalk;
-async function justTalk() {
-  const origin = location.hash;
-  const empty = state.threads.find(t => !t.hasTurns && !t.source && t.title === 'Conversation');
-  const action = empty ? { type: 'selectThread', threadId: empty.id } : { type: 'newThread', title: 'Conversation' };
-  if (await submit(action) && location.hash === origin) location.hash = 'chat';
+  get('continue-reading').hidden = !reading?.progress;
+  get('percent-read').textContent = reading?.progress ? reading.progress.percent + '% read' : '';
+  homeHistory.render(homeEntries(state, clusters), state);
 }
 
 const rail = createChatRail({
@@ -1815,7 +1796,9 @@ async function navigate(initial = false) {
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
   persist();
-  if (!initial && (previous !== page || page === 'scrapbook') && !target.kind) {
+  if (page === 'home' && !target.kind && homeHistory.restore()) {
+    // The original History link now has focus.
+  } else if (!initial && (previous !== page || page === 'scrapbook') && !target.kind) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }

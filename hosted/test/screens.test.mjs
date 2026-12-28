@@ -15,7 +15,7 @@ test('a phone can reopen the ChatGPT original and see its review in Scrapbook', 
   expect(response.status).toBe(200);
   await eventually('completed review', async () => (await app.state()).saved[0]?.triage?.status === 'done');
   const page = await app.openPage({ viewport: { width: 390, height: 844 } });
-  await page.getByRole('link', { name: /^Scrapbook / }).click();
+  await page.getByRole('link', { name: 'Scrapbook', exact: true }).click();
   const list = page.locator('#saved-items');
   await expect(list.getByText('External tutor · ChatGPT', { exact: true })).toBeVisible();
   await expect(list.locator('.external-quote')).toContainText('昨天再下雨了。');
