@@ -10,7 +10,7 @@ import type { CurationView } from './curation-view.ts';
 import { openJournal } from '../../journal.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { addJudgment, appendEvent, eventById, upsertTarget } from '../../record.ts';
+import { addJudgment, appendEvent, eventById, upsertTarget } from '../storage/record.ts';
 import type { TurnContext } from '../tutor/tutor.ts';
 
 const form = '行';

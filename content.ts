@@ -2,7 +2,7 @@
 // command path, since both can deal a card and advance the learning day.
 import type { State } from './journal.ts';
 import type { ReadingDocument } from './src/reading/reading.ts';
-import { AttachmentError, attachmentIdSchema } from './attachments.ts';
+import { AttachmentError, attachmentIdSchema } from './src/storage/attachments.ts';
 
 type Thread = State['threads'][number];
 export function threadSummary(thread: Pick<Thread, 'id' | 'title' | 'turns'>) {

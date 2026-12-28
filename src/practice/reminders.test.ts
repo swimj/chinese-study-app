@@ -8,7 +8,7 @@ import { openJournal } from '../../journal.ts';
 import { seedFinishedSession } from '../../test/queued.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { catalogue, demoTutor, practiceHistoryByForm } from './practice.ts';
-import { addJudgment, appendEvent, events, upsertTarget } from '../../record.ts';
+import { addJudgment, appendEvent, events, upsertTarget } from '../storage/record.ts';
 
 const quietForm = '屠龙之技';
 const encounter = 'I came across 屠龙之技 in a literary footnote.';

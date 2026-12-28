@@ -4,7 +4,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { validZone } from '../../src/practice/day.ts';
-import { journalHome } from '../../storage.ts';
+import { journalHome } from '../../src/storage/storage.ts';
 import { checked, requireSource } from './errors.ts';
 
 export const parts = {

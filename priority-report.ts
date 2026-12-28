@@ -3,7 +3,7 @@
 // Its output quotes the learner's words, so treat a report on real data like a copy.
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { copyPath, fixturePath, livePath } from './storage.ts';
+import { copyPath, fixturePath, livePath } from './src/storage/storage.ts';
 import { isAdmission, type AdmissionBody } from './src/intake/admission.ts';
 import { lookupReviews } from './src/intake/lookup-admission.ts';
 import { CONTRAST_CORRECT_DAYS } from './src/practice/contrast.ts';
@@ -12,7 +12,7 @@ import { practicePriorities, storedZone, zoneOf } from './journal.ts';
 import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './src/practice/lifecycle.ts';
 import { practiceHistoryByForm } from './src/practice/practice.ts';
 import { signalsFrom, type Signal } from './src/practice/priority.ts';
-import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from './record.ts';
+import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from './src/storage/record.ts';
 import type { Notice } from './src/tutor/situations/notice.ts';
 
 /** One newly taught word in the graduation experiment, replayed under every policy. */

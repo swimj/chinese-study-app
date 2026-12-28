@@ -55,7 +55,7 @@ view and the prepared answer switches units, review the writer.
 [Target history](../src/practice/target-history.ts) reports the current origin, linked events
 in log order, matching judgments and lookup reviews. Compare `target.createdAt`
 with callback, retry and judgment times. The first linked event can predate
-the write. Lookups and imports can lack events. [`upsertTarget`](../record.ts)
+the write. Lookups and imports can lack events. [`upsertTarget`](../src/storage/record.ts)
 trims, rejects empty forms and merges exact spellings. Saving overrides origin
 but preserves creation time. On the offline fixture, `node journal-cli.ts trace --target 分心`
 shows a notice at creation followed by a save.

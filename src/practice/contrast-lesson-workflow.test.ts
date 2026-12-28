@@ -12,7 +12,7 @@ import { openJournal, practicePriorities } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { dailyOpenings } from './curation-supply.ts';
 import { traceReport } from './curation-history.ts';
-import { appendEvent, events, upsertTarget } from '../../record.ts';
+import { appendEvent, events, upsertTarget } from '../storage/record.ts';
 import { comparePair, lookupPair } from '../../test/contrast.ts';
 import { seedCatalogue, seedQueued } from '../../test/queued.ts';
 import type { TurnContext } from '../tutor/tutor.ts';

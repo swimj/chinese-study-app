@@ -6,7 +6,7 @@ import { journalResponse } from './http-response.ts';
 import { createApplication, handle, readBody } from './application.ts';
 import { engine } from './journal.ts';
 import { buildFixture } from './fixture.ts';
-import { resolveStorage } from './storage.ts';
+import { resolveStorage } from './src/storage/storage.ts';
 import { journalRequestOrigins } from './tailnet-access.ts';
 import { openLanguageRelease } from './src/reading/reader-language-release.ts';
 

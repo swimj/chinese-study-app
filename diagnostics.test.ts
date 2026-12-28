@@ -18,7 +18,7 @@ import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
 // @ts-expect-error The browser's plain JavaScript module has no TypeScript declarations.
 import { traceLayout } from './public/model-activity.js';
-import { addJudgment, appendEvent, upsertTarget } from './record.ts';
+import { addJudgment, appendEvent, upsertTarget } from './src/storage/record.ts';
 import { newSession } from './src/practice/session.ts';
 import { promptVersions } from './src/tutor/situations/index.ts';
 import { seedQueued } from './test/queued.ts';

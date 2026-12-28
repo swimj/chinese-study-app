@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { serializeJournal } from '../../practice-storage.ts';
+import { serializeJournal } from '../../src/storage/practice-storage.ts';
 import { hostedRelease } from '../config.ts';
 import { inventory, readSource, type Source } from '../source/reader.ts';
 import { names } from '../storage/relations.ts';

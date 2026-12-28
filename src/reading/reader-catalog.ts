@@ -1,7 +1,7 @@
-import type { JournalStorage } from '../../journal-storage.ts';
+import type { JournalStorage } from '../storage/journal-storage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { isUnit, type Store, openLocal, beginWrite, commitWrite, rollbackWrite } from '../../unit.ts';
+import { isUnit, type Store, openLocal, beginWrite, commitWrite, rollbackWrite } from '../storage/unit.ts';
 import { z } from 'zod';
 import { openSeedRelease, type HistoricalSense, type LanguageRelease } from './reader-language.ts';
 

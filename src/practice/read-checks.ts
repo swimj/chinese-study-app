@@ -1,5 +1,5 @@
-import { lessonsSince, unflagged } from '../../evidence-storage.ts';
-import type { Store } from '../../unit.ts';
+import { lessonsSince, unflagged } from '../storage/evidence-storage.ts';
+import type { Store } from '../storage/unit.ts';
 import { addDays, learningDay } from './day.ts';
 import { distinctLookupSources, sentenceFor, type LookupEncounter, type ReadingSense, type ReadSource } from '../reading/lookup-encounters.ts';
 

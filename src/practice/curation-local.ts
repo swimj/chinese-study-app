@@ -2,7 +2,7 @@
 // reports. None of these opens a learner database at module initialization.
 import type { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { openLocal } from '../../unit.ts';
+import { openLocal } from '../storage/unit.ts';
 import { openWritingEnabled } from './open-writing.ts';
 
 export function initializeRequests(db: DatabaseSync) {

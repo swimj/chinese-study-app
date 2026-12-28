@@ -10,7 +10,7 @@ import { demoTutor, demoFriend } from './practice.ts';
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
 import { setDecisionKey, decisionResponse } from '../../test/decision-client.ts';
 import { feedback } from '../tutor/situations/feedback.ts';
-import { events } from '../../record.ts';
+import { events } from '../storage/record.ts';
 import type { TurnContext } from '../tutor/tutor.ts';
 import { seedQueued } from '../../test/queued.ts';
 

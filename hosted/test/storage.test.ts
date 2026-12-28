@@ -3,7 +3,7 @@ import { demo, idle } from '../../test/curation.ts';
 import { reminder, reminderDeck } from '../../test/legacy-reminders.ts';
 import { catalogue } from '../../src/practice/practice.ts';
 import { openJournal } from '../../journal.ts';
-import { upsertTarget } from '../../record.ts';
+import { upsertTarget } from '../../src/storage/record.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';

@@ -1,4 +1,4 @@
-import type { JournalStorage } from '../../journal-storage.ts';
+import type { JournalStorage } from '../storage/journal-storage.ts';
 // Derived from the reader's immutable decisions and their current feedback.
 import { statSync } from 'node:fs';
 import { readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';

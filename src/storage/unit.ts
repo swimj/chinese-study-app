@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { State } from './journal.ts';
-import type { ReaderDecisionRow } from './src/reading/reader-ledger.ts';
-import type { CatalogFile } from './src/reading/reader-catalog.ts';
+import type { State } from '../../journal.ts';
+import type { ReaderDecisionRow } from '../reading/reader-ledger.ts';
+import type { CatalogFile } from '../reading/reader-catalog.ts';
 import { createRequire } from 'node:module';
 
 // This entry point is only used by local servers and offline tools.

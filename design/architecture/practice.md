@@ -4,7 +4,7 @@ Trace a card from stored evidence through admission, eligibility and assignment.
 
 ## The learning record
 
-[Journal actions](../../journal.ts) commit events with the corresponding state change. Use these keys to trace a card through the [record schema](../../record.ts).
+[Journal actions](../../journal.ts) commit events with the corresponding state change. Use these keys to trace a card through the [record schema](../../src/storage/record.ts).
 
 | Table | How to follow a record |
 | --- | --- |

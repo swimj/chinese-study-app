@@ -22,7 +22,7 @@ import { demoCuration } from '../../demo-curation.ts';
 import { openJournal, practicePriorities } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
-import { addJudgment, appendEvent, upsertTarget } from '../../record.ts';
+import { addJudgment, appendEvent, upsertTarget } from '../storage/record.ts';
 import { newSession } from './session.ts';
 import { promptVersions, situations } from '../tutor/situations/index.ts';
 import { cleanRecall, preparePair, reviewWriter, scheduledWord } from '../../test/preparation-run.ts';

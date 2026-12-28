@@ -1,17 +1,17 @@
-import { atomic } from '../../journal-repository.ts';
+import { atomic } from '../storage/journal-repository.ts';
 // Delivery is separate from the tutor's inferences and from exercise assignment.
 // A browser receipt identifies a stored reply. The browser never supplies its
 // contents, learner, objective, timestamp or apparent teaching history.
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import {
   attemptForDisplay, createTeachingTables, deckForDisplay, deliveryEventId, eventsAfter, insertPresentation, insertTeaching,
   latestEventSequence, linkTeaching, matchingTeaching, revisionForCard,
-} from '../../evidence-storage.ts';
-export { flaggedTeaching } from '../../evidence-storage.ts';
+} from '../storage/evidence-storage.ts';
+export { flaggedTeaching } from '../storage/evidence-storage.ts';
 import { z } from 'zod';
 import type { State } from '../../journal.ts';
-import { practiceContext } from '../../practice-storage.ts';
-import { eventById, meta, setMeta } from '../../record.ts';
+import { practiceContext } from '../storage/practice-storage.ts';
+import { eventById, meta, setMeta } from '../storage/record.ts';
 import { currentCard } from './session.ts';
 import type { Beat } from './teaching.ts';
 

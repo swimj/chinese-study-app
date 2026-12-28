@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { saveAttachment } from '../../attachments.ts';
+import { saveAttachment } from '../storage/attachments.ts';
 
 const focus = { x: 0.25, y: 0.5, width: 0.5, height: 0.25 };
 const phrase = { kind: 'phrase', text: '我昨天有去超市。' };

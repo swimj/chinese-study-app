@@ -42,7 +42,7 @@ the same reader and model clients. There are two ways to reach data.
 * Opening full state or Practice can reconcile the deck, assign work or
   advance the learning day. Those requests use the same durable command
   path as saving an answer. The [worker](../hosted/worker.ts) loads a
-  [typed working set](../unit.ts) for one learner and reuses it through
+  [typed working set](../src/storage/unit.ts) for one learner and reuses it through
   a burst of actions. Selecting practice repeatedly consults admissions,
   withdrawals, target history, recent preparation and the deck. The
   decision runs synchronously on those records, without a network trip
@@ -50,7 +50,7 @@ the same reader and model clients. There are two ways to reach data.
   around those decisions.
 
 To change a rule, use the named operations for the area, for example
-[Journal receipts](../journal-repository.ts), [learning evidence](../evidence-storage.ts),
+[Journal receipts](../src/storage/journal-repository.ts), [learning evidence](../src/storage/evidence-storage.ts),
 [practice selection](../src/practice/curation-storage.ts) or [activity](../src/activity/activity-ledger.ts).
 These modules also adapt local SQLite to the same operations. Some include
 both implementations and distinguish them by the supplied store. SQL, driver

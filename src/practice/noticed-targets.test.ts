@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { recallsForm, recordNoticedTargets } from './noticed-targets.ts';
-import { createRecordTables, targetByForm, upsertTarget } from '../../record.ts';
+import { createRecordTables, targetByForm, upsertTarget } from '../storage/record.ts';
 import type { Notice } from '../tutor/situations/notice.ts';
 
 const at = '2026-12-05T18:00:00.000Z';

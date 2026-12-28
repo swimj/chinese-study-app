@@ -1,10 +1,10 @@
-import type { Store } from '../unit.ts';
+import type { Store } from '../src/storage/unit.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { openJournal } from '../journal.ts';
 import { activityStep } from '../src/activity/activity.ts';
 import { catalogue, demoTutor } from '../src/practice/practice.ts';
-import { addJudgment, appendEvent, upsertTarget } from '../record.ts';
+import { addJudgment, appendEvent, upsertTarget } from '../src/storage/record.ts';
 import type { TurnContext } from '../src/tutor/tutor.ts';
 import { seedQueued } from './queued.ts';
 

@@ -24,7 +24,7 @@ import { answerContrast, competingForm, contrastsFrom, type ComparisonRecall, ty
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
 import type { Notice } from '../tutor/situations/notice.ts';
-import type { JudgmentRecord, RecordedEvent, Target } from '../../record.ts';
+import type { JudgmentRecord, RecordedEvent, Target } from '../storage/record.ts';
 
 export const POLICY = 'priority-v0';
 const DAY = 86_400_000;

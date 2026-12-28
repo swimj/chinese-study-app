@@ -5,19 +5,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { createActivity } from './src/activity/activity.ts';
-import { importHosted, type HostedExport } from './hosted-import.ts';
-import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './src/practice/practice.ts';
-import { rank, signalsFrom, type Signal } from './src/practice/priority.ts';
-import { openReaderCatalog } from './src/reading/reader-catalog.ts';
-import { openLanguageRelease } from './src/reading/reader-language-release.ts';
-import { createLookupService } from './src/reading/reader-lookup-service.ts';
+import { createActivity } from '../activity/activity.ts';
+import { importHosted, type HostedExport } from '../../hosted-import.ts';
+import { openJournal } from '../../journal.ts';
+import { demoFriend, demoTutor } from '../practice/practice.ts';
+import { rank, signalsFrom, type Signal } from '../practice/priority.ts';
+import { openReaderCatalog } from '../reading/reader-catalog.ts';
+import { openLanguageRelease } from '../reading/reader-language-release.ts';
+import { createLookupService } from '../reading/reader-lookup-service.ts';
 import { addJudgment, appendEvent, createRecordTables, events, judgments, nextUnjudged, targets, type RecordedEvent, type Target } from './record.ts';
-import { notice, noticeSourcesFor } from './src/tutor/situations/notice.ts';
-import { writeReleaseFixture } from './test/reader-release-fixture.ts';
-import type { TurnContext, TutorResult } from './src/tutor/tutor.ts';
-import { seedQueued } from './test/queued.ts';
+import { notice, noticeSourcesFor } from '../tutor/situations/notice.ts';
+import { writeReleaseFixture } from '../../test/reader-release-fixture.ts';
+import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
+import { seedQueued } from '../../test/queued.ts';
 
 const demo = {
   mode: 'demo' as const,

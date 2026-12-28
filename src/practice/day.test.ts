@@ -10,7 +10,7 @@ import { actionSchema, openJournal, priorityOf, storedZone, zoneOf } from '../..
 import { GRADUATION_VERSION, isDue, lifecycle, type Outcome } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { rank, type Signal } from './priority.ts';
-import { addJudgment, appendEvent, createRecordTables, judgedToday, type Target } from '../../record.ts';
+import { addJudgment, appendEvent, createRecordTables, judgedToday, type Target } from '../storage/record.ts';
 import type { TurnContext } from '../tutor/tutor.ts';
 
 const NY = 'America/New_York';

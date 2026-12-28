@@ -10,7 +10,7 @@ import { seedFinishedSession } from '../../test/queued.ts';
 import { LOOKUP_REVIEWS_PER_PASS, lookupReviews } from './lookup-admission.ts';
 import { demoFriend, demoTutor } from '../practice/practice.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
-import { appendEvent, events } from '../../record.ts';
+import { appendEvent, events } from '../storage/record.ts';
 import { recordReadReveal } from '../practice/teaching-events.ts';
 import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 

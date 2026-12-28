@@ -1,11 +1,11 @@
-import { atomic } from '../../journal-repository.ts';
-import type { JournalStorage } from '../../journal-storage.ts';
+import { atomic } from '../storage/journal-repository.ts';
+import type { JournalStorage } from '../storage/journal-storage.ts';
 import { materialOnly, openWritingEnabled } from './open-writing.ts';
 // Comparisons only add plans. The original decision owns the card through
 // preparation, temporary holds, assignment or concrete retirement.
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import * as storage from './curation-storage.ts';
 export { initializeCuration, waitingExercises } from './curation-storage.ts';
 import type { ActivityStore } from '../activity/activity.ts';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { choiceForms, contrastsFrom } from './contrast.ts';
 import { signalsFrom, rank } from './priority.ts';
-import type { JudgmentRecord, RecordedEvent, Target } from '../../record.ts';
+import type { JudgmentRecord, RecordedEvent, Target } from '../storage/record.ts';
 import { formsFor } from './session.ts';
 import { practiceGen } from '../tutor/situations/practice.ts';
 import type { TurnContext } from '../tutor/tutor.ts';

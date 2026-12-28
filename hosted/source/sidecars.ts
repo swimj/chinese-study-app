@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { validateJpeg } from '../../attachments.ts';
+import { validateJpeg } from '../../src/storage/attachments.ts';
 import { decisionRelease, inspectCatalog } from '../../src/reading/reader-catalog.ts';
 import { lookupEvidence } from '../../src/reading/reader-catalog-report.ts';
 import type { LanguageRelease } from '../../src/reading/reader-language-release.ts';

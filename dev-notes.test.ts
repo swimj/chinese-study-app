@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { maxAttachmentBytes, saveJpeg } from './attachments.ts';
+import { maxAttachmentBytes, saveJpeg } from './src/storage/attachments.ts';
 import { devNotePage, devNotes } from './dev-notes.ts';
 
 const note = { text: 'Check this label', context: { room: 'practice', revision: 3 } };

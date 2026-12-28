@@ -1,7 +1,7 @@
-import { eventById } from './record.ts';
-import { consistentRead } from './journal-repository.ts';
+import { eventById } from './src/storage/record.ts';
+import { consistentRead } from './src/storage/journal-repository.ts';
 import type { DatabaseSync } from 'node:sqlite';
-import { openLocal } from './unit.ts';
+import { openLocal } from './src/storage/unit.ts';
 import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from './src/practice/card-writing.ts';
 import { reviewTriggerLabel } from './src/practice/curation-history.ts';
 import { preparationWorkers, type Plan } from './src/practice/curation-worker.ts';

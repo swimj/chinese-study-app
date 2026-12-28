@@ -7,7 +7,7 @@ import test from 'node:test';
 import { traceReport } from './curation-history.ts';
 import { lookupRequest, storeLookupReview } from '../intake/lookup-admission.ts';
 import { recordNoticedTargets } from './noticed-targets.ts';
-import { addJudgment, appendEvent, createRecordTables, upsertTarget } from '../../record.ts';
+import { addJudgment, appendEvent, createRecordTables, upsertTarget } from '../storage/record.ts';
 import { targetHistory } from './target-history.ts';
 import type { Notice } from '../tutor/situations/notice.ts';
 

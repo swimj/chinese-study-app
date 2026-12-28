@@ -171,7 +171,7 @@ The [background tutor](design/practice-curation.md) compares active opportunitie
 
 ### The record and priority
 
-Beside the journal state, the same SQLite file keeps a record (`record.ts`): **events** for learner activity and the tutor’s practice callbacks, **judgments** that interpret events, and **targets** for the words, expressions and constructions being trained. Events preserve the learner’s own words in chat lines, questions, notes and exercise answers. Events commit with the action that produced them. The first open with this version converts earlier activity into events without times.
+Beside the journal state, the same SQLite file keeps a record (`src/storage/record.ts`): **events** for learner activity and the tutor’s practice callbacks, **judgments** that interpret events, and **targets** for the words, expressions and constructions being trained. Events preserve the learner’s own words in chat lines, questions, notes and exercise answers. Events commit with the action that produced them. The first open with this version converts earlier activity into events without times.
 
 Before grading a typed recall, the journal can pause once for a possible IME slip. It checks local readings for homophones and for one or two extra or missing characters at either end. With a generated language release it also checks whether the text can be split into known words. Edit the answer and press Enter, or choose **Submit anyway**. Only the final submission is graded and recorded.
 
@@ -267,7 +267,7 @@ Older journals keep [past reminder responses](design/architecture/practice.md#re
 
 ### Learning days
 
-The ten-minute practice target and curation rollover use a waking day beginning at 4 a.m. local time. The recall schedules and check-up (`src/practice/lifecycle.ts`), clean days and practiced today (`src/practice/priority.ts`), and the separate limit on language notices (`judgedToday` in `record.ts`) use the local calendar day.
+The ten-minute practice target and curation rollover use a waking day beginning at 4 a.m. local time. The recall schedules and check-up (`src/practice/lifecycle.ts`), clean days and practiced today (`src/practice/priority.ts`), and the separate limit on language notices (`judgedToday` in `src/storage/record.ts`) use the local calendar day.
 
 The journal stores UTC ISO timestamps. `src/practice/day.ts` derives the day keys using the learner’s IANA time zone. The browser reports its zone on each visit and updates `settings.timeZone` if it changed. Until that first report, the journal uses the server machine’s zone. `npm run journal:priority` prints the zone in use. Operational dates use UTC for backups, log names and times shown in command-line reports. [Model activity](RUNBOOK.md#inspect-model-activity) has its own display time zone, saved in the browser. It defaults to UTC.
 

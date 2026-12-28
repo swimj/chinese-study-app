@@ -1,10 +1,10 @@
 // Routing is committed with the note's review status. The capture event always
 // retains what the outside tutor sent, including on a failed or retried review.
 import { randomUUID } from 'node:crypto';
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import { learningMomentSchema } from './external-learning-moment.ts';
 import { recordNoticedTargets } from '../practice/noticed-targets.ts';
-import { appendEvent, type RecordedEvent } from '../../record.ts';
+import { appendEvent, type RecordedEvent } from '../storage/record.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import type { Notice } from './situations/notice.ts';
 import { addWord, type WordIntake, type SavedWordItem } from '../intake/word-intake.ts';

@@ -5,7 +5,7 @@ import test from 'node:test';
 import { activeWithdrawals, isAdmission, type AdmissionBody } from '../intake/admission.ts';
 import { admittedOf } from '../../journal.ts';
 import { catalogue, demoTutor } from '../practice/practice.ts';
-import { eventById, events, judgments, targetByForm, targets, upsertTarget } from '../../record.ts';
+import { eventById, events, judgments, targetByForm, targets, upsertTarget } from '../storage/record.ts';
 import { signalsFrom } from '../practice/priority.ts';
 import { RECALL_GAP } from '../practice/session.ts';
 import type { TurnContext } from './tutor.ts';

@@ -1,4 +1,4 @@
-import type { JournalStorage } from '../../journal-storage.ts';
+import type { JournalStorage } from '../storage/journal-storage.ts';
 import { randomUUID } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

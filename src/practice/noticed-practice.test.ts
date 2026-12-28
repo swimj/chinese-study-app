@@ -10,7 +10,7 @@ import { promptVersions } from '../tutor/situations/index.ts';
 import { checkWriting } from '../../test/card-writing.ts';
 import { openJournal } from '../../journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { addJudgment, appendEvent, eventById, events, targetByForm } from '../../record.ts';
+import { addJudgment, appendEvent, eventById, events, targetByForm } from '../storage/record.ts';
 import { RECALL_GAP } from './session.ts';
 import type { TurnContext } from '../tutor/tutor.ts';
 import { createActivity } from '../activity/activity.ts';

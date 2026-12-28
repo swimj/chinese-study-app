@@ -1,9 +1,9 @@
-import { atomic, consistentRead } from '../../journal-repository.ts';
+import { atomic, consistentRead } from '../storage/journal-repository.ts';
 // The comparison history belongs to the journal. Plans may expire, but no
 // later preparation, lesson or change of mind rewrites the tutor's decision.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import { openSnapshot, comparisonTrace, assignmentTrace, type LocalSnapshot } from './curation-local.ts';
 export { initializeHistory } from './curation-local.ts';
 import { insertPass, recordMember, opportunityFor, addOpportunity, addRevision, revisionMatches, addDecision,

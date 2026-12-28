@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { maxAttachmentBytes } from './attachments.ts';
+import { maxAttachmentBytes } from './src/storage/attachments.ts';
 import { devNotePage, type DevNote } from './dev-notes.ts';
 
 function writeComplete(file: string, contents: string | Buffer) {

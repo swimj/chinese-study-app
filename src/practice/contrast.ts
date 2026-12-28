@@ -1,7 +1,7 @@
 // A contrast belongs to one target and one competing written form. Replay the
 // learner's choices separately from the evidence for recall and graduation.
 import { addDays, learningDay } from './day.ts';
-import type { RecordedEvent } from '../../record.ts';
+import type { RecordedEvent } from '../storage/record.ts';
 import type { Signal } from './priority.ts';
 
 export const CONTRAST_CORRECT_DAYS = 2;

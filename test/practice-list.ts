@@ -10,11 +10,11 @@ import { curationView, type CurationView } from '../src/practice/curation-view.t
 import { invalidatePlans } from '../src/practice/curation-worker.ts';
 import { demoCuration } from '../demo-curation.ts';
 import { openJournal } from '../journal.ts';
-import type { JournalStorage } from '../journal-storage.ts';
+import type { JournalStorage } from '../src/storage/journal-storage.ts';
 import { demoTutor } from '../src/practice/practice.ts';
 import { readerLedger } from '../src/reading/reader-ledger.ts';
-import { addJudgment, appendEvent, upsertTarget } from '../record.ts';
-import type { Store } from '../unit.ts';
+import { addJudgment, appendEvent, upsertTarget } from '../src/storage/record.ts';
+import type { Store } from '../src/storage/unit.ts';
 import { demo, idle, start, type Backend } from './curation.ts';
 
 export type Copy = { db: Store; path: JournalStorage };

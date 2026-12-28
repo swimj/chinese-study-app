@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { openJournal } from '../../journal.ts';
-import { practiceContext, readPracticeStorage, writePractice } from '../../practice-storage.ts';
+import { practiceContext, readPracticeStorage, writePractice } from '../storage/practice-storage.ts';
 import { practiceInterval } from './practice-time.ts';
 import { seedQueued } from '../../test/queued.ts';
 import { body, demo, sandbox, settle } from '../../test/session.ts';

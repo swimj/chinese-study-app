@@ -6,7 +6,7 @@ import test from 'node:test';
 import { buildFixture } from '../../fixture.ts';
 import { openJournal } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
-import { eventById, events, judgments } from '../../record.ts';
+import { eventById, events, judgments } from '../storage/record.ts';
 import { formsFor } from './session.ts';
 import { situations } from '../tutor/situations/index.ts';
 import { seedFinishedSession, scriptedQueued, seedQueued } from '../../test/queued.ts';

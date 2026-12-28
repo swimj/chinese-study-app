@@ -9,7 +9,7 @@ import {
   activeWithdrawals, admitted, admissionSource, EXPLICIT_SOURCE, isAdmission, legacyAdmissionEvent, legacySaves, withEncounterEvidence,
   type AdmissionBody, type AdmissionInput,
 } from './src/intake/admission.ts';
-import { hasPracticeSlice, invalidatePractice } from './practice-storage.ts';
+import { hasPracticeSlice, invalidatePractice } from './src/storage/practice-storage.ts';
 import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
 import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
@@ -19,8 +19,8 @@ import { demoTutor, practiceHistoryByForm } from './src/practice/practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,
   type JudgmentRecord, type NewEvent, type RecordedEvent, type Target,
-} from './record.ts';
-import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './storage.ts';
+} from './src/storage/record.ts';
+import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './src/storage/storage.ts';
 import { describeSaved, type WordIntake } from './src/intake/word-intake.ts';
 
 type History = ReturnType<typeof readAdmissionHistory>;

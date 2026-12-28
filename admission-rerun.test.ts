@@ -12,7 +12,7 @@ import { readerLedger } from './src/reading/reader-ledger.ts';
 import { admittedOf, engine, openJournal } from './journal.ts';
 import {
   addJudgment, appendEvent, events, judgments, setMeta, targets, upsertTarget,
-} from './record.ts';
+} from './src/storage/record.ts';
 
 const early = '2026-10-01T00:00:00.000Z';
 const cutoff = '2026-11-01T00:00:00.000Z';

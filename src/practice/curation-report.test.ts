@@ -16,7 +16,7 @@ import { buildFixture } from '../../fixture.ts';
 import { openJournal } from '../../journal.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
 import { initializeTeaching } from './teaching-events.ts';
-import { addJudgment, appendEvent, createRecordTables, upsertTarget } from '../../record.ts';
+import { addJudgment, appendEvent, createRecordTables, upsertTarget } from '../storage/record.ts';
 import { setDecisionKey } from '../../test/decision-client.ts';
 import { TUTOR_MODEL } from '../tutor/tutor.ts';
 

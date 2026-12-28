@@ -2,9 +2,9 @@
 // All operations are scoped to the supplied learner. The hosted worker
 // persists the staged changes and reply together at a PostgreSQL checkpoint.
 import { discardOldPictures } from './legacy-pictures.ts';
-import { JournalConflict } from './src/reading/annotations.ts';
+import { JournalConflict } from '../reading/annotations.ts';
 import { latestEventSequence, meta, setMeta } from './evidence-storage.ts';
-import type { State, TutorDelivery } from './journal.ts';
+import type { State, TutorDelivery } from '../../journal.ts';
 import type { JournalStorage } from './journal-storage.ts';
 import { hasPracticeSlice, readPracticeStorage, serializeJournal, transaction } from './practice-storage.ts';
 import { isUnit, openLocal, type Store, type JournalBody } from './unit.ts';

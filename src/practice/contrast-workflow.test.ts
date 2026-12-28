@@ -11,7 +11,7 @@ import { openJournal } from '../../journal.ts';
 import { seedFinishedSession } from '../../test/queued.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { priorityReport } from '../../priority-report.ts';
-import { addJudgment, appendEvent, eventById, upsertTarget } from '../../record.ts';
+import { addJudgment, appendEvent, eventById, upsertTarget } from '../storage/record.ts';
 import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 
 const form = '偶尔';

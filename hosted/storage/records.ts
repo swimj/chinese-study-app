@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
-import type { JournalWorkspace } from '../../journal-storage.ts';
-import { appendOnly, type Unit } from '../../unit.ts';
+import type { JournalWorkspace } from '../../src/storage/journal-storage.ts';
+import { appendOnly, type Unit } from '../../src/storage/unit.ts';
 import { decode, encode, fresh, type Dataset } from './journal.ts';
 import { names, relations, type Relation } from './relations.ts';
 

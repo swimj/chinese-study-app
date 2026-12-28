@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { isUnit, type Store, type Unit } from './unit.ts';
+import { isUnit, type Store, type Unit } from './src/storage/unit.ts';
 import { z } from 'zod';
-import { attachmentIdSchema } from './attachments.ts';
+import { attachmentIdSchema } from './src/storage/attachments.ts';
 
 // Keep the snapshot opaque to the journal. Client versions may describe different screens.
 const observation = z.strictObject({

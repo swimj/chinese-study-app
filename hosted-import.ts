@@ -7,9 +7,9 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { hasPracticeSlice, invalidatePractice } from './practice-storage.ts';
-import { createRecordTables, setMeta, upsertTarget } from './record.ts';
-import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './storage.ts';
+import { hasPracticeSlice, invalidatePractice } from './src/storage/practice-storage.ts';
+import { createRecordTables, setMeta, upsertTarget } from './src/storage/record.ts';
+import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './src/storage/storage.ts';
 
 const nullable = z.string().nullable();
 export const hostedExportSchema = z.object({
