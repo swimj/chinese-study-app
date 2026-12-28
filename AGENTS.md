@@ -113,5 +113,18 @@ This excludes merging, deploying and publishing elsewhere. Force-push only with
 Never rewrite someone else's branch or one outside the task.
 Check the execution context for sandbox failures. Report and respect explicit access denials.
 
+After the same `origin` check, agents may also push PR screenshots to the public
+`pr-screenshots` branch. Use fixture data only. Never merge this disposable branch.
+Only images needed by a current guide belong in `main`. Use a unique folder per
+PR and a fresh filename per upload. Retry on HTTP 409.
+
+```sh
+file=/tmp/home.png; shot=pr-123/home.png
+base64 < "$file" | gh api -X PUT "repos/swimj/chinese-study-app/contents/$shot" \
+  -f branch=pr-screenshots -f message="Add $shot" -F content=@- --silent
+```
+
+In the PR description, use `![Home](https://raw.githubusercontent.com/swimj/chinese-study-app/pr-screenshots/pr-123/home.png)`.
+
 Report results, verification limits, open choices, documentation gaps and remote
 changes. Include the PR link and review state when published.
