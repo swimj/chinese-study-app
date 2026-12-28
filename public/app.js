@@ -1823,9 +1823,8 @@ async function navigate(initial = false) {
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
   persist();
-  if (page === 'home' && !target.kind && homeHistory.restore()) {
-    // The original History link now has focus.
-  } else if (!initial && (previous !== page || page === 'scrapbook') && !target.kind) {
+  const restored = page === 'home' && !target.kind && homeHistory.restore();
+  if (!initial && !restored && (previous !== page || page === 'scrapbook') && !target.kind) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }

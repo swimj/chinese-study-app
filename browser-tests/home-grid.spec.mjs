@@ -150,3 +150,62 @@ test('a tall photo and actions stay in the page flow with enlarged text', async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expectHomeFits(page);
 });
+
+test.describe('first visit', () => {
+  test.use({ fixtureDeck: 'first-visit' });
+  test('the first quiet save opens the record and returns to the next draft', async ({ page, fixtureURL }, info) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(fixtureURL);
+    await expect(page.locator('#home-welcome')).toBeVisible();
+    await expect(page.locator('#history-title')).toBeHidden();
+    await page.screenshot({ path: info.outputPath('first-visit.png') });
+    await page.locator('#stash-phrase').press('Enter');
+    const input = page.locator('#word-text');
+    await input.fill('我们改天再去吧。');
+    await page.locator('#stash-keep').press('Enter');
+    const saved = page.locator('#history-entries a');
+    await expect(saved).toHaveCount(1);
+    await expect(saved).toContainText('我们改天再去吧。');
+    await expect(page.locator('#home-welcome')).toBeHidden();
+    await input.fill('明天怎么样？');
+    await saved.press('Enter');
+    await expect(page.locator('.scrap:focus')).toContainText('我们改天再去吧。');
+    await page.goBack();
+    await expect(saved).toBeFocused();
+    await expect(input).toHaveValue('明天怎么样？');
+  });
+});
+
+test('expanded History keeps focus and place across updates and navigation', async ({ page, fixtureURL }, info) => {
+  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const old = new Date();
+  old.setDate(old.getDate() - 8);
+  const title = '在河边的报刊亭等朋友的时候，忽然想起来上一次来看报纸已经是很久以前的事了。';
+  state.reading.documents.find(doc => doc.id === 'riverside-kiosk').title = title;
+  for (let i = 0; i < 24; i++) {
+    state.saved.push({ kind: 'Note', id: 'saved-' + i, title: 'A line from a friend ' + i,
+      detail: '我们改天再去吧。', savedAt: old.toISOString() });
+  }
+  state.undatedQuestions = { tutor: true, chat: true };
+  await page.route('**/api/state', route => route.fulfill({ json: state }));
+  await page.goto(fixtureURL);
+  await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
+  await page.addStyleTag({ content: ':root { font-size: 150% }' });
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectHomeFits(page);
+    await page.screenshot({ path: info.outputPath('long-' + width + '.png'), fullPage: true });
+  }
+  const earlier = page.locator('#history-earlier');
+  await earlier.press('Enter');
+  const entry = page.locator('#history-entries a').nth(15);
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
+  await expect(page.locator('#history-undated a')).toHaveCount(2);
+  const top = await page.evaluate(() => scrollY);
+  await entry.press('Enter');
+  await expect(page.locator('.scrap:focus')).toBeVisible();
+  await page.getByRole('link', { name: '← Home' }).click();
+  await expect(entry).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
+});
