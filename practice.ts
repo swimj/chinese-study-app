@@ -10,6 +10,7 @@ import { demoContrastLesson } from './situations/contrast-lesson.ts';
 import { demoCorrectionLesson } from './situations/correction-lesson.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import { demoAdmission } from './situations/admit.ts';
+import { demoChatNotice } from './situations/chat-notice.ts';
 import { demoNotice } from './situations/notice.ts';
 import { exerciseSchema, type OpenFormat } from './situations/core.ts';
 import { z } from 'zod';
@@ -827,6 +828,8 @@ function demoTurn(input: TurnContext): TutorResult {
       return { externalTriage: demoExternalTriage(input) };
     case 'capture':
       return { capture: demoCapture(input) };
+    case 'chatNotice':
+      return { points: demoChatNotice(input) };
     case 'notice':
       return { notice: demoNotice(input) };
     case 'wordVariant': {

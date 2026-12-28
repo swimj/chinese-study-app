@@ -12,6 +12,8 @@ Trace a card from stored evidence through admission, eligibility and assignment.
 | `judgments` | Join `event_id` to `events.id`. Each row has its own ID, time, source and JSON body. A grade and a [tutor interpretation](tutor.md#typed-recall-and-the-answer-evidence-ledger) can cite the same submission. |
 | `targets` | Match the unique `form` to event forms or referenced material. The row carries origin, kind, gloss, pinyin and any hosted summary or attributed correction. |
 
+[Chat checks](../../chat-notices.ts) use a deadline on each new chat event. The latest send in each thread sets the five-minute wait. On restart the worker reconstructs pending stretches from events, reflections and judgments. Hosted accounts park until the earliest outstanding deadline or other scheduled work. One atomic write attaches results to the original turns. The last turn identifies the batch for daily accounting. A reflection keeps its turn IDs so its private notice can exclude completed checks even if a call was in flight.
+
 The [notice worker](../../situations/notice.ts) can append judgments after a reflection, question, annotation or open answer. For a margin question, the event separates the learner’s words (`text`), selection (`respondingTo`) and reply (`tutorSaid`). Plain notes and older questions have no recorded reply on the event. Earlier judgments still count.
 
 [Reader decisions](reader.md#catalog-growth-and-learner-evidence) enter practice through lookup summaries. The ledger uses separate files locally and the [`lookups` table](../../hosted/storage/migrations/002_domain.sql) on the hosted service.

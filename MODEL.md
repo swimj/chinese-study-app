@@ -180,9 +180,21 @@ choice, grammar, usage and register. Comments on completeness, reasoning
 or the strength of an argument stay with the exercise.
 
 A [language notice](situations/notice.ts) records evidence about individual
-expressions. Talk is open-ended, so the notice leaves overall communication
-ungraded. It can record natural uses throughout a reflected exchange.
-Flaws and needs must agree with what the tutor addressed in the reflection.
+expressions. Talk and quick chats stay ungraded. Five minutes after the
+last reply in a thread, a [chat notice](situations/chat-notice.ts) reads
+the unchecked learner lines together. Only new sends carry this deadline.
+Each point needs an exact quote from one learner line. The partner supplies
+context. Images, pasted passages and quotations cannot establish mistakes.
+A clear slip or a missing expression can lead to teaching. Casual wording,
+style and typing slips need no practice.
+
+A reflection still covers the full exchange since the last reflection.
+Its private notice reads only lines the chat notice has yet to check. It
+can record natural uses and only the flaws and needs the takeaways addressed.
+The two paths share a worker and daily budget. A completed stretch costs
+one model check regardless of its length. A failed call spends a check
+and ends automatic work on those lines. An explicit reflection may still
+cover them.
 A private suggestion for refinement creates no error, grade, target or owed
 exercise. Teach an unseen refinement before testing it.
 
@@ -211,6 +223,9 @@ exercise. Teach an unseen refinement before testing it.
   line and shows the change in context. The explanation names the wording
   used in the corrected sentence, including a simpler verb when that sounds
   more natural. A separable verb can take an aspect marker between its parts.
+  A point from an unreflected chat needs teaching even when the expression
+  already has a practice history. For a reach, the quote anchors the missing
+  expression. Teach it in context and elicit it in the paired recall.
   Targets from one slip can share the lesson. Its event stores a prepared
   recall, separate from vocabulary
   graduation. The recall and its spacing carry across sessions. Its answer

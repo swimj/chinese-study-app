@@ -86,7 +86,7 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     for (const turn of turns) await tutorTurn(turn);
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['correctionLesson-v11', 'contrastLesson-v4', 'refresh-v10', 'wordVariant-v8']);
+    ['correctionLesson-v12', 'contrastLesson-v4', 'refresh-v10', 'wordVariant-v8']);
 });
 
 test('Model activity distinguishes screenshot routing, direct answers and guided answers without retaining pixels', async t => {

@@ -88,6 +88,8 @@ import { discardOldPictures } from './legacy-pictures.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
 import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './noticed-targets.ts';
+import { CHAT_QUIET_MS, chatTurns, nextChatStretch, recordChatNotice, reflectionText } from './chat-notices.ts';
+import { CHAT_NOTICE_SOURCE } from './situations/chat-notice.ts';
 import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
 import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RecallProposal, type RetryJudgment } from './situations/feedback.ts';
 import {
@@ -163,7 +165,10 @@ export const actionSchema = z.discriminatedUnion('type', [
   }).refine(hasMessage, 'Write a message or attach an image.'),
   z.object({ id, type: z.literal('chat'), ...conversationFields, source, threadId: text.optional(),
     target: z.literal('thread').optional(), expectedLastTurnId: text.nullable().optional(),
+    pasted: z.array(z.tuple([z.int().nonnegative(), z.int().positive()])).optional(),
   }).refine(hasMessage, 'Write a message or attach an image.')
+    .refine(a => a.pasted?.every(([start, end], i, ranges) =>
+      start >= (ranges[i - 1]?.[1] ?? 0) && start < end && end <= a.message.length) ?? true, 'Invalid paste range.')
     .refine(a => !a.target || (a.threadId !== undefined && a.expectedLastTurnId !== undefined),
       'An independent send needs a conversation and its displayed last turn.'),
   z.object({ id, type: z.literal('reflect'), source, threadId: text.optional() }),
@@ -1301,8 +1306,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     const correction = pick.correction;
     const ctx = taskContext('correctionLesson', mode);
     ctx.writer = writer;
-    const { form, relatedForms, line, flawedForm, note } = correction;
-    ctx.correctionLesson = { form, relatedForms, line, flawedForm, note, previousPrompts };
+    const { form, relatedForms, line, flawedForm, reach, note } = correction;
+    ctx.correctionLesson = { form, relatedForms, line, ...(reach !== undefined ? { reach } : { flawedForm }), note, previousPrompts };
     let pair: { output: SituationOutput<'correctionLesson'>; writing: CardWriting };
     try {
       pair = await render('correctionLesson', ctx);
@@ -1470,6 +1475,10 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
   const form = target?.form ?? forms[0];
   const row = target ? inputs.states().get(form) : undefined;
   const correction = row && inputs.corrections().introductions.get(form);
+  if (!requested(plan) && group.introduction !== 'lesson' && forms.some(f => {
+    const pending = inputs.corrections().introductions.get(f);
+    return pending && inputs.event(pending.eventId)?.kind === 'chat';
+  })) return 'Teach the noticed point first';
   const taught = selectedTeaching(plan);
   const contrast = objectives.includes('contrast');
   const refinement = objectives.includes('refinement');
@@ -1987,7 +1996,7 @@ async function reflect(s: State, backend: Backend, source: string, outbox: Outbo
     reference,
   });
   logActivity(s, 'Reflected on ' + thread.title, thread.title, reference);
-  // The judgment reads chat through its reflection, so what it records is what the learner was shown.
+  // Keep the full review intact. Its private notice can exclude previously checked turns by ID.
   outbox.events.push({
     id: reflectionId,
     at: new Date().toISOString(),
@@ -1997,6 +2006,7 @@ async function reflect(s: State, backend: Backend, source: string, outbox: Outbo
     text: stretch.filter((m) => m.role === 'user').map((m) => m.text).join('\n'),
     context: {
       topic: thread.title,
+      chatIds: stretch.filter(m => m.role === 'user').map(m => m.id),
       tutorSaid: [entry.overview, ...entry.takeaways.map((t) => '“' + t.quote + '”: ' + t.text)].join('\n'),
     },
   });
@@ -3179,7 +3189,8 @@ async function mutate(
       }, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'chat', surface: 'chat', ref: thread.id, text: a.message,
-        context: { attachmentId: a.attachmentId, topic: thread.title, respondingTo: thread.turns.findLast((m) => m.role === 'assistant')?.text },
+        context: { attachmentId: a.attachmentId, topic: thread.title, respondingTo: thread.turns.findLast((m) => m.role === 'assistant')?.text,
+          noticeAfter: new Date(Date.now() + CHAT_QUIET_MS).toISOString(), pasted: a.pasted, quick: targeted },
       });
       thread.turns.push(
         { id: a.id, role: 'user', text: a.message, attachmentId: a.attachmentId, source: messageSource },
@@ -3928,6 +3939,12 @@ function practiceReaders(db: Store, path: JournalStorage, practiceReadings?: () 
         if (inputs.retiredForms().has(form) || (withdrawals.get(form) ?? 0) > (plan.cutoff ?? Infinity))
           return 'Withdrawn form or retired admission';
         if (inputs.target(form)?.hosted?.dismissed) return 'Dismissed expression';
+        // A held review reserves the same subject the lesson needs. Release
+        // older openings so the tutor can introduce the new point instead.
+        const pending = inputs.corrections().introductions.get(form);
+        if (!requested(plan) && pending && inputs.event(pending.eventId)?.kind === 'chat' &&
+            !plan.members.some(m => m.target?.form === form && m.practice?.correction))
+          return 'New correction needs a lesson';
       }
       const review = scheduledTarget(plan);
       if (review) {
@@ -4173,7 +4190,9 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   }
   const judgeFrom = meta(db, 'judge_from')!;
   const modelSource = 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol');
-  const noticeSources = noticeSourcesFor(backend.mode === 'live' ? modelSource + '/' : 'demo:');
+  const noticePrefix = backend.mode === 'live' ? modelSource + '/' : 'demo:';
+  const noticeSources = noticeSourcesFor(noticePrefix);
+  noticeSources.push('rule:covered-chat');
   let tail: Promise<unknown> = Promise.resolve();
   function enqueue<T>(operation: () => T | Promise<T>): Promise<T> {
     const result = tail.then(operation);
@@ -4341,24 +4360,76 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       });
     }
   }
-  // Reads each new piece of the learner's language, newest first, within a daily
-  // limit. A failed read is recorded so it is not retried forever.
+  let noticeTimer: NodeJS.Timeout | undefined;
+  let noticeAt: number | undefined;
+  function scheduleNotices(at: number) {
+    noticeAt = at;
+    noticeTimer = setTimeout(notices.wake, Math.max(0, at - Date.now())).unref();
+  }
+
+  async function checkChat(events: RecordedEvent[]) {
+    const turns = chatTurns(events);
+    const last = events.at(-1)!;
+    if (!turns.some(turn => turn.learner.some(line => /\p{Script=Han}/u.test(line)))) {
+      atomic(db, () => recordChatNotice(db, events, turns, [], 'rule:' + CHAT_NOTICE_SOURCE, new Date().toISOString()));
+      return;
+    }
+    const label = last.context.quick ? 'Quick chat' : 'Talk';
+    await background('Language notice', last.id, async () => {
+      const ctx = taskContext('chatNotice', 'chat');
+      ctx.chatNotice = turns;
+      let result: SituationOutput<'chatNotice'> | { failed: string };
+      try {
+        result = await consult(backend, 'chatNotice', ctx);
+      } catch (error) {
+        result = { failed: String((error as Error)?.message ?? error).slice(0, 200) || 'Chat notice failed' };
+      }
+      await enqueue(() => {
+        if (closed) return activityOutcome('Discarded');
+        atomic(db, () => {
+          recordChatNotice(db, events, turns, result, noticePrefix + CHAT_NOTICE_SOURCE, new Date().toISOString());
+          activityOutcome('failed' in result ? 'Failed' : 'Applied');
+        });
+      });
+    }, { jobLabel: 'Language notice · ' + label + ' · ' + last.ref });
+  }
+
+  // One worker owns both notice paths and the daily budget. Model calls
+  // run off the action queue. Only committing their results takes a turn.
   async function prepareNotices() {
+    clearTimeout(noticeTimer);
+    noticeAt = undefined;
     while (!closed) {
-      if (backend.mode === 'live' && judgedToday(db, zoneOf(db)) >= NOTICE_DAILY_LIMIT) return;
+      if (backend.mode === 'live' && judgedToday(db, zoneOf(db)) >= NOTICE_DAILY_LIMIT) {
+        // Parked accounts already wake at learner-local midnight.
+        if (typeof path === 'string') scheduleNotices(Date.now() + 60_000);
+        return;
+      }
       const event = nextUnjudged(db, noticeSources, judgeFrom);
-      if (!event) return;
+      if (!event) {
+        const next = nextChatStretch(db);
+        if (!next) return;
+        if (next.after > Date.now()) return scheduleNotices(next.after);
+        await checkChat(next.events);
+        continue;
+      }
+      const text = reflectionText(db, event);
+      if (event.kind === 'reflect' && event.context.chatIds && !/\p{Script=Han}/u.test(text)) {
+        atomic(db, () => addJudgment(db, { id: randomUUID(), eventId: event.id, at: new Date().toISOString(),
+          source: 'rule:covered-chat', body: {} }));
+        continue;
+      }
       await background('Language notice', event.id, async () => {
         const forms = recordTargets(db).map((t) => t.form);
         const c = event.context as { respondingTo?: string; tutorSaid?: string; kind?: string; prompt?: string; reference?: string; explanation?: string };
         const request: NoticeRequest = {
           kind: event.kind as NoticeRequest['kind'],
-          text: event.text,
+          text,
           respondingTo: c.respondingTo,
           ...(c.tutorSaid && { tutorSaid: c.tutorSaid }),
           exercise: event.kind === 'answer' ? { prompt: c.prompt ?? '', reference: c.reference ?? '', explanation: c.explanation ?? '' } : undefined,
           intended: event.targets,
-          knownInText: formsIn(event.text, forms),
+          knownInText: formsIn(text, forms),
         };
         const ctx = taskContext('notice', event.surface);
         ctx.notice = request;
@@ -4376,15 +4447,20 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           atomic(db, () => {
             const at = new Date().toISOString();
             addJudgment(db, { id: randomUUID(), eventId: event.id, at, source: noticeSources[0], body });
-            if (!('failed' in body)) recordNoticedTargets(db, event, body, at);
+            if (!('failed' in body)) recordNoticedTargets(db, { id: event.id, text }, body, at);
             activityOutcome('failed' in body ? 'Failed' : 'Applied');
           });
         });
       });
     }
   }
-  // Review a batch before freezing the comparison. Serving never waits for admission.
-  async function prepareLookupReviews(passId: string) {
+  // A parked account can wake past both deadlines. Finish due chat
+  // notices before freezing the comparison, without holding up serving
+  // or waiting for conversations that are still active.
+  async function prepareEvidence(passId: string) {
+    const chat = nextChatStretch(db);
+    if (chat && chat.after <= Date.now()) await notices.wake();
+    if (closed) return;
     const source = admissionSource(backend.mode);
     const events = recordEvents(db);
     const judgments = recordJudgments(db);
@@ -4764,14 +4840,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   }
   // Model work runs outside the user action queue; see prepareWords.
   function worker(task: () => Promise<void>) {
-    let running = false;
+    let running: Promise<void> | undefined;
     let again = false;
     const wake = () => {
       if (closed) return;
       again = true;
-      if (running) return;
-      running = true;
-      setImmediate(async () => {
+      return running ??= new Promise<void>(resolve => setImmediate(resolve)).then(async () => {
         try {
           while (again && !closed) {
             again = false;
@@ -4782,11 +4856,11 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           // short delay without logging learner input or trapping the request loop.
           if (!closed) setTimeout(wake, 1000).unref();
         } finally {
-          running = false;
+          running = undefined;
         }
       });
     };
-    return { wake, busy: () => running };
+    return { wake, busy: () => !!running };
   }
 
   function reviews(stock: Stock[], deferred: ReadonlySet<string>): ReviewCandidate[] {
@@ -4842,7 +4916,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   const curation = curationWorker({
     reviews,
     db, path, zone: () => zoneOf(db), background, link: activity?.link,
-    linkBatch: activity?.linkBatch, review: prepareLookupReviews,
+    linkBatch: activity?.linkBatch, review: prepareEvidence,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
     sitting: () => {
       const { practice } = read('practice').s;
@@ -5072,7 +5146,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         if (intake?.status === 'pending') activity.link('Word intake', intake.requestId);
         if (intake?.status === 'ready') activityOutcome('Reused');
         for (const event of outbox.events) {
-          if (productionKinds.includes(event.kind) &&
+          if ((event.kind === 'chat' || productionKinds.includes(event.kind)) &&
               (event.kind !== 'answer' || event.context?.kind === 'open')) activity.link('Language notice', event.id);
         }
         for (const slot of openSlots(s.practice)) {
@@ -5087,7 +5161,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (practiceAction) activity?.link('Practice receipt', a.id);
     if (a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') triage.wake();
     if (!practiceAction && s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
-    if (outbox.events.length) notices.wake();
+    if (outbox.events.length || a.type === 'timeZone') notices.wake();
     if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length ||
         a.type === 'practice' && formerlyShown && formerlyShown !== currentCard(s.practice)?.id ||
         ['readingPosition','captureReading','capturePractice','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
@@ -5237,6 +5311,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         return { documentId };
       });
     },
+    nextNoticeAt: () => noticeAt,
     /** Whether journal background work is pending or running. */
     busy() {
       const { s } = read();
@@ -5256,6 +5331,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     /** Legacy target diagnostics, independent of the tutor's selections. */
     priority: (now?: Date) => priorityOf(db, now, zoneOf(db), practiceInputs().lookupOutcomes()),
     close() {
+      clearTimeout(noticeTimer);
       curation.close();
       recallLease.release();
       closed = true;

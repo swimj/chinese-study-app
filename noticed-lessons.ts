@@ -56,7 +56,7 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
       const correction = event.context.correction as NoticedCorrection;
       const recall = event.context.recall as PreparedCorrectionRecall | undefined;
       if (!recall?.id || !event.ref) throw new Error('Missing recall for a noticed lesson');
-      introduced.add(correction.form);
+      introduced.add(correction.eventId + '/' + correction.form);
       const group = correctionForms(correction);
       if (!group.some(form => retired.has(form)) && !retired.has(recall.answer) && !completedLessons.has(event.ref) && !answered.has(recall.id)) {
         for (const form of group) heldForms.add(form);
@@ -74,7 +74,7 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
     const correction = target.correction;
     // A group lesson teaches all of its members. Other members can still rank for individual practice.
     if (correction && !correctionForms(correction).some(form => retired.has(form)) &&
-        !introduced.has(correction.form) && slips.has(correction.eventId + '/' + correction.form))
+        !introduced.has(correction.eventId + '/' + correction.form) && slips.has(correction.eventId + '/' + correction.form))
       introductions.set(target.form, correction);
   }
   for (const form of introductions.keys()) heldForms.add(form);

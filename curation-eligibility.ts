@@ -195,9 +195,11 @@ export function practiceList(db: Store, candidates: Candidate[], record: RecordO
     // correction lessons, including a new slip on an already known target.
     const slips = notice && attributedSlips(e, notice);
     for (const signal of signals.get(e.id) ?? []) {
-      if (signal.role !== 'flawed' && !slips?.has(signal.form)) continue;
+      const reach = kind === 'chat' && signal.role === 'needed' && !slips?.has(signal.form);
+      if (!reach && signal.role !== 'flawed' && !slips?.has(signal.form)) continue;
       const c = word(signal.form);
-      if (c) c.eligibility = { open: true, reason: 'Noticed slip', event: seq, mistake: 'slip' };
+      if (c) c.eligibility = reach ? { open: true, reason: 'Reached for expression', event: seq }
+        : { open: true, reason: 'Noticed slip', event: seq, mistake: 'slip' };
     }
   }
 
@@ -209,7 +211,13 @@ export function practiceList(db: Store, candidates: Candidate[], record: RecordO
     const display = card ? shown.get(card) : undefined;
     if (active) {
       const reason = pending ? 'Being prepared' : assigned ? 'In the deck' : 'Prepared';
-      for (const c of items) reserved.set(c, { open: false, reason, decision: plan.id });
+      for (const c of items) {
+        // A requested exercise stays queued behind the chat lesson. It
+        // must leave the expression available for the lesson itself.
+        if (c.practice?.correction && c.target?.correction &&
+            byId.get(c.target.correction.eventId)?.kind === 'chat' && plan.members.some(m => m.request)) continue;
+        reserved.set(c, { open: false, reason, decision: plan.id });
+      }
     } else if (card && acted.has(card)) {
       // The grade, lesson or skip above is stronger evidence than a display receipt.
     } else if (display !== undefined) {

@@ -110,6 +110,7 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
     const ranked = priority.ranked();
     const allTargets = targets(db);
     const allEvents = events(db);
+    const byId = new Map(allEvents.map((e) => [e.id, e]));
     // Retry decisions describe session work. The priority report counts the
     // learning record that existed independently of those decisions.
     const allJudgments = judgments(db).filter(j => j.source !== 'tutor' || (j.body as { kind?: string }).kind !== 'retry');
@@ -183,8 +184,11 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
       .reverse();
     if (needs.length) {
       lines.push('', 'Latest needs noticed');
-      for (const j of needs)
-        for (const n of (j.body as Notice).needs) lines.push(`  ${j.at.slice(0, 16).replace('T', ' ')} · ${n.form} (${n.gloss}) from “${n.evidence}”${n.note ? ' · ' + n.note : ''}`);
+      for (const j of needs) {
+        const event = byId.get(j.eventId);
+        const origin = event?.kind === 'chat' ? ` · ${event.context.quick ? 'Quick chat' : 'Talk'} · ${event.ref}` : '';
+        for (const n of (j.body as Notice).needs) lines.push(`  ${j.at.slice(0, 16).replace('T', ' ')}${origin} · ${n.form} (${n.gloss}) from “${n.evidence}”${n.note ? ' · ' + n.note : ''}`);
+      }
     }
     const readChecks = recentReadChecks(allEvents, limit);
     lines.push('', 'Recent read checks');
@@ -194,7 +198,6 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
       const response = check.recognition === 'known' ? 'Knew it' : "Didn't know";
       lines.push(`  ${when} · ${check.form} · ${response}${check.flagged ? ' · flagged' : ''}`);
     }
-    const byId = new Map(allEvents.map((e) => [e.id, e]));
     const experiment = graduationExperiment(signalsFrom(allJudgments, byId), zone);
     lines.push(...experimentText(experiment));
     return { text: lines.join('\n'), ranked, retired, contrasts: Object.fromEntries(contrasts), readChecks, experiment };

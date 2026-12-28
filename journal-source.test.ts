@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { createActivity } from './activity.ts';
+import { CHAT_QUIET_MS } from './chat-notices.ts';
+import { idle } from './test/curation.ts';
 import { saveAttachment, saveJpeg } from './attachments.ts';
 import { devNotes } from './dev-notes.ts';
 import { buildFixture } from './fixture.ts';
@@ -404,4 +406,28 @@ test('the sealed reader counts excluded pictures without following stale anchors
   assert.doesNotMatch(JSON.stringify(report), new RegExp(secret));
   assert.equal(report.journal.hiddenPieces, 0);
   assert.deepEqual(report.exclusions.automaticPictures, { items: 1, jobs: 1, decisions: 0, hiddenPieces: 1, settings: 1 });
+});
+
+test('a sealed journal distinguishes pending chat lines, checked turns and reflected turns', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-12-01T12:00:00Z') });
+  const f = fixture(t);
+  const j = openJournal(f.path, demo);
+  const post = (message: string) => j.act({ type: 'chat', id: randomUUID(), message, source: '' });
+  try {
+    await post('我在图书馆老是 get distracted。');
+    await idle(j);
+    t.mock.timers.tick(CHAT_QUIET_MS);
+    await idle(j);
+    await post('我最近喜欢看书。');
+    await j.act({ type: 'reflect', id: randomUUID(), source: '' });
+    await idle(j);
+    await post('今天又去了。');
+    await idle(j);
+  } finally { j.close(); }
+  f.seal();
+  const source = f.read();
+  assert.equal(inventory(source).outstanding.unjudgedLanguage, 1);
+  const checked = source.events.find(e => e.kind === 'chat')!;
+  const judgment = source.judgments.find(j => j.eventId === checked.id);
+  assert.partialDeepStrictEqual(judgment?.body, { chatBatch: checked.id, needs: [{ form: '分心' }] });
 });

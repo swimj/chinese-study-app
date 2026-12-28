@@ -16,9 +16,8 @@ import { learningDay, practiceDay } from './day.ts';
  */
 export type EventKind = 'externalLearningMoment' | 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag' | 'knownContrast' | 'skip' | 'admissionWithdrawn' | 'admissionWithdrawalUndone';
 /**
- * Events the judgment reads: language the tutor has already responded to. Chat
- * lines are read through their reflection, which carries the learner's lines
- * from that stretch and the takeaways they were shown.
+ * Individual notice jobs. Unreflected chat events are read together after
+ * their thread goes quiet (chat-notices.ts).
  */
 export const productionKinds: readonly EventKind[] = ['reflect', 'ask', 'annotation', 'answer'];
 
@@ -56,11 +55,12 @@ export type HostedSummary = {
   /** The learner's latest wrong answers, newest first: often a confusable word. */
   recentMistakes: string[];
 };
-/** One noticed slip, shared by the new targets it produced. form is the expression to recall. */
-export type NoticedCorrection = {
+/** Exact wording for a correction or a reach. A gap need not contain wrong Mandarin. */
+export type NoticedWording = { flawedForm: string; reach?: never } | { reach: string; flawedForm?: never };
+/** One teaching point, shared by the targets it produced. form is the expression to recall. */
+export type NoticedCorrection = NoticedWording & {
   eventId: string;
   line: string;
-  flawedForm: string;
   form: string;
   relatedForms: string[];
   note: string;
@@ -136,7 +136,7 @@ export function upsertTarget(
     gloss: (prefer ? t.gloss ?? old?.gloss : old?.gloss ?? t.gloss) ?? null,
     pinyin: (prefer ? t.pinyin ?? old?.pinyin : old?.pinyin ?? t.pinyin) ?? null,
     origin: t.origin === 'saved' ? t.origin : old?.origin ?? t.origin, createdAt: old?.createdAt ?? t.at,
-    hosted: t.hosted ?? old?.hosted ?? null, correction: old?.correction ?? t.correction,
+    hosted: t.hosted ?? old?.hosted ?? null, correction: t.correction ?? old?.correction,
   }, old?.id);
 }
 

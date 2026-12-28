@@ -249,6 +249,7 @@ test('serialized SDK messages, tools and selected schemas', async t => {
     externalMoment: { title: text, forms: [text], learnerQuote: text, difficulty: text, tutorFeedback: text, explicitSave: true },
     wordIntake: { text, context: text, history: [], localWords: [] },
     admission: { origin: 'lookup', forms: [{ ...word, encounters: { ...encounters, lookups } }], sent: text, context: text, replies: [], explanation: text, explicit: true },
+    chatNotice: [{ turn: 1, partner: '怎么了？', learner: [text] }],
     notice: { kind: 'answer', text, respondingTo: text, tutorSaid: text, intended: [], knownInText: [],
       exercise: { prompt: text, reference: text, explanation: text } },
     retryTarget: text, partsAvailable: true, previousPrompts: [text], callbackAvailable: true,

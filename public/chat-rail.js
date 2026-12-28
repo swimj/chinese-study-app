@@ -1,4 +1,5 @@
 import { sendOnEnter, setComposerValue, watchComposer } from './composers.js';
+import { chatMessage, editPastes, restoreChatDraft } from './chat-drafts.js';
 import { thumbnail } from './chat-images.js';
 import { withIcon } from './icons.js';
 
@@ -263,7 +264,7 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
         clearPending(slot);
         // A rejected message is still recoverable in Talk after the bar closes.
         images.restore(slot.id, action.attachmentId);
-        writeDraft(slot.id, [action.message, slot.field.value].filter(Boolean).join('\n'));
+        restoreChatDraft(ui, slot.id, action, writeDraft);
         if (closing(slot.id)) return;
         slot.historyConflict = true;
         await refresh(slot);
@@ -444,7 +445,7 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
         minimize(slot);
       }
     };
-    field.oninput = () => writeDraft(id, field.value);
+    field.oninput = event => writeDraft(id, field.value, editPastes(ui, id, field.value, event));
     field.addEventListener('keydown', sendOnEnter);
     watchComposer(field);
     slot.unbind = images.bind(field, () => id, {
@@ -460,10 +461,11 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
       const expectedLastTurnId = slot.history?.lastTurnId ?? null;
       images.send(id, message, attachmentId => {
         if (!canSend(slot) || field.value.trim() !== message) return;
+        const draft = chatMessage(ui, id, field.value);
         images.clear(id);
         writeDraft(id, '');
         remember(slot, { id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: id,
-          message, attachmentId, source, expectedLastTurnId });
+          ...draft, attachmentId, source, expectedLastTurnId });
         images.refresh();
       });
     };
@@ -476,7 +478,7 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
     const slot = makeSlot(id, 'New chat', state.threads.length);
     if (draftId) {
       images.resume(draftId, id);
-      writeDraft(id, ui.chatDrafts?.[draftId] || '');
+      writeDraft(id, ui.chatDrafts?.[draftId] || '', ui.chatPastes?.[draftId]);
       writeDraft(draftId, '');
     }
     remember(slot, { type: 'newThread', id, quick: true, title: 'New chat' });

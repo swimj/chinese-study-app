@@ -46,7 +46,7 @@ const writer = { focus: 'teaching objective', earlierTeaching: 'build on prior e
 const previousPrompts = 'avoid repeated tasks';
 const target = { form: 'expression', pinyin: 'preserve reading', gloss: 'intended sense',
   savedExample: { text: 'prior usage', translation: 'example meaning' } };
-const correction = { line: 'learner wording', flawedForm: 'locate slip', form: 'intended form',
+const correction = { line: 'learner wording', flawedForm: 'locate slip', reach: 'quote gap without diagnosing an error', form: 'intended form',
   relatedForms: 'related repairs', note: 'explain difficulty' };
 const lookupSource = { kind: 'encounter setting', part: 'part of card' };
 const sense = { pinyin: 'reading', gloss: 'sense', sentence: 'usage context', contextStart: 'which occurrence' };
@@ -138,6 +138,12 @@ export const modelCalls = {
       topic: 'Talk subject', message: 'reflection request' },
     tools: ['recall'],
     output: { reflection: { overview: 'Tutor observation', takeaways: { messageId: 'turn link', quote: 'annotation anchor', text: 'takeaway display' } } },
+  },
+  chatNotice: {
+    purpose: 'Find teachable slips and reaches in a quiet stretch of Talk or quick chat.',
+    input: { turns: { turn: 'local quotation anchor', partner: 'preceding reply for context', learner: 'eligible lines' } },
+    output: { points: { turn: 'source message', evidence: 'verbatim lesson anchor', flawedForm: 'substitution or null for a reach',
+      form: 'expression to teach', kind: 'target type', gloss: 'target meaning', note: 'lesson context' } },
   },
   notice: {
     purpose: 'Identify productive uses, gaps and confusions.',

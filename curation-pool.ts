@@ -24,6 +24,7 @@ import { coolingReadForms, isCooling, readCheckCandidates, type ReadCheck } from
 import { documentsFor } from './src/reading/reading.ts';
 import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from './record.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
+import { learnerLines } from './chat-notices.ts';
 import type { Notice } from './situations/notice.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 
@@ -73,6 +74,7 @@ function evidence(event: RecordedEvent, signals: Signal[], admission?: Admission
   const { seq, at, kind, surface, text, context, targets } = event;
   const request = admission?.request;
   return {
+    ...(kind === 'chat' && { threadId: event.ref, quick: !!context.quick }),
     seq, at, kind, surface, text: excerpt(text), targets: targets.length ? targets : undefined,
     respondingTo: excerpt(context.respondingTo ?? context.prompt ?? context.context),
     tutorSaid: excerpt(context.tutorSaid ?? marginReply, 800),
@@ -188,6 +190,13 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
   const record = learningRecord(db);
   const { ledger, flagged, history, byId, signals, admissions, notices, triage, judgmentIds } = record;
 
+  // Hold a new line until its notice settles. Once it supplies a point the
+  // target already carries the encounter, including when a reflection owns it.
+  const reflected = new Map<string, string>();
+  for (const event of ledger) {
+    if (event.kind === 'reflect' && Array.isArray(event.context.chatIds))
+      for (const id of event.context.chatIds) reflected.set(id, event.id);
+  }
   const { requestedEvents, unplanned } = requestsForCuration(db);
   const { candidates, byForm, create, formItem, link } = candidatePool(excluded);
   for (const request of unplanned) {
@@ -408,9 +417,16 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     // An extra teaching possibility remains private. It never becomes a
     // notice, target, error, grade, or outstanding exercise by being spotted.
     if (e.kind === 'chat' || (e.kind === 'answer' && e.context.kind === 'open')) {
+      const reading = notices.has(e.id) ? e.id : reflected.get(e.id);
+      const observation = e.kind !== 'chat' || !e.context.noticeAfter ||
+        (reading && notices.has(reading) && learnerLines(e).join('\n') === e.text &&
+          !signals.get(reading)?.some(s => (s.role === 'needed' || s.role === 'flawed') &&
+            (reading === e.id || e.text.includes(s.role === 'flawed' ? s.form : s.evidence ?? s.form))));
+      // The optional writing mode can still use the conversation as a topic.
+      if (!observation && !openWritingEnabled) continue;
       const item = create('observation:' + e.seq, 'Learner line ' + e.seq);
-      item.observation = { seq: e.seq, line: e.text };
-      link(item, 'observation', e);
+      if (observation) item.observation = { seq: e.seq, line: e.text };
+      link(item, observation ? 'observation' : 'material', e);
       if (e.kind === 'chat') {
         item.material = { source: [e.context.topic, e.text].filter(Boolean).join(' · ') };
         link(item, 'material');

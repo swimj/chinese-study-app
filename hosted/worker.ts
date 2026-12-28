@@ -290,7 +290,7 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
         return;
       }
       const { retryAt, ...next } = storage.park!();
-      const deadline = Math.min(next.quietAt ?? Infinity, retryAt ?? Infinity);
+      const deadline = Math.min(next.quietAt ?? Infinity, retryAt ?? Infinity, app!.journal.nextNoticeAt() ?? Infinity);
       close();
       await scoped(pool, scope, async (db) => {
         const cleared = await db.query(

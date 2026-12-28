@@ -100,6 +100,7 @@ const unexpected: Record<StructuredField, string> = {
   retry: 'Only exercise feedback can decide whether to retry a typed recall',
   valid_alternative: 'Only exercise feedback can identify a valid alternative',
   ambiguous_cue: 'Only exercise feedback can identify an ambiguous cue',
+  points: 'Only a chat notice can identify practice points',
   notice: 'Only a notice can record what the learner\'s language shows',
   beats: 'Only teaching can return beats',
   contrastLesson: 'Only contrast teaching can return a paired comparison',

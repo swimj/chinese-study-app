@@ -1,3 +1,4 @@
+import { eventById } from './record.ts';
 import { consistentRead } from './journal-repository.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { openLocal } from './unit.ts';
@@ -210,6 +211,7 @@ function card(db: DatabaseSync, { reply, text, list }: Output, id: string) {
   const record = findCard(db, id);
   if (!record) return reply({ message: 'No recorded card or answer with that ID.' });
   const { exercise: c, attempt, pending, served, plan } = record;
+  const source = c.correction && eventById(db, c.correction.eventId);
   return reply({
     card: { id: c.id, kind: c.kind, prompt: text(c.prompt, 1600), hint: text(c.hint, 400),
       translation: text(c.translation, 400),
@@ -219,6 +221,7 @@ function card(db: DatabaseSync, { reply, text, list }: Output, id: string) {
       purpose: c.purpose, rationale: text(c.rationale ?? plan?.group.rationale, 200),
       writtenAt: text(record.writing.writtenAt) ?? 'not recorded', writerVersion: text(record.writing.writerVersion) ?? 'not recorded',
       selection: text(served?.reason), assignedAt: served?.at ?? null, displayedAt: served?.displayed ?? null,
+      ...(source?.kind === 'chat' && { chat: { threadId: text(source.ref), messageId: text(source.id), quick: !!source.context.quick } }),
       sourceKinds: list(sourceKinds(c, plan)) ?? null },
     answer: attempt || pending ? { id: attempt?.id ?? pending?.id, text: text(attempt?.answer ?? pending?.answer, 1200),
       outcome: attempt?.result.outcome, correct: attempt?.result.correct, feedback: text(attempt?.result.feedback, 1200),
