@@ -1,9 +1,9 @@
-import type { JournalStorage } from '../../journal-storage.ts';
+import type { JournalStorage } from '../storage/journal-storage.ts';
 import { openWritingEnabled } from './open-writing.ts';
 // The same evidence cutoff feeds background curation and the private preview.
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import { hasComparisons, topicPreferences } from './curation-storage.ts';
 import { openSnapshot } from './curation-local.ts';
 import { isAdmission, type AdmissionBody } from '../intake/admission.ts';
@@ -17,12 +17,12 @@ import { lookupOutcomes, lookupReviews } from '../intake/lookup-admission.ts';
 import { readingEvidence, type LookupEncounter } from '../reading/lookup-encounters.ts';
 import { requestsForCuration, type PracticeRequest } from './practice-requests.ts';
 import { practiceHistoryByForm } from './practice.ts';
-import { practiceContext } from '../../practice-storage.ts';
+import { practiceContext } from '../storage/practice-storage.ts';
 import { requireJournalCopy } from '../../private-report.ts';
 import { signalsFrom, type Signal } from './priority.ts';
 import { coolingReadForms, isCooling, readCheckCandidates, type ReadCheck } from './read-checks.ts';
 import { documentsFor } from '../reading/reading.ts';
-import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from '../../record.ts';
+import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from '../storage/record.ts';
 import type { ExternalTriage } from '../tutor/situations/external-triage.ts';
 import { learnerLines } from '../tutor/chat-notices.ts';
 import type { Notice } from '../tutor/situations/notice.ts';

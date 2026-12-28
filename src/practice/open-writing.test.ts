@@ -8,7 +8,7 @@ import { decisions, instructions } from './curation-report.ts';
 import { openJournal } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { awaitingPreparation, recordRequest } from './practice-requests.ts';
-import { appendEvent, events, upsertTarget } from '../../record.ts';
+import { appendEvent, events, upsertTarget } from '../storage/record.ts';
 import { newSession } from './session.ts';
 import { instructionsFor } from '../tutor/situations/index.ts';
 import { demo, fixture, idle, start } from '../../test/curation.ts';

@@ -2,14 +2,14 @@ import { contentPath, contentResponse } from './content.ts';
 import { practiceInterval } from './src/practice/practice-time.ts';
 import { displayInput } from './src/practice/teaching-events.ts';
 import { randomUUID } from 'node:crypto';
-import { openLocal } from './unit.ts';
+import { openLocal } from './src/storage/unit.ts';
 import { diagnostics } from './diagnostics.ts';
 import { createActivity } from './src/activity/activity.ts';
 import { ImportPreview } from './src/reading/import-validation.ts';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import { assetFor, operatorOnly } from './assets.ts';
-import type { JournalStorage } from './journal-storage.ts';
-import type { ImageStore } from './attachments.ts';
+import type { JournalStorage } from './src/storage/journal-storage.ts';
+import type { ImageStore } from './src/storage/attachments.ts';
 import { ImportError } from './src/reading/article.ts';
 import { ReadingConflict } from './src/reading/reading.ts';
 import { ZodError, type z } from 'zod';
@@ -26,7 +26,7 @@ import { readerWorkflow, ReaderRequestError } from './src/reading/reader-workflo
 import { lookupShownRequest } from './src/reading/reader-lookup-input.ts';
 import { feedbackRequest, readerLedger } from './src/reading/reader-ledger.ts';
 import { devNoteInput, devNotes } from './dev-notes.ts';
-import { AttachmentError, maxAttachmentBytes, readJpeg, saveJpeg } from './attachments.ts';
+import { AttachmentError, maxAttachmentBytes, readJpeg, saveJpeg } from './src/storage/attachments.ts';
 import { captureGuideRequest, guideCapture } from './src/intake/capture-guide.ts';
 
 export function createApplication(storage: JournalStorage, release: LanguageRelease,

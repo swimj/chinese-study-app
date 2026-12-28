@@ -9,7 +9,7 @@ import { lookupCandidates, lookupOutcomes, type LookupReview } from '../intake/l
 import { readCheckCandidates } from '../practice/read-checks.ts';
 import { readerLedger, type Decision } from './reader-ledger.ts';
 import type { TextLookupSource } from './reader-lookup-input.ts';
-import { createRecordTables } from '../../record.ts';
+import { createRecordTables } from '../storage/record.ts';
 
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'lookup-encounters-'));

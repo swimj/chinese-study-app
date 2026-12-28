@@ -1,4 +1,4 @@
-import type { Records } from '../../unit.ts';
+import type { Records } from '../../src/storage/unit.ts';
 
 // Conflict keys are application identities. Sequence is local to the
 // collection and carries display or evidence order, never a SQLite rowid.

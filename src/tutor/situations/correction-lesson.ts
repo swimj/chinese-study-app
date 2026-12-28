@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { citedSpan, recallsForm } from '../../practice/noticed-targets.ts';
-import type { NoticedWording } from '../../../record.ts';
+import type { NoticedWording } from '../../storage/record.ts';
 import type { Beat } from '../../practice/teaching.ts';
 import { cardExplanation, clozeEnglish, constructionBoundary, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 import { normalizedCue, clozeCue, recallCueError, repeatsRecall } from './recall.ts';

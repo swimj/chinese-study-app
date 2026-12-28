@@ -10,7 +10,7 @@ import { actionSchema, JournalConflict, openJournal } from '../../journal.ts';
 import { lookupRequest } from '../intake/lookup-admission.ts';
 import { catalogue } from './practice.ts';
 import { recordOldReminder } from '../../test/legacy-reminders.ts';
-import { events, judgments, targets } from '../../record.ts';
+import { events, judgments, targets } from '../storage/record.ts';
 import { situations } from '../tutor/situations/index.ts';
 import { demo, fixture, start } from '../../test/curation.ts';
 import { seedQueued } from '../../test/queued.ts';

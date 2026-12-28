@@ -1,8 +1,8 @@
-import type { JournalStorage } from '../../journal-storage.ts';
+import type { JournalStorage } from '../storage/journal-storage.ts';
 import { Agent, user } from '@openai/agents';
 import { z } from 'zod';
 import { agentRun, journalRunner } from '../activity/agent-activity.ts';
-import { attachmentIdSchema, fetchAttachment } from '../../attachments.ts';
+import { attachmentIdSchema, fetchAttachment } from '../storage/attachments.ts';
 import { captureFocusSchema, captureIntentSchema } from '../tutor/situations/capture.ts';
 import { TUTOR_MODEL } from '../tutor/tutor.ts';
 

@@ -17,7 +17,7 @@ opportunities, prepares cards and records decisions.
 - **Events** are immutable. They preserve the learner's words and what they
   responded to. Each **judgment** adds an interpretation with its source
   and version. Reruns preserve earlier judgments. Derive target state from this
-  [record](record.ts).
+  [record](src/storage/record.ts).
 - **Targets** identify words, expressions and constructions by exact written
   form. A target can have evidence for several senses. The
   [word catalog](src/reading/reader-catalog.ts) identifies readings and senses

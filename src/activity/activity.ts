@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import {
   activityHistory, associateSession, confirmLookup, finishSpan, initializeLedger, linkedSpan, linkSpan, lookupSpan,
   recordUsage, setOutcome, startSpan, type StoredSpan,

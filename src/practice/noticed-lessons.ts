@@ -1,7 +1,7 @@
 import { asPair, knowsPair, type Pair, type ContrastQuiz } from './contrast-lessons.ts';
 import type { CorrectionLesson } from '../tutor/situations/correction-lesson.ts';
 import type { Signal } from './priority.ts';
-import type { NoticedCorrection, RecordedEvent, Target } from '../../record.ts';
+import type { NoticedCorrection, RecordedEvent, Target } from '../storage/record.ts';
 import { RECALL_GAP } from './session.ts';
 
 /** The filled-in answer belongs to this cue; its target remains the reusable citation. */

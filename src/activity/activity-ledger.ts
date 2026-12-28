@@ -1,4 +1,4 @@
-import { type Store, type Unit, isUnit } from '../../unit.ts';
+import { type Store, type Unit, isUnit } from '../storage/unit.ts';
 import { initializeRecallShadows } from './recall-shadow-activity.ts';
 import { initializeReaderComparisons } from '../reading/reader-comparison-activity.ts';
 

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { z } from 'zod';
-import type { Profile } from './storage.ts';
+import type { Profile } from './src/storage/storage.ts';
 
 const run = promisify(execFile);
 const runningStatus = z.object({ BackendState: z.literal('Running'), Self: z.object({ DNSName: z.string() }) });

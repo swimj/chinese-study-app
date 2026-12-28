@@ -12,7 +12,7 @@ import { buildFixture } from '../../fixture.ts';
 import { importHosted, type HostedExport } from '../../hosted-import.ts';
 import { openJournal, readJournal, type QueuedCard } from '../../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
-import { appendEvent, eventById, events, judgments, skippedPracticeForms, upsertTarget } from '../../record.ts';
+import { appendEvent, eventById, events, judgments, skippedPracticeForms, upsertTarget } from '../storage/record.ts';
 import {
   AHEAD, cardsInPracticeDay, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
   newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, stale,

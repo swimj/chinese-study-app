@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { actionSchema, openJournal } from '../../journal.ts';
-import { saveAttachment } from '../../attachments.ts';
+import { saveAttachment } from '../storage/attachments.ts';
 import { demoTutor } from '../practice/practice.ts';
-import { events } from '../../record.ts';
+import { events } from '../storage/record.ts';
 import type { TurnContext } from './tutor.ts';
 
 const newChat = () => ({ id: randomUUID(), type: 'newThread' as const, quick: true as const, title: 'New chat' });

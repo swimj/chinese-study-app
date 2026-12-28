@@ -1,4 +1,4 @@
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import { activityStep } from '../activity/activity.ts';
 import { finishRecallShadowCall } from '../activity/recall-shadow-activity.ts';
 import {

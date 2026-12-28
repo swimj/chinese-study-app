@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import type { LookupEncounter } from '../reading/lookup-encounters.ts';
 import { readCheckCandidates } from './read-checks.ts';
-import { appendEvent, createRecordTables, upsertTarget } from '../../record.ts';
+import { appendEvent, createRecordTables, upsertTarget } from '../storage/record.ts';
 
 const at = '2026-11-11T15:00:00.000Z';
 const zone = 'America/New_York';

@@ -1,7 +1,7 @@
 import { openWritingEnabled } from './open-writing.ts';
 import { demoConditional, demoExternalTriage } from '../tutor/situations/external-triage.ts';
 import { demoCapture, requestsCaptureNote } from '../tutor/situations/capture.ts';
-import type { NoticedCorrection, RecordedEvent } from '../../record.ts';
+import type { NoticedCorrection, RecordedEvent } from '../storage/record.ts';
 import { choiceForms } from './contrast.ts';
 import { correctionForms } from './noticed-lessons.ts';
 import { demoIntake, demoStashGlosses, isDemoWord } from '../../word-intake-demo.ts';

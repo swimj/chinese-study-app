@@ -1,6 +1,6 @@
 import { writtenForm } from './contrast.ts';
 import type { Candidate } from './curation-pool.ts';
-import type { RecordedEvent } from '../../record.ts';
+import type { RecordedEvent } from '../storage/record.ts';
 
 export type Pair = [string, string];
 export type ContrastQuiz = {

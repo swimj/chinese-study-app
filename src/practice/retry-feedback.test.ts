@@ -11,7 +11,7 @@ import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { priorityReport } from '../../priority-report.ts';
 import { signalsFrom } from './priority.ts';
-import { appendEvent, eventById, events, judgments, upsertTarget } from '../../record.ts';
+import { appendEvent, eventById, events, judgments, upsertTarget } from '../storage/record.ts';
 import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 import { scriptedQueued, seedQueued } from '../../test/queued.ts';
 

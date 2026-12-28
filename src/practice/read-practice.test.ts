@@ -11,7 +11,7 @@ import { openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { lookupReviews } from '../intake/lookup-admission.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
-import { appendEvent, eventById, events, judgments } from '../../record.ts';
+import { appendEvent, eventById, events, judgments } from '../storage/record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 import { seedFinishedSession, seedQueued } from '../../test/queued.ts';

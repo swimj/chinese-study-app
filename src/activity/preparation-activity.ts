@@ -1,6 +1,6 @@
 // Read the selecting pass only on disclosure. Keep the private snapshot, plans,
 // learner submissions and judgments out of the activity response.
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import { assignments, assignmentEvents, hasComparisons, decisionPass, comparisonOutcome } from '../practice/curation-storage.ts';
 import type { ActivityRow } from './activity.ts';
 import { passDecisions, reviewTriggerLabel, tutorTriggers, type RecordedAttempt } from '../practice/curation-history.ts';

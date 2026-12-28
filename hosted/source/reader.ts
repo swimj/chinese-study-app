@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { discardOldPictures } from '../../legacy-pictures.ts';
+import { discardOldPictures } from '../../src/storage/legacy-pictures.ts';
 import { readingFinishes } from '../../src/reading/reading.ts';
 import { activeWithdrawals } from '../../src/intake/admission.ts';
 import { collectLookups } from '../../src/reading/lookup-encounters.ts';
 import { lookupOutcomes, lookupReviews, MIN_LOOKUPS } from '../../src/intake/lookup-admission.ts';
-import { readPracticeStorage } from '../../practice-storage.ts';
+import { readPracticeStorage } from '../../src/storage/practice-storage.ts';
 import { openLanguageRelease } from '../../src/reading/reader-language-release.ts';
-import { events, judgments, productionKinds, targets, type EventKind } from '../../record.ts';
+import { events, judgments, productionKinds, targets, type EventKind } from '../../src/storage/record.ts';
 import { openWork } from '../../src/practice/session.ts';
 import { checked, requireSource } from './errors.ts';
 import { checkLinks } from './links.ts';

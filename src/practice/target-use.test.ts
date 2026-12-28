@@ -5,7 +5,7 @@ import test from 'node:test';
 import { traceReport } from './curation-history.ts';
 import { decisions } from './curation-report.ts';
 import { diagnostics } from '../../diagnostics.ts';
-import { appendEvent, upsertTarget } from '../../record.ts';
+import { appendEvent, upsertTarget } from '../storage/record.ts';
 import { demo, fixture, idle, start } from '../../test/curation.ts';
 
 const form = '从外看';

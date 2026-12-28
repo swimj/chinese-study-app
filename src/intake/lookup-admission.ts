@@ -1,10 +1,10 @@
 // Admission judgments for reader encounters have no corresponding learner event.
-import { appendLookupAdmission, lookupAdmissions } from '../../evidence-storage.ts';
+import { appendLookupAdmission, lookupAdmissions } from '../storage/evidence-storage.ts';
 import { isDeepStrictEqual } from 'node:util';
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import { isAdmission, withEncounterEvidence, type AdmissionBody, type AdmissionDecision } from './admission.ts';
 import { distinctLookupSources, type LookupEncounter } from '../reading/lookup-encounters.ts';
-import { upsertTarget, type JudgmentRecord, type RecordedEvent, type Target } from '../../record.ts';
+import { upsertTarget, type JudgmentRecord, type RecordedEvent, type Target } from '../storage/record.ts';
 
 export const MIN_LOOKUPS = 2;
 export const LOOKUP_REVIEWS_PER_PASS = 3;

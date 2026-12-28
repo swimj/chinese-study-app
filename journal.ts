@@ -1,17 +1,17 @@
 import { threadSummary } from './content.ts';
 import { flaggedTeaching as flaggedIds } from './src/practice/teaching-events.ts';
-import type { JournalStorage } from './journal-storage.ts';
+import type { JournalStorage } from './src/storage/journal-storage.ts';
 import { creditPracticeTime, type PracticeCredit, type PracticeInterval } from './src/practice/practice-time.ts';
 import { openWritingEnabled } from './src/practice/open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Store } from './unit.ts';
-import * as repository from './journal-repository.ts';
-import { atomic, consistentRead, storedZone } from './journal-repository.ts';
+import type { Store } from './src/storage/unit.ts';
+import * as repository from './src/storage/journal-repository.ts';
+import { atomic, consistentRead, storedZone } from './src/storage/journal-repository.ts';
 export { storedZone };
 import { initializePractice, invalidatePractice, practiceContext, readPracticeStorage,
-  writePractice, type StorageSnapshot } from './practice-storage.ts';
+  writePractice, type StorageSnapshot } from './src/storage/practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, retireUnsupportedPractice, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
   type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './src/practice/curation-worker.ts';
 import { requested, scheduled, scheduledTarget, type Stock } from './src/practice/curation-supply.ts';
@@ -24,7 +24,7 @@ import { z } from 'zod';
 import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './src/practice/practice-selection.ts';
 import type { PracticeVisit } from './src/reading/reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './src/activity/activity.ts';
-import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
+import { AttachmentError, attachmentIdSchema, fetchAttachment } from './src/storage/attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './src/tutor/situations/capture.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './src/reading/import-validation.ts';
 import { extractArticle, ImportError } from './src/reading/article.ts';
@@ -84,7 +84,7 @@ import {
   admittedWithLookups, retiredAdmissionForms, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
   storeLookupReview, type LookupOutcome, type LookupReview,
 } from './src/intake/lookup-admission.ts';
-import { discardOldPictures } from './legacy-pictures.ts';
+import { discardOldPictures } from './src/storage/legacy-pictures.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './src/practice/noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './src/tutor/situations/correction-lesson.ts';
 import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './src/practice/noticed-targets.ts';
@@ -95,7 +95,7 @@ import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type Rec
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
-} from './record.ts';
+} from './src/storage/record.ts';
 import { asPair, contrastEncounter, knowsPair, type ContrastQuiz, type Pair } from './src/practice/contrast-lessons.ts';
 import { choiceForms, contrastHistory, writtenForm, type ComparisonRecall, type Contrasts } from './src/practice/contrast.ts';
 import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './src/practice/priority.ts';

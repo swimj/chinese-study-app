@@ -8,7 +8,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GRADUATION_VERSION } from './src/practice/lifecycle.ts';
 import { priorityReport } from './priority-report.ts';
-import { addJudgment, appendEvent, createRecordTables, nextUnjudged, upsertTarget } from './record.ts';
+import { addJudgment, appendEvent, createRecordTables, nextUnjudged, upsertTarget } from './src/storage/record.ts';
 
 function reportFixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'journal-priority-'));

@@ -10,7 +10,7 @@ import test, { type TestContext } from 'node:test';
 import { answerEvidenceReport } from '../../answer-evidence-report.ts';
 import { openJournal } from '../../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { eventById, events, judgments } from '../../record.ts';
+import { eventById, events, judgments } from '../storage/record.ts';
 import { validateTurn } from '../tutor/situations/index.ts';
 import type { TurnContext } from '../tutor/tutor.ts';
 import { seedFinishedSession, scriptedQueued, seedQueued } from '../../test/queued.ts';

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import type { learningMomentSchema } from './src/tutor/external-learning-moment.ts';
 import type { openJournal } from './journal.ts';
-import { maxAttachmentBytes } from './attachments.ts';
+import { maxAttachmentBytes } from './src/storage/attachments.ts';
 import { seedCatalogue } from './test/queued.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 

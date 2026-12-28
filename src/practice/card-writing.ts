@@ -1,4 +1,4 @@
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 import { successfulCalls, callbackSource, retryJudgment } from './curation-storage.ts';
 import type { RecordedAttempt } from './curation-history.ts';
 import type { QueuedCard } from '../../journal.ts';

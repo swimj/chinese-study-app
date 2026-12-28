@@ -5,7 +5,7 @@ import type { Store } from './unit.ts';
 import { skipsSince, unjudgedEvents, noticeTimesSince, targetByForm, saveTarget } from './evidence-storage.ts';
 export { createRecordTables, hasRecord, appendEvent, addJudgment, eventById, recentExternalMoments,
   recentRefreshSentences, events, judgments, targets, targetByForm, meta, setMeta, unflagged } from './evidence-storage.ts';
-import { learningDay, practiceDay } from './src/practice/day.ts';
+import { learningDay, practiceDay } from '../practice/day.ts';
 
 /**
  * Kinds of journal activity. Production kinds carry the learner's own language.

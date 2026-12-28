@@ -1,8 +1,8 @@
 // A notice can describe the same slip twice: the expression the learner used
 // and the construction that would express their meaning. Attribute targets to
 // the particular words the notice identifies, including in multi-line reflections.
-import type { Store } from '../../unit.ts';
-import { targetByForm, upsertTarget, type NoticedCorrection, type RecordedEvent } from '../../record.ts';
+import type { Store } from '../storage/unit.ts';
+import { targetByForm, upsertTarget, type NoticedCorrection, type RecordedEvent } from '../storage/record.ts';
 import type { Notice } from '../tutor/situations/notice.ts';
 
 type Slip = { line: string; flawedForm: string };

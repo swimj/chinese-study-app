@@ -272,7 +272,7 @@ test('failed and interrupted chat streams close their attempt, preserving any te
 for (const failure of ['schema-invalid', 'unreadable', 'incomplete']) {
   test('practice preparation through the SDK handles ' + failure + ' output', async t => {
     const { openJournal } = await import('../../journal.ts');
-    const { upsertTarget } = await import('../../record.ts');
+    const { upsertTarget } = await import('../storage/record.ts');
     const { demoCuration } = await import('../../demo-curation.ts');
     const root = mkdtempSync(join(tmpdir(), 'journal-sdk-repair-'));
     const path = join(root, 'fixture.sqlite');

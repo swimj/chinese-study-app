@@ -5,7 +5,7 @@ import { materialPrompt } from '../tutor/situations/practice.ts';
 import test from 'node:test';
 import { demoCuration } from '../../demo-curation.ts';
 import { demoTutor } from './practice.ts';
-import { appendEvent } from '../../record.ts';
+import { appendEvent } from '../storage/record.ts';
 import { situations } from '../tutor/situations/index.ts';
 import { demo, fixture, idle, start } from '../../test/curation.ts';
 

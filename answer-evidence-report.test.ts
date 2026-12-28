@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows } from './src/activity/recall-shadow-activity.ts';
-import { addJudgment, appendEvent, createRecordTables } from './record.ts';
+import { addJudgment, appendEvent, createRecordTables } from './src/storage/record.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
 const run = (path: string, ...args: string[]) => execFileSync('npm', ['run', '--silent', 'journal:answer-evidence', '--', ...args], {

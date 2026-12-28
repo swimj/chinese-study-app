@@ -2,7 +2,7 @@
 // journal or a copy as personal data.
 import { DatabaseSync } from 'node:sqlite';
 import { hasRecallShadows, recallShadowTrace } from './src/activity/recall-shadow-activity.ts';
-import { hasRecord } from './record.ts';
+import { hasRecord } from './src/storage/record.ts';
 import type { RetryJudgment } from './src/tutor/situations/feedback.ts';
 
 type RetryChoice = RetryJudgment['choice'];

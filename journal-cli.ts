@@ -13,7 +13,7 @@ import { openReaderCatalog } from './src/reading/reader-catalog.ts';
 import { openLanguageRelease } from './src/reading/reader-language-release.ts';
 import { readerLedger } from './src/reading/reader-ledger.ts';
 import { buildFixture } from './fixture.ts';
-import { backupDir, copyDatabase, copyPath, fixturePath, isPrimaryCheckout, journalHome, livePath, snapshot } from './storage.ts';
+import { backupDir, copyDatabase, copyPath, fixturePath, isPrimaryCheckout, journalHome, livePath, snapshot } from './src/storage/storage.ts';
 
 const checkout = dirname(fileURLToPath(import.meta.url));
 const [command, ...args] = process.argv.slice(2);

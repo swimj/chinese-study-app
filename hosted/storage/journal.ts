@@ -1,6 +1,6 @@
 import { initial, type State } from '../../journal.ts';
-import { discardOldPictures } from '../../legacy-pictures.ts';
-import { Unit, type Records } from '../../unit.ts';
+import { discardOldPictures } from '../../src/storage/legacy-pictures.ts';
+import { Unit, type Records } from '../../src/storage/unit.ts';
 import { evidence } from './relations.ts';
 
 export const recordNames = Object.keys(evidence) as (keyof typeof evidence)[];

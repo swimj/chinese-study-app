@@ -8,7 +8,7 @@ import test from 'node:test';
 import { createActivity } from './src/activity/activity.ts';
 import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
-import { upsertTarget } from './record.ts';
+import { upsertTarget } from './src/storage/record.ts';
 import { seedFinishedSession, seedCatalogue, seedQueued } from './test/queued.ts';
 import type { TurnContext } from './src/tutor/tutor.ts';
 const demo = {

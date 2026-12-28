@@ -5,18 +5,18 @@ import { choiceForms, writtenForm } from './contrast.ts';
 import type { Candidate } from './curation-pool.ts';
 import { practiceDisplays, preparationHistory, servingDecisions } from './curation-storage.ts';
 import type { Plan } from './curation-worker.ts';
-import { deckForDisplay } from '../../evidence-storage.ts';
+import { deckForDisplay } from '../storage/evidence-storage.ts';
 import { correctionNotice } from '../tutor/external-triage.ts';
 import type { ReadingSense } from '../reading/lookup-encounters.ts';
 import { correctionForms } from './noticed-lessons.ts';
 import { attributedSlips } from './noticed-targets.ts';
 import { catalogue } from './practice.ts';
-import { hasPracticeSlice, readAttempts } from '../../practice-storage.ts';
+import { hasPracticeSlice, readAttempts } from '../storage/practice-storage.ts';
 import type { Signal } from './priority.ts';
-import type { NoticedCorrection, RecordedEvent } from '../../record.ts';
+import type { NoticedCorrection, RecordedEvent } from '../storage/record.ts';
 import type { ExternalTriage } from '../tutor/situations/external-triage.ts';
 import type { Notice } from '../tutor/situations/notice.ts';
-import type { Store } from '../../unit.ts';
+import type { Store } from '../storage/unit.ts';
 
 export type Eligibility = {
   open: boolean;

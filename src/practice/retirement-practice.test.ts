@@ -11,7 +11,7 @@ import { rejudgeAdmissions } from '../../admission-rerun.ts';
 import { openJournal, removablePracticeForms } from '../../journal.ts';
 import { catalogue, demoFriend, demoTutor, practiceHistoryByForm } from './practice.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
-import { addJudgment, appendEvent, events, judgments, upsertTarget } from '../../record.ts';
+import { addJudgment, appendEvent, events, judgments, upsertTarget } from '../storage/record.ts';
 import { seedFinishedSession, seedCatalogue, seedQueued } from '../../test/queued.ts';
 import { newSession } from './session.ts';
 import type { TurnContext, TutorResult } from '../tutor/tutor.ts';

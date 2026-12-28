@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Unit } from '../../unit.ts';
+import type { Unit } from '../storage/unit.ts';
 import type { ReadingDocument, WebReading } from './reading.ts';
 
 export type Verdict = 'reading' | 'verification' | 'access' | 'unavailable' | 'uncertain';
