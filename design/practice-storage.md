@@ -1,6 +1,6 @@
 # Carving the journal by surface
 
-A reading bookmark can commit while a practice answer is being graded. Each action checks the revision of the state it changes. The local journal uses one SQLite database in WAL mode, so an action that touches two surfaces can commit them together. The [hosted service](hosted-service.md) uses PostgreSQL.
+A reading bookmark can commit while a practice answer is being graded. Each action checks the revision of the state it changes. The [hosted service](hosted-service.md) uses PostgreSQL. The diagram below shows how the development fixture uses one SQLite database in WAL mode so an action that touches two surfaces can commit them together.
 
 ![Two revisions in one SQLite database, showing table ownership and the two API revision keys.](practice-storage-model.svg)
 

@@ -1,12 +1,19 @@
 # Working on the Mandarin Journal
 
 Learners save things they read, hear or want to say in Mandarin. An AI tutor answers
-questions and picks what to practise later. Justin uses the [hosted Journal](hosted/README.md)
-daily. The local SQLite version shares its screens and learning rules.
+questions and picks what to practise later.
+
+**Hosted is the product.** Justin and invited learners use the hosted Journal.
+Design, prioritize and describe work for it. The local SQLite version is for
+development and tests with made-up data. Keep it working for that, but don't
+add features, polish or migration steps for using it as a personal journal.
+Leave it out of briefs and PRs unless the change affects it. It will probably
+be removed later.
 
 ## Run and test
 
-**Use this checkout's fixture. Never open Justin's live journal from an agent worktree.**
+**Use this checkout's fixture. Never open Justin's old local journal or
+his hosted Journal from an agent worktree.**
 Run from the repository root with Node 24.13 or newer and Python 3.
 
 ```sh

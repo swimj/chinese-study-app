@@ -1,26 +1,66 @@
-# Journal runbook
+# Local development and diagnosis
 
-How to keep one real journal growing across updates while agents work on
-branches. The Mac mini can serve the live journal locally and to authorized
-devices on its tailnet. For hosted study see the [Railway Journal](hosted/README.md).
+Justin and invited learners use the [hosted Journal](hosted/README.md) on
+Railway with PostgreSQL. For deployment, accounts and production operations,
+use the [hosted runbook](hosted/RUNBOOK.md). Develop, test and diagnose
+Journal behavior locally on a SQLite fixture with made-up data.
 
 ## Where journals live
 
-| Journal | Path | Who opens it | Command |
-| --- | --- | --- | --- |
-| **Live**: Justin's real journal | `~/Library/Application Support/Mandarin Journal/live.sqlite` | Only the primary checkout, which tracks `main` | `npm run start:live` (port 4317) |
-| **Live backups** | `…/Mandarin Journal/backups/live-<time>.sqlite` | Written automatically every time the live journal opens. The newest 30 are kept. | `npm run journal:backup` |
-| **Fixture**: a realistic demo week | `<checkout>/.local/fixture.sqlite` | Every checkout by default, including agent worktrees | `npm start` (port 4320) |
-| **Copy**: a snapshot of the live journal | `<checkout>/.local/live-copy.sqlite` | A branch checkout that needs real data | `npm run journal:copy-live`, then `npm run start:copy` (port 4319) |
+From the repository root, follow the [setup prerequisites](README.md#run)
+and start this checkout’s fixture with the offline tutor.
 
-The live journal lives outside every checkout, so merging a PR, removing a
-worktree or rebooting can't delete it. Preserve any [Singapore experiment](experiments/README.md)
-results you need from `.local/experiments/` before removing a checkout.
-`npm run journal:where` prints every path for the current checkout.
-On Linux the journal home is `$XDG_DATA_HOME/mandarin-journal`.
-`JOURNAL_HOME` overrides it.
+```sh
+npm ci
+python3 language-assets/tools/fetch_release.py v1
+JOURNAL_PROFILE=fixture JOURNAL_DB= JOURNAL_DEMO=1 npm start
+```
 
-Before pulling the move, finish and fetch any experiment at its original Git
+Check the startup line for `fixture`, `.local/fixture.sqlite` in this checkout
+and the demo tutor. Open the printed address (normally `http://127.0.0.1:4320`).
+Run the [checks](README.md#checks) in another terminal.
+
+### Agents and branches
+
+On first start the offline tutor replays a week with two conversations and
+reflections, a queued practice request, five words (including 屠龙之技), reading
+progress with margin notes, seven lookups (including 一群 for a read check)
+and practice in progress. **`npm run journal:fixture` replaces this fixture**
+if you need to rebuild it after a change.
+
+Use `JOURNAL_PORT` when several checkouts run at once. `JOURNAL_DB=<path>`
+selects a custom database even when a profile is set. For a separate snapshot,
+use an independent copy of a stopped fixture with its [matching files](#select-install-or-roll-back-a-language-release).
+
+`npm run journal:where` prints the paths for this checkout. Examples with
+`--copy` or `JOURNAL_PROFILE=copy` expect `.local/live-copy.sqlite`. For tests,
+put a snapshot of the fixture at that path in a clean checkout. Don’t
+overwrite existing files or use personal data for tests.
+
+**Agents must never open or copy Justin’s old local journal.** Use only
+made-up data. Keep personal copies, screenshots and reports private. Never
+commit them or paste them into issues. The [operator recovery steps](#local-fallback)
+explain the `live` and `copy` profiles.
+
+### Test with model calls
+
+Plain `npm start` defaults to the fixture and reads only `.env`.
+[Tutor mode](README.md#run) determines whether it calls models. `start:live`,
+`start:copy` and model-backed CLI commands read the ignored `.env.keys`
+first, then `.env` for overrides. Exported variables take priority.
+
+The server checks [Daily mix supply](#trace-practice-curation) on startup.
+It can call a review writer even with full supply. Low supply or a waiting request can also trigger a background comparison.
+In live tutor mode this can send private journal evidence
+to the tutor and incur comparison and preparation charges before anyone opens
+Practice. Use `JOURNAL_DEMO=1 npm start` for a scripted comparison on the fixture.
+
+### Update an older checkout
+
+Preserve any [Singapore experiment](experiments/README.md) results you need
+from `.local/experiments/` before removing a checkout.
+
+If the Journal package is still in a subdirectory, finish and fetch any experiment at its original Git
 revision and stop local Journal processes. From a clean primary checkout on
 `main`, run `git pull --ff-only && bash ops/move-journal.sh OLD_DIRECTORY`,
 substituting the previous Journal folder relative to the repository root.
@@ -29,53 +69,6 @@ The [move script](ops/move-journal.sh) checks for conflicts before moving
 checks dependencies and verifies the dictionary and TypeScript. Preserve
 conflicting files privately before retrying. Leave the retired app’s `data/`
 alone.
-
-## Run the real journal from main
-
-After a [hosted switch](hosted/IMPORT.md#switch-to-hosted-study), leave the
-local journal stopped, including after merges. To deliberately return to
-the stopped journal, suspend hosted use first. From the original prepared
-primary checkout, `npm run start:live:journal` starts the local server
-without the paired ChatGPT tunnel. It can write to the original files
-and call models on startup. Later hosted study stays on the service.
-
-Keep provider keys for live and copy runs in the ignored `.env.keys` at the
-repository root. Transfer only the Journal settings you need.
-`start:live`, `start:copy` and the model-backed CLI commands read `.env.keys`
-first, then `.env` for overrides. Plain `npm start` reads only `.env`.
-Exported environment variables take priority over both files.
-
-Before the first generated-mode start on an existing journal, [back up its database and sidecars](#select-install-or-roll-back-a-language-release).
-
-```sh
-cd ~/dev/chinese-study-app
-git switch main && git pull
-npm ci
-python3 language-assets/tools/fetch_release.py v1
-npm run start:live
-```
-
-Without a key the live journal opens with the offline demo
-tutor. The startup line names the journal, the tutor mode, the path and the
-snapshot it just took.
-
-The server checks [Daily mix supply](#trace-practice-curation) on startup.
-It can call a review writer even with full supply. Low supply or a waiting request can also trigger a background comparison.
-In live tutor mode this can send private journal evidence
-to the tutor and incur comparison and preparation charges before anyone opens
-Practice. Use `JOURNAL_DEMO=1 npm start` for a scripted comparison on the fixture.
-
-**After a merge:** stop the server, pull, run `npm ci`, and start it again.
-The snapshot taken at startup is the restore point from just before the new
-code opened the journal. Older journal shapes are upgraded when they are
-opened. The journal uses SQLite write-ahead logging (WAL). The backup and
-copy-live commands use SQLite’s backup API, which includes committed changes
-still in the WAL. Each command produces a standalone database file. For
-screenshots, keep the [attachment directory](#back-up-screenshots) alongside
-the database backup.
-
-The live journal refuses to open from a worktree. `JOURNAL_ALLOW_LIVE=1`
-overrides that refusal. Use it only on purpose, and never from an agent.
 
 ## Switch contextual lookups or casual chat
 
@@ -98,8 +91,8 @@ check the model on a new **Contextual lookup** or **Conversation partner** call.
 ## Back up screenshots
 
 Screenshot captures reference JPEGs in a directory beside the database.
-For `live.sqlite` the directory is `live.sqlite.attachments/`. The startup
-snapshot, `journal:backup` and `journal:copy-live` copy SQLite alone.
+For the fixture this is `.local/fixture.sqlite.attachments/`. The `live`
+profile’s startup snapshot, `journal:backup` and `journal:copy-live` copy SQLite alone.
 For a complete backup, stop the journal and copy the attachment directory
 alongside the database and its [other sidecars](#select-install-or-roll-back-a-language-release).
 Keep these files private. A branch copy that needs its screenshots opens them
@@ -186,9 +179,12 @@ starts no server, job or model and makes no PostgreSQL connection.
 
 ## Collect developer notes
 
-Developer mode is off by default. Enabling it lets **anyone who can reach the journal** read and write feedback and screenshots. Use it only on a trusted network. The snapshot can include private conversations and the image can show unfinished answers or drafts.
+On the hosted Journal, only the [operator](hosted/RUNBOOK.md#create-or-suspend-an-account)
+can use developer notes, and only for their own account.
 
-From the journal directory, start the fixture with `JOURNAL_DEV_NOTES=1 npm start`. For the live journal, set `JOURNAL_DEV_NOTES=1` in this directory’s ignored `.env` and follow the [normal startup procedure](#run-the-real-journal-from-main) in the primary checkout. Reload open tabs. Unset the flag, restart and reload to disable the UI and routes. Existing notes and images stay on disk.
+On the fixture, developer mode is off by default. Enabling it lets **anyone who can reach the journal** read and write feedback and screenshots. Use it only on a trusted network. The snapshot can include private conversations and the image can show unfinished answers or drafts.
+
+From the journal directory, start the fixture with `JOURNAL_DEV_NOTES=1 npm start`. Reload open tabs. Unset the flag, restart and reload to disable the UI and routes. Existing notes and images stay on disk.
 
 On screens wider than 760 pixels, click **Dev** on the left or press **Ctrl+Shift+Y**. Opening the editor records the room, time, viewport, revisions, current card and step or reading and paragraph when available, and up to six recent visible turns of up to 400 characters each. The browser also tries to draw the page as a JPEG. This works over HTTP without screen capture permissions. Layout and fonts can differ from the page.
 
@@ -204,7 +200,11 @@ Hiding or closing the page also makes a best-effort send of queued text and cont
 
 Run the pull manually where `sm` is installed and the `csa` instance is configured. **Each new note goes to the chief’s inbox**, including its text and session context. Changing `--to` only changes the local files. Use `node --test src/server/dev-notes.test.ts` to exercise the flow with a fake inbox instead of submitting fixture notes.
 
-From the journal directory on the Mini, with developer mode enabled on the live server, run the following. From another machine, substitute the journal base URL you use in the browser.
+From the repository root on the Mini, use the exact base URL of the local
+server with developer mode enabled. The example uses port 4317.
+For the default fixture substitute port 4320. The [pull script](pull-dev-notes.ts)
+can’t authenticate to the hosted Journal. Starting a local server won’t
+retrieve hosted notes.
 
 ```sh
 npm run pull-dev-notes -- --from http://127.0.0.1:4317
@@ -224,35 +224,9 @@ Keep using the same journal URL and pull from one machine at a time. The cursor 
 
 `GET /api/dev-notes?after=<cursor>` returns up to 100 `notes` in ascending ID order and a `nextCursor`. The editor uploads a JPEG of at most 1 MiB to `POST /api/dev-notes/screenshots` and saves the note through `POST /api/dev-notes`. The editor sends a stable `clientId` and the browser’s UTC save time as `createdAt`. Replays return the same numeric ID. Notes saved before this upgrade keep their original IDs and times. The pull resolves an optional `attachmentId` at `GET /api/dev-notes/screenshots/<attachmentId>`. If the image is missing after a restore, the hand-in still includes the text and context.
 
-SQLite backups include the separate `dev_notes` table. They omit the adjacent `<journal>.dev-notes/` directory, for example `live.sqlite.dev-notes/`. Copy that folder separately if you need the images. Learner screenshots stay in `<journal>.attachments/`.
+SQLite backups include the separate `dev_notes` table. They omit the adjacent `<journal>.dev-notes/` directory, for example `fixture.sqlite.dev-notes/`. Copy that folder separately if you need the images. Learner screenshots stay in `<journal>.attachments/`.
 
-## Open the live journal over Tailscale
-
-On the Mac mini, configure private HTTPS forwarding once and bookmark the URL
-Tailscale prints on your laptop.
-
-```sh
-tailscale serve --bg http://127.0.0.1:4317
-```
-
-`npm run start:live` automatically discovers the Mac mini's full MagicDNS name
-at startup. The journal listens on loopback and accepts the discovered HTTPS
-origin alongside loopback HTTP. For ordinary browser requests the
-[server](src/server/application.ts) checks the exact Host and matches any supplied
-Origin to it. Forwarded headers cannot select the allowed origin.
-The app has no separate login, so use your
-tailnet access policy to limit the Serve endpoint to authorized devices or
-users. Use private [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
-for the journal.
-
-If `tailscale` is outside your startup PATH, put an absolute
-`JOURNAL_TAILSCALE_BIN` path in the ignored `.env` at the repository root. On this Mac
-with Homebrew, that can be `JOURNAL_TAILSCALE_BIN=/opt/homebrew/bin/tailscale`.
-If discovery fails, startup reports loopback-only access. Check Tailscale and
-restart the journal to discover its name again. Copy and fixture profiles use
-loopback only.
-
-### Measure practice traffic
+## Measure practice traffic
 
 Start a fixture server with wire logging enabled. Use a free port. The optional
 offline tutor delay keeps reveal feedback pending long enough to observe several polls.
@@ -275,16 +249,41 @@ A regular start leaves wire logging off.
 
 ## Bring a learning moment from ChatGPT
 
-**After moving to hosted study**, [connect the Mini to the hosted Journal](hosted/RUNBOOK.md#connect-chatgpt-from-the-mini).
-Leave the local server and its paired tunnel stopped. The steps below are
-for a local destination.
+[Connect the Mini to the hosted Journal](hosted/RUNBOOK.md#connect-chatgpt-from-the-mini)
+for study. Leave the local server and its paired tunnel stopped.
 
-The Mac mini’s tunnel client launches the journal’s MCP server over stdio.
-Its single tool, `save_learning_moment`, writes to the running journal on
-`127.0.0.1`. The launcher targets port 4320 by default. Check the journal’s
-profile, database path and port on its startup line before connecting ChatGPT.
+<a id="connect-the-live-journal-if-justin-chooses"></a>
+
+### Save the ChatGPT tunnel credentials
+
+On the Mini, run this once from the prepared primary checkout. Saving the
+credentials doesn’t start a server.
+
+```sh
+cd ~/dev/chinese-study-app
+npm run journal:configure-tunnel
+```
+
+Use a terminal on the Mini or an interactive SSH session.
+Paste the existing tunnel ID, press Return, then paste its runtime key
+(Tunnels Read and Use) and press Return. Both prompts hide input.
+The command writes an owner-only file at
+`~/.config/mandarin-journal/tutor-tunnel.credentials` (under
+`XDG_CONFIG_HOME` when set). With this file present, `npm run start:live`
+would start a paired local tunnel. Ctrl-C stops both processes.
+Rerun the setup command to rotate credentials. The launcher finds
+`tunnel-client` on `PATH` or in `~/.local/bin`. To use another executable,
+export `JOURNAL_TUNNEL_CLIENT_BIN` in the launching shell.
+
+For hosted saves, [continue with the hosted connection token](hosted/RUNBOOK.md#connect-chatgpt-from-the-mini).
+Run only one client per tunnel ID.
 
 ### Start on the fixture
+
+For a test with made-up data, use a tunnel that won’t receive hosted saves.
+The Mini’s tunnel client launches the Journal’s MCP server over stdio.
+Its single tool, `save_learning_moment`, writes to the fixture on
+`127.0.0.1`, port 4320 by default. Verify the destination before connecting.
 
 1. On the Mini, open the root of the checkout you want to
    test. Install dependencies and start the offline fixture with the bundled
@@ -390,61 +389,15 @@ For a repeatable check without a tunnel, run
 `node --test src/tutor/external-triage.test.ts src/tutor/external-triage-situation.test.ts src/tutor/external-triage-ui.test.mjs`
 in the journal directory. These checks use disposable fixtures.
 
-### Connect the live journal if Justin chooses
-
-After verifying the fixture, Justin can stop the fixture tunnel client and
-enable the existing private plugin for the live journal. On the Mini, run
-this once from the [primary checkout on `main`](#run-the-real-journal-from-main).
-
-```sh
-cd ~/dev/chinese-study-app
-npm run journal:configure-tunnel
-```
-
-Use a terminal on the Mini or an interactive SSH session.
-Paste the existing tunnel ID, press Return, then paste its runtime key
-(Tunnels Read and Use) and press Return. Both prompts hide input.
-The command writes an owner-only file at
-`~/.config/mandarin-journal/tutor-tunnel.credentials` (under
-`XDG_CONFIG_HOME` when set). Its presence opts live starts into the tunnel.
-Rerun the setup command to rotate credentials. The launcher finds
-`tunnel-client` on `PATH` or in `~/.local/bin`. To use another executable,
-export `JOURNAL_TUNNEL_CLIENT_BIN` in the launching shell.
-
-Stop the previous journal and any standalone client for this tunnel, then
-run **`npm run start:live`**. Once that command’s live journal has bound its
-port, the launcher starts the tunnel in the same checkout with that port.
-The terminal shows tunnel setup errors and connection changes. Routine
-client logs are discarded.
-With the Mini’s v0.0.22 client, `Journal ready · ChatGPT connected` means the
-client has successfully polled OpenAI. The installed plugin now sends its
-saves to the real journal. Older clients without control-plane health
-report `connection unverified`. Local study stays available if the tunnel
-fails. Ctrl-C stops the pair. A journal exit also stops its tunnel.
-Use the same command after an upgrade.
-
-For maintenance, `npm run start:live:journal` runs just the live journal.
-After checking its startup line, run
-`JOURNAL_PORT=4317 npm run journal:tutor-tunnel -- --configured` in a second
-terminal to see the client's diagnostics with the saved credentials. The
-fixture procedure above continues to prompt for credentials. To disable
-automatic startup, stop the pair and move the credentials file out of its
-configured location before the next start.
-
 ## Send a reading from Chrome
 
 Pair one Journal per Chrome profile. Choose the destination before entering
 the token. It determines which learner receives each import, even if a
 different account is signed in.
 
-- **Hosted Journal.** Use the HTTPS address where you sign in and a separate
-  [article import token](hosted/RUNBOOK.md#connect-chrome) for your learner.
-  A ChatGPT connection cannot import readings.
-- **Local Journal.** Use the mini’s [Tailscale Serve address](#open-the-live-journal-over-tailscale).
-  On the mini, generate a token privately with `openssl rand -hex 32` and set
-  `JOURNAL_EXTENSION_TOKEN` in the ignored `.env`.
-  Restart the local Journal from the primary checkout. Replace or remove
-  the variable and restart to rotate or disable the token.
+Use the HTTPS address where you sign in and a separate
+[article import token](hosted/RUNBOOK.md#connect-chrome) for your learner.
+A ChatGPT connection cannot import readings.
 
 1. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**
    and select the [extension directory](extension/). For an existing install,
@@ -474,31 +427,7 @@ the destination in **Settings**, paste the replacement token and choose
 **Disconnect.** Choose **Disconnect** in **Settings** to forget the token
 and remove Chrome’s access to that address. To stop use of the credential
 elsewhere, also [revoke the hosted connection](hosted/RUNBOOK.md#connect-chrome)
-or disable the local token. Saved readings remain in the Journal.
-
-## Opening an older journal
-
-On first open, the Journal removes automatic pictures (including ones kept
-on the board), their deletion markers, decisions, jobs and the Pictures
-setting. Reload any open tabs. Learner attachments, the time zone and past
-model activity stay in place. The sealed-copy checker never writes this
-change back to its source.
-
-## Agents and branches
-
-- **Default:** [Fetch v1](#fetch-the-language-assets) in the branch’s checkout, then run `npm start`. On first start it builds
-  the fixture by replaying a short week through the offline tutor, so the
-  fixture always matches the branch's code. That week is two conversations with
-  reflections, a queued practice request, five words (including 屠龙之技), reading progress with margin notes, seven lookups (including 一群 for a read check), and practice in progress. `npm run journal:fixture` rebuilds it
-  after it has been changed or after the journal shape changes.
-- **Against real data:** `npm run journal:copy-live` makes a consistent copy
-  of the live journal and leaves the original untouched; it is safe while the
-  live server runs. Then run `npm run start:copy`. Everything written there
-  stays in the copy. To refresh the copy, pass `--force`.
-- Set `JOURNAL_PORT` when several checkouts run at once. `JOURNAL_DB=<path>`
-  opens an arbitrary file for one-off investigations.
-- Treat copies as personal data. Don't commit them or paste them into issues,
-  and delete them when the branch is done (`rm .local/live-copy.sqlite`).
+for that token. Saved readings remain in the Journal.
 
 ## Check daily practice
 
@@ -670,7 +599,7 @@ node journal-cli.ts trace --session latest --json
   snapshot can contain many more candidates than the model saw.
   [Record map](design/practice-curation.md#following-a-decision-back-from-practice)
 - Set `JOURNAL_PROFILE=copy` or `JOURNAL_DB` to inspect another copy.
-  The reports refuse the live journal. Keep both text and JSON private.
+  The reports refuse the `live` database. Keep both text and JSON private.
   For retained reviews use a private directory outside the repository and
   `umask 077` before redirecting output.
 
@@ -722,12 +651,12 @@ from encounters, tutor replies, corrections and lookup sentences. Run it only
 on a copy suitable for sending to the tutor. The request can take several
 minutes. No language release or journal server is required.
 
-Use a closed, standalone SQLite snapshot. The [copy procedure](#agents-and-branches)
-produces one. For a different snapshot set `JOURNAL_DB` to its path. Include
+Use a closed, standalone SQLite snapshot. Start with the [fixture](#agents-and-branches)
+after a clean shutdown. For a different snapshot set `JOURNAL_DB` to its path. Include
 its matching `<snapshot>.lookups/` directory for lookup evidence. The ordinary
 SQLite copy omits it. The report warns when it is missing and cannot verify
 admissions that depend on it. Follow the [sidecar backup procedure](#select-install-or-roll-back-a-language-release)
-for a matched set. Use independent files. The command refuses the live database,
+for a matched set. Use independent files. The command refuses the `live` database,
 linked inputs and snapshots with a nonempty WAL or rollback journal.
 
 The summary gives group counts, selected IDs in order, objectives and
@@ -763,10 +692,14 @@ or serving decisions.
 
 From the journal directory, preview how the current tutor judges deliberate
 saves, older words, asks with reading evidence, and up to three eligible
-lookup candidates. The default journal is the checkout’s fixture. For a
-snapshot of real saves, use the copy workflow above. A review reads the
-selected database’s sibling `.lookups/` directory if present. The standard
-SQLite copy alone contains the saved words and earlier judgments.
+lookup candidates. The default journal is the checkout’s fixture. Use
+`npm run journal:rejudge -- --demo` for a scripted fixture run.
+
+The following preview makes fresh model calls against an existing [copy](#agents-and-branches)
+using the same environment files as `start:copy`. It can send private journal
+material to the model. A review reads the selected database’s sibling
+`.lookups/` directory if present. The standard SQLite copy alone contains
+the saved words and earlier judgments.
 
 ```sh
 npm run journal:rejudge -- --copy
@@ -775,9 +708,7 @@ npm run journal:rejudge -- --copy
 Both the preview and the apply report list forms gaining or losing admission
 and identify those leaving practice with recorded practice history. For each
 lookup candidate the report prints the encounter counts, decision and reason.
-It can quote private journal material. Each run makes fresh model calls using
-the same environment files as `start:copy`. For a scripted fixture run, use
-`npm run journal:rejudge -- --demo`.
+Keep reports private because they can quote journal material.
 
 To apply a fresh review to the copy, run `npm run journal:rejudge -- --copy --apply`.
 Each judgment is appended to the record. Legacy words get a stable event to
@@ -787,8 +718,7 @@ Run `npm run journal:priority -- --copy` to see **Retired by rejudge** for that
 copy. A later admission returns the word to practice with its recorded
 lessons, answers and judgments. A failed call is reported separately and
 preserves the previous decision. If the journal changes during review, apply
-stops before writing and the command can be run again. For a human operator using the primary checkout,
-`--live` selects the live journal and also defaults to dry-run.
+stops before writing and the command can be run again.
 
 ## Fetch the language assets
 
@@ -809,9 +739,8 @@ npm run journal:answer-evidence
 npm run --silent journal:answer-evidence -- --json
 ```
 
-Set `JOURNAL_PROFILE=copy` to read the local live copy. The primary checkout
-can also use `JOURNAL_PROFILE=live`. The output quotes learner submissions,
-so treat evidence from a copy or the live journal as personal data.
+The report quotes learner submissions. Keep reports from personal copies
+private.
 
 The latest 25 entries show the cue, submission, reference and recorded grade.
 `rule` covers a match to the reference or a listed alternative.
@@ -829,7 +758,9 @@ Shadow results appear alongside the grade when available.
 
 ## Read journal diagnostics through sm
 
-After merge, [restart the journal from main](#run-the-real-journal-from-main).
+These diagnostics use the local server. The configured port is 4317.
+Check that it’s free and start the [offline fixture](#where-journals-live)
+with `JOURNAL_PORT=4317`. Verify the fixture path before granting access.
 In sm’s private config, approve the origin `http://127.0.0.1:4317` and
 [ops/diagnostics.toml](ops/diagnostics.toml) from `main`. Resume the agent
 and check each of these four diagnostics. Use direct loopback with no token,
@@ -908,7 +839,7 @@ Open **Context sent** on a decision or contextual lookup call to read its passag
 
 **Model calls** lists retries and tool-loop turns individually. Provider-reported OpenRouter charges appear as **reported**. For the journal’s standard OpenAI models, **estimated** uses the returned token counts and a dated list-price snapshot, including cached input and, for Terra, Sol and Luna, cache-write retention and the long-context rate. Reasoning tokens are included in output. Open the call’s accounting details for the basis of an estimate. An unpriced call contributes to frequency and the unknown count. A local lookup can show zero model spend and still lead to a later job to update the word catalog. OpenAI estimates use the default global Standard tier. The binary recall Decisions estimate charges for input and cache usage with zero output charge. Cache writes use the default retention unless the response reports a 12-hour write. [Terra rates](https://developers.openai.com/api/docs/models/gpt-6.1-terra) · [Luna rates](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Sol rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Mini rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [Nano rates](https://developers.openai.com/api/docs/models/gpt-5.4-nano)
 
-The activity tables live in the journal’s SQLite database and travel with its backups. They retain timings, operation names and IDs, relationships, outcomes, accounting and the reader lookup inputs described above. Full prompts, provider responses, tool arguments and tool results stay out of the activity ledger. For earlier reader decisions, use the lookup export below.
+Locally, the activity tables live in the SQLite database and travel with its backups. They retain timings, operation names and IDs, relationships, outcomes, accounting and the reader lookup inputs described above. Full prompts, provider responses, tool arguments and tool results stay out of the activity ledger. For earlier reader decisions, use the lookup export below.
 
 ## Lookup dogfood and decision ledger
 
@@ -938,7 +869,7 @@ Each completed lookup is recorded before the server responds, including answers 
 
 Reader policy 5 uses the 0.85 cutoff. Policy 4 used 0.90 with the same presentation. In both versions, each `decision` in `evidence.calls` records the `effectiveWindow` and `effectiveFormat` used after any fallback, alongside its source, question type, options, probabilities, selected option and threshold. Live decisions under policy 3 used paragraph context and separate before, focus and after fields. For a singleton, inspect the `yes` probability even when the decision defers. For a menu, match each probability key to its offered sense ID. An accepted catalog card carries `acceptedSenseId`. An error records a short reason and null probabilities. The live policy sets the presentation, model, threshold and timeout. [Reader decision policy](src/reading/reader-decision.ts)
 
-Export one JSON object per decision from the fixture with the command below. Set `JOURNAL_PROFILE=live` in the primary checkout or `JOURNAL_DB` for a custom journal. The export joins feedback onto its decision. A null feedback field means the learner gave no explicit judgment. Use `startedAt` or `completedAt` to order records. Second looks carry `previousDecisionId` and completed comparisons carry `revision`.
+Export one JSON object per decision from the fixture with the command below. Set `JOURNAL_DB` for a custom journal. The export joins feedback onto its decision. A null feedback field means the learner gave no explicit judgment. Use `startedAt` or `completedAt` to order records. Second looks carry `previousDecisionId` and completed comparisons carry `revision`.
 
 ```sh
 npm run --silent journal:lookups > .local/lookup-decisions.jsonl
@@ -962,30 +893,12 @@ Growth can also link a different sense, add a sense, or keep the answer with the
 From the repository root, review the fixture with
 `npm run --silent journal:decision-outcomes -- --band 0.85-0.90`.
 This lists every recorded accept with winning probability at least 0.85
-and below 0.90. The command refuses the live journal, writes nothing and
+and below 0.90. The command refuses the `live` database, writes nothing and
 makes no model calls. Keep the detailed output private.
 
-For real evidence, the operator should stop the server and all other journal
-writers before copying. Keep them stopped until both copies finish.
-`journal:copy-live` copies SQLite alone. This report needs only the matching
-lookup directory (including wrong flags) and catalog from the same stop.
-On the Mac mini, run this in the primary checkout's Journal directory to
-make a fresh private copy outside the checkout.
-
-```sh
-review_db=$(
-  set -e
-  umask 077
-  journal_dir="${JOURNAL_HOME:-$HOME/Library/Application Support/Mandarin Journal}"
-  review_dir=$(mktemp -d "$HOME/mandarin-review.XXXXXXXX")
-  cp -R "$journal_dir/live.sqlite.lookups" "$review_dir/review.sqlite.lookups"
-  cp "$journal_dir/live.sqlite.catalog.json" "$review_dir/review.sqlite.catalog.json"
-  echo "$review_dir/review.sqlite"
-)
-```
-
-After both copies succeed, resume normal use. In the same shell, use
-`review_db` as the shared filename prefix. No SQLite file is needed.
+For a separate snapshot, set `review_db` to its path. The report needs
+only the matching `$review_db.lookups/` directory (including wrong flags)
+and `$review_db.catalog.json` from the same stop. No SQLite file is needed.
 Start with counts, then drop `--counts-only` for the passages and answers.
 
 ```sh
@@ -1015,7 +928,7 @@ span, wording or linked sense alone doesn't establish a mistake.
 
 From the journal directory, use the fixture or a private copy with matching
 `*.lookups/` and `*.catalog.json` sidecars. A SQLite-only copy lacks this
-history. Set `JOURNAL_DB` for a custom snapshot. The live journal is refused.
+history. Set `JOURNAL_DB` for a custom snapshot. The `live` database is refused.
 
 ```sh
 npm run journal:glosses
@@ -1053,21 +966,10 @@ Set `JOURNAL_LANGUAGE_RELEASE` in the journal directory’s ignored `.env` and r
 
 The reader verifies the cached SQLite files against the tracked manifest before opening them read-only. It reads the small per-release registry state and any replacement, split, merge or retirement rows from Git. A missing or damaged database stops startup and prints the fetch command. Explicit seed mode uses the bundled seed data and works without a fetched cache. [Fetch and repair a release](#fetch-the-language-assets)
 
-**Before the first switch on a real journal**, stop the server and take a matching copy of the SQLite database, its `*.catalog.json` sidecar and its `*.lookups/` and `*.attachments/` directories if present. For example, in the primary checkout on the Mac mini, run the following from the journal directory. It also preserves any SQLite WAL files after shutdown. Keep this backup private.
-
-```sh
-(
-  set -e
-  journal_dir="${JOURNAL_HOME:-$HOME/Library/Application Support/Mandarin Journal}"
-  backup_dir=$(mktemp -d "$journal_dir/before-language-release.XXXXXXXX")
-  for file in "$journal_dir/live.sqlite" "$journal_dir/live.sqlite-wal" "$journal_dir/live.sqlite-shm" \
-    "$journal_dir/live.sqlite.catalog.json" "$journal_dir/live.sqlite.lookups" \
-    "$journal_dir/live.sqlite.attachments"; do
-    if [ -e "$file" ]; then cp -pR "$file" "$backup_dir/"; fi
-  done
-  echo "Backup saved to $backup_dir"
-)
-```
+Before switching a local database you want to preserve, stop all writers.
+Keep the database, any WAL and SHM files and all its [matching sidecars](#seal-and-check-a-stopped-copy-for-hosted-import)
+together. A SQLite snapshot alone omits screenshots, lookup decisions and
+the learned catalog.
 
 **Roll back.** Keep this version of the journal installed. Set `JOURNAL_LANGUAGE_RELEASE=seed`, restart and check for `language release seed` in the startup log. Leave the journal files in place. Learned entries retain their own spellings, pronunciation, sense IDs and labels. Receipts linked to a generated-only base sense keep their original ID and release. The change ledger shows that the sense is unavailable in seed mode. Selecting its release again makes the base card available. For a retired, replaced, merged or split ID, inspect the original ID and its transition in the change ledger. Successors receive no support from that receipt.
 
@@ -1102,33 +1004,75 @@ After serving a lookup, the journal processes its decision in the background. A 
 
 Keep both the private decision directory (for example, `.local/fixture.sqlite.lookups/`) and the learned catalog (`.local/fixture.sqlite.catalog.json`) when preserving a journal’s lookup history. Stop the journal before copying these files together. SQLite snapshots and copy-live cover the journal database alone.
 
-## Bring in hosted history
+## Inspect vocabulary from the retired study app
+
+This operator tool reads old study data into a local copy. For the current
+hosted Journal, see [Import](hosted/IMPORT.md).
 
 Vocabulary from the retired [study app](https://github.com/swimj/chinese-study-app/tree/hosted-study-final) can seed the journal's targets: each word's form,
-gloss, schedule, production-recall counts and latest wrong answers. Hosted
+gloss, schedule, production-recall counts and latest wrong answers. The retired app’s
 answers are mostly single-word recall. The tutor can weigh them alongside
-journal encounters. Raw attempts stay in the hosted database.
+journal encounters. Raw attempts stay in the retired app’s database.
 
 1. To export from a preserved study database, use the [read-only exporter](hosted-export.cjs)
    on a private machine. Set `EXPORT_DB` to the database path and `EXPORT_LEARNER`
    to the learner ID (defaults to the dogfood learner). From the Journal directory run
    `mkdir -p .local && node hosted-export.cjs > .local/hosted-export.json`.
 
-2. Import into a copy first: `npm run journal:import-hosted -- .local/hosted-export.json --copy`,
+2. Import into a private copy with `npm run journal:import-hosted -- .local/hosted-export.json --copy`,
    then `npm run journal:priority -- --copy` to inspect the target evidence. Importing again
    refreshes the summaries and keeps everything else.
-3. From the primary checkout, `--live` imports into the live journal. Take
-   `npm run journal:backup` first.
 
-The export and copies are personal data: keep them in `.local/` and delete them
-when done. `npm run journal:priority` reads the fixture, `--copy` or `--live`
-without opening the journal for work.
+Keep the export and copies private in `.local/`. Never commit them or share
+their contents. The operator should delete disposable copies when done.
 
-## Restore the live journal
+## Local fallback
 
-1. Stop the live server.
+Justin’s old SQLite file is a **stopped fallback**. Leave it stopped after
+merges. Only the operator may open it, from the original prepared primary
+checkout on `main`. Agents must never open it or use `JOURNAL_ALLOW_LIVE=1`.
+For hosted backups and recovery see [Mini copies](hosted/RECOVERY.md).
+
+- `live`, `--live` and `JOURNAL_PROFILE=live` refer to
+  `~/Library/Application Support/Mandarin Journal/live.sqlite` on the Mac.
+  On Linux the home is `$XDG_DATA_HOME/mandarin-journal`. `JOURNAL_HOME`
+  overrides it. Check the paths with `npm run journal:where`. The old
+  `demo.sqlite` file in the journal home is unused.
+- Opening that file takes a SQLite snapshot in `backups/live-<time>.sqlite`.
+  `npm run journal:backup` also takes one. The newest 30 are kept.
+  `npm run journal:copy-live` writes `.local/live-copy.sqlite` in the checkout
+  (`--force` replaces it). `npm run start:copy` opens that copy on port 4319.
+  Both backup and copy include committed WAL changes but omit [sidecars](#back-up-screenshots).
+  Keep all copies private. Starting either profile can send data to models.
+
+### Deliberately open the fallback
+
+Suspend hosted use first. Changes don’t sync in either direction. Preserve
+the stopped database and [matching files](#select-install-or-roll-back-a-language-release)
+before opening it. Automatic backups stay on this Mac.
+Check for any existing Tailscale Serve forwarding to
+port 4317. The local server has no login. Restrict access to authorized
+devices before starting it.
+
+In the primary checkout, check that neither the shell nor the environment
+files set `JOURNAL_DB`. Run `npm run start:live:journal` to start the server
+alone (default port 4317). Verify the startup path, tutor
+mode and snapshot. Opening the file can upgrade it and start background work.
+Avoid `npm run start:live` because it can also start the [paired ChatGPT tunnel](#save-the-chatgpt-tunnel-credentials)
+and divert hosted notes.
+
+On first opening an older journal, the Journal removes automatic pictures (including ones kept
+on the board), their deletion markers, decisions, jobs and the Pictures
+setting. Reload any open tabs. Learner attachments, the time zone and past
+model activity stay in place. The sealed-copy checker never writes this
+change back to its source.
+
+### Restore the local fallback
+
+1. Suspend hosted use and stop all local writers. Preserve the complete
+   matching file set privately before replacing anything.
 2. In the journal home, preserve the current database and any WAL sidecars
-   together. Moving them also clears the live paths for the restored snapshot.
+   together. Moving them also clears the database paths for the restored snapshot.
 
    ```sh
    saved_dir=$(mktemp -d "./before-restore.XXXXXXXX")
@@ -1137,16 +1081,10 @@ without opening the journal for work.
    done
    ```
 
-3. Copy the chosen backup into place with
+3. Substitute the chosen backup’s timestamp for `<time>` in
    `cp backups/live-<time>.sqlite live.sqlite`. Keep `live.sqlite.attachments/`
    beside the database. When recovering files from a full backup, restore its
    attachment directory alongside the database.
-4. Run `npm run start:live` and check what you see.
-
-## Not covered yet
-
-- Backups stay on this Mac. Copy the journal home to another disk or cloud
-  folder if losing the machine matters.
-- This runbook covers local use. For multiple learners see the [hosted Journal](hosted/RUNBOOK.md) and [recovery limitations](hosted/RECOVERY.md).
-- `demo.sqlite` in the journal home came from the earlier setup. No profile
-  uses it any more.
+4. Restore any other matching sidecars from the same backup. Follow
+   [Deliberately open the fallback](#deliberately-open-the-fallback) to check
+   the restored journal, then stop it before resuming hosted use.

@@ -26,7 +26,9 @@ The [situation registry](src/tutor/situations/index.ts) defines each tutor task�
 
 ## Storage and revisions
 
-Locally, `src/storage/storage.ts` selects the database path. [src/server/application.ts](src/server/application.ts) creates the model-activity store and `openJournal` reuses its SQLite connection. The [hosted service](design/hosted-service.md) runs the same rules on a typed working set with its own [PostgreSQL schema](hosted/storage/migrations/002_domain.sql). The following tables describe local storage only. The default worktree journal is `.local/fixture.sqlite`. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](src/server/server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](src/storage/practice-storage.ts)
+The [hosted service](design/hosted-service.md) runs the Journal rules on a typed working set backed by its [PostgreSQL schema](hosted/storage/migrations/002_domain.sql).
+
+The following tables describe the local SQLite storage used for development and tests. `src/storage/storage.ts` selects the database path, by default `.local/fixture.sqlite`. [src/server/application.ts](src/server/application.ts) creates the model-activity store and `openJournal` reuses its SQLite connection. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](src/server/server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](src/storage/practice-storage.ts)
 
 ```mermaid
 erDiagram
@@ -62,11 +64,11 @@ Learning events, judgments, [practice requests](src/practice/practice-requests.t
 
 | Owner | Data that travels together |
 | --- | --- |
-| [src/storage/storage.ts](src/storage/storage.ts) | On opening an existing live journal, and on `journal:backup`, SQLite's online backup API takes a consistent database snapshot including committed WAL changes. The live backup directory keeps the newest 30 snapshots. `journal:copy-live` also copies the database. All SQLite tables, including learning evidence and model activity, travel with it. |
+| [src/storage/storage.ts](src/storage/storage.ts) | On opening an existing database under the `live` profile, and on `journal:backup`, SQLite's online backup API takes a consistent database snapshot including committed WAL changes. The backup directory keeps the newest 30 snapshots. `journal:copy-live` also copies the database. All SQLite tables, including learning evidence and model activity, travel with it. |
 | [src/storage/attachments.ts](src/storage/attachments.ts) | `POST /api/attachments` saves a JPEG under `<db>.attachments/<sha256>.jpg`. A message or event stores its attachment ID. `GET /api/attachments/<id>` resolves the bytes. |
 | [reader-ledger.ts](src/reading/reader-ledger.ts) and [reader-catalog.ts](src/reading/reader-catalog.ts) | `<db>.lookups/` holds lookup decisions and flags. `<db>.catalog.json` holds the journal's changes to the word catalog and growth receipts. Its `.bak`, when present, is the previous catalog file. The selected language release supplies separate base assets. |
 
-The automatic snapshots and the copy command cover SQLite alone. To recover the screenshots, lookup history and learned catalog as well, preserve matching sidecars alongside the database while the journal is stopped. The runbook gives the file set and restore procedure. [Matching database and sidecars](RUNBOOK.md#select-install-or-roll-back-a-language-release) · [Restoring the journal](RUNBOOK.md#restore-the-live-journal)
+The automatic snapshots and the copy command cover SQLite alone. To recover the screenshots, lookup history and learned catalog as well, preserve matching sidecars alongside the database while the journal is stopped. The runbook gives the file set and restore procedure. [Matching database and sidecars](RUNBOOK.md#select-install-or-roll-back-a-language-release) · [Restoring the local fallback](RUNBOOK.md#restore-the-local-fallback)
 
 ## Model activity
 
