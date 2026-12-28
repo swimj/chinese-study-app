@@ -7,7 +7,7 @@ import { recordNoticedTargets } from './noticed-targets.ts';
 import { appendEvent, type RecordedEvent } from './record.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import type { Notice } from './situations/notice.ts';
-import { addWord, type WordIntake, type SavedWordItem } from './word-intake.ts';
+import { addWord, type WordIntake, type SavedWordItem } from './src/intake/word-intake.ts';
 
 export type NoteTriage =
   | { status: 'pending'; requestId: string }

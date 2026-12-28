@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows } from './recall-shadow-activity.ts';
+import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows } from './src/activity/recall-shadow-activity.ts';
 import { addJudgment, appendEvent, createRecordTables } from './record.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));

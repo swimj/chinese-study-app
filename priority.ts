@@ -16,7 +16,7 @@
 // whose first recall has not happened yet is first in line. An exercise the learner
 // flagged as bad counts for nothing either way.
 //
-// A saved word waits to be taught once a relevance judgment admits it (admission.ts).
+// A saved word waits to be taught once a relevance judgment admits it (src/intake/admission.ts).
 import { correctionNotice } from './external-triage.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { ReadingSense } from './src/reading/lookup-encounters.ts';
@@ -174,7 +174,7 @@ function hostedScore(t: Target, now: number): { score: number; reason?: string }
 /**
  * Project current lifecycle, contrast, teaching and evidence by target.
  * Scores are diagnostic only. Curation gets no sorted or score-filtered list.
- * admitted: forms admitted to be taught, with the reason (admission.ts). A saved word that
+ * admitted: forms admitted to be taught, with the reason (src/intake/admission.ts). A saved word that
  * was only asked about and not admitted is never offered for teaching; with no admissions
  * passed, none is.
  * zone: the learner's IANA time zone. Clean days, today's teaching and practice, and

@@ -1,4 +1,4 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,9 +13,9 @@ process.env.OPENAI_AGENTS_DISABLE_TRACING = '1';
 process.env.LOOKUP_FAST_PROVIDER = 'openrouter';
 process.env.OPENROUTER_API_KEY = 'offline-router-test';
 
-const { tutorTurn, friendTurn } = await import('./tutor.ts');
-const { FEEDBACK_PROMPT } = await import('./situations/feedback.ts');
-const { runReaderModel } = await import('./src/reading/reader-model.ts');
+const { tutorTurn, friendTurn } = await import('../../tutor.ts');
+const { FEEDBACK_PROMPT } = await import('../../situations/feedback.ts');
+const { runReaderModel } = await import('../reading/reader-model.ts');
 const input = {
   trigger: 'ask', message: 'private request content', source: '', surface: 'home',
   saved: [], tutorHistory: [], chatHistory: [],
@@ -67,7 +67,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {
-  const { demoTutor } = await import('./practice.ts');
+  const { demoTutor } = await import('../../practice.ts');
   const store = fixture(t);
   const word = { form: '分心', gloss: 'Get distracted.', previousPrompts: [] };
   const turns = [
@@ -271,9 +271,9 @@ test('failed and interrupted chat streams close their attempt, preserving any te
 
 for (const failure of ['schema-invalid', 'unreadable', 'incomplete']) {
   test('practice preparation through the SDK handles ' + failure + ' output', async t => {
-    const { openJournal } = await import('./journal.ts');
-    const { upsertTarget } = await import('./record.ts');
-    const { demoCuration } = await import('./demo-curation.ts');
+    const { openJournal } = await import('../../journal.ts');
+    const { upsertTarget } = await import('../../record.ts');
+    const { demoCuration } = await import('../../demo-curation.ts');
     const root = mkdtempSync(join(tmpdir(), 'journal-sdk-repair-'));
     const path = join(root, 'fixture.sqlite');
     const requests = [];
@@ -338,8 +338,8 @@ test('context and chat overrides are independent of each other and the shared mo
       LOOKUP_STRONG_MODEL: 'growth-model', JOURNAL_MODEL: 'tutor-model', ...settings };
     // A fresh module instance reads the settings as it would after a restart.
     const key = context + '-' + chat;
-    const reader = await import('./src/reading/reader-model.ts?' + key);
-    const tutor = await import('./tutor.ts?' + key);
+    const reader = await import('../reading/reader-model.ts?' + key);
+    const tutor = await import('../../tutor.ts?' + key);
     assert.equal(reader.modelIds.strong, 'growth-model');
     const lookup = await reader.runReaderModel('context', {
       prompt: 'test', message: 'test', format: { name: 'reading_lookup', strict: true, schema: {} },

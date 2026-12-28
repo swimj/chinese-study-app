@@ -20,7 +20,7 @@ flowchart TD
     H["public/capture.js<br/>POST /api/action · capture"] -->|guided or free| C["journal.ts · handleHomeCapture"]
     H -->|free input with a bare URL| I["Reading importer"]
     H -->|Just keep it| S["Scrapbook note"]
-    C -->|word| W["word-intake.ts<br/>journal.body.wordIntakes"]
+    C -->|word| W["src/intake/word-intake.ts<br/>journal.body.wordIntakes"]
     C -->|ask or clarify| U["journal.body.tutor<br/>global Tutor conversation"]
     W -->|progress and reply| U
     A["Tutor · POST /api/action · tutor"] --> U
@@ -34,7 +34,7 @@ Only the answering call receives the pixels. The [conversation partner](../../tu
 
 ### Home capture
 
-Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question goes to `ask`. Choosing a question about a line or photo creates a `captureTask`. For a guided photo the capture situation first records image evidence.
+Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../src/intake/capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question goes to `ask`. Choosing a question about a line or photo creates a `captureTask`. For a guided photo the capture situation first records image evidence.
 
 [Guided answers](../../situations/guided-ask.ts) appear as `guided-ask-v1` in Model activity. A guided answer cannot request a journal action. The journal saves the exchange in Tutor. For **Check my wording**, the `ask` event attributes the line to the learner. For other guided questions it keeps the line as context and records only the learner’s own response as their text. [Before and after examples](../../docs/evaluation/trials/2026-12-19-guided-questions/README.md)
 
@@ -48,7 +48,7 @@ Talk, quick chats and ordinary Tutor questions can stream provisional text. `app
 
 ## Tutor situations
 
-The [model call list](../../model-calls.ts) names each call’s purpose, what each input serves, who reads each output and which tools are available. Update it alongside a request or schema change. Run `node --test model-calls.test.ts` from the journal directory to [check both directions](../../model-calls.test.ts) offline.
+The [model call list](../../src/activity/model-calls.ts) names each call’s purpose, what each input serves, who reads each output and which tools are available. Update it alongside a request or schema change. Run `node --test src/activity/model-calls.test.ts` from the journal directory to [check both directions](../../src/activity/model-calls.test.ts) offline.
 
 Each [situation](../../situations/index.ts) defines one tutor task. Its [validator](../../situations/core.ts) checks the result before the journal applies it. One SDK run can make several model calls around a tool invocation. A model can propose a change. The journal owns its transaction.
 

@@ -1,17 +1,17 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import type { Store } from './unit.ts';
+import type { Store } from '../../unit.ts';
 import {
   activityHistory, associateSession, confirmLookup, finishSpan, initializeLedger, linkedSpan, linkSpan, lookupSpan,
   recordUsage, setOutcome, startSpan, type StoredSpan,
 } from './activity-ledger.ts';
-import { lookupBreakdown, lookupLatencyReport, lookupSample, type LookupTimingEvidence } from './src/reading/lookup-latency.ts';
-import type { LookupCallTrace, LookupGestureTrace } from './src/reading/lookup-trace.ts';
+import { lookupBreakdown, lookupLatencyReport, lookupSample, type LookupTimingEvidence } from '../reading/lookup-latency.ts';
+import type { LookupCallTrace, LookupGestureTrace } from '../reading/lookup-trace.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { preparationTrace } from './preparation-activity.ts';
 import { meterUsage } from './activity-pricing.ts';
 import { recallShadowJob, recallShadowSummary, recallShadowTrace } from './recall-shadow-activity.ts';
-import { comparisonsForActions, summarizeReaderComparisons } from './src/reading/reader-comparison-activity.ts';
+import { comparisonsForActions, summarizeReaderComparisons } from '../reading/reader-comparison-activity.ts';
 
 type Kind = 'action' | 'job' | 'run' | 'model' | 'tool';
 type Step = Exclude<Kind, 'action'>;

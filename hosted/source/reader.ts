@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { discardOldPictures } from '../../legacy-pictures.ts';
 import { readingFinishes } from '../../src/reading/reading.ts';
-import { activeWithdrawals } from '../../admission.ts';
+import { activeWithdrawals } from '../../src/intake/admission.ts';
 import { collectLookups } from '../../src/reading/lookup-encounters.ts';
-import { lookupOutcomes, lookupReviews, MIN_LOOKUPS } from '../../lookup-admission.ts';
+import { lookupOutcomes, lookupReviews, MIN_LOOKUPS } from '../../src/intake/lookup-admission.ts';
 import { readPracticeStorage } from '../../practice-storage.ts';
 import { openLanguageRelease } from '../../src/reading/reader-language-release.ts';
 import { events, judgments, productionKinds, targets, type EventKind } from '../../record.ts';

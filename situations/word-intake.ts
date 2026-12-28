@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { wordDecisionSchema, type WordDecision } from '../word-intake.ts';
+import { wordDecisionSchema, type WordDecision } from '../src/intake/word-intake.ts';
 import { rejectOtherEffects, type Situation } from './core.ts';
 
 const schema = z.object({ wordDecision: wordDecisionSchema });

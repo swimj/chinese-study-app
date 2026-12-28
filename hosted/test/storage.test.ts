@@ -100,7 +100,7 @@ test('confirm exactly the preview from each tab across worker replacement withou
   const owner = randomUUID();
   await provision(migrator, owner, 'UTC');
   const [scope] = await queue(worker);
-  const { createActivity } = await import('../../activity.ts');
+  const { createActivity } = await import('../../src/activity/activity.ts');
   const { extractArticle } = await import('../../src/reading/article.ts');
   const { ImportPreview } = await import('../../src/reading/import-validation.ts');
   let downloads = 0;

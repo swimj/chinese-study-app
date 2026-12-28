@@ -70,12 +70,12 @@ The automatic snapshots and the copy command cover SQLite alone. To recover the 
 
 ## Model activity
 
-To follow the cost or latency of a lookup, open **Scrapbook → Developer tools → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later job to update the word catalog. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](activity.ts) · [SDK instrumentation](agent-activity.ts)
+To follow the cost or latency of a lookup, open **Scrapbook → Developer tools → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later job to update the word catalog. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](src/activity/activity.ts) · [SDK instrumentation](src/activity/agent-activity.ts)
 
 ```mermaid
 flowchart TD
-    A["server.ts or journal.ts<br/>activity.action"] --> S["activity.ts<br/>activity_spans"]
-    P["agent-activity.ts · SDK runs and tools<br/>src/reading/reader-decision.ts / src/reading/reader-model.ts · calls"] --> S
+    A["server.ts or journal.ts<br/>activity.action"] --> S["src/activity/activity.ts<br/>activity_spans"]
+    P["src/activity/agent-activity.ts · SDK runs and tools<br/>src/reading/reader-decision.ts / src/reading/reader-model.ts · calls"] --> S
     A --> L["activity_links<br/>job kind + reference"]
     L --> B["activity.background<br/>worker job and child spans"]
     B --> S
@@ -98,7 +98,7 @@ Suppose the learner asks why a word appeared as a read check last week and is du
 ```mermaid
 flowchart LR
     A["src/reading/lookup-encounters.ts<br/>form, sense and source"] -.-> V["Proposed per-word view"]
-    B["admission.ts / lookup-admission.ts<br/>grants and withdrawals"] -.-> V
+    B["src/intake/admission.ts / src/intake/lookup-admission.ts<br/>grants and withdrawals"] -.-> V
     C["priority.ts / lifecycle.ts / contrast.ts<br/>target, due date and confusion pair"] -.-> V
     D["read-checks.ts<br/>recognition and return windows"] -.-> V
     E["practice_attempts / session.ts<br/>answer and owed follow-up"] -.-> V

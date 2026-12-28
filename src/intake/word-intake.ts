@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { JournalConflict } from './src/reading/annotations.ts';
+import { JournalConflict } from '../reading/annotations.ts';
 
 const id = z.string().uuid();
 export const addWordAction = z.object({

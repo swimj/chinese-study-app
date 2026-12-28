@@ -59,12 +59,12 @@ reasons on the note. Retries and reopening preserve existing destinations.
 Intake explains the expression in context and saves the piece regardless of
 admission. The request, clarification and saved explanation form one
 encounter. An explicit save records interest. A separate, rerunnable
-[admission judgment](admission.ts) can grant eligibility for a production
+[admission judgment](src/intake/admission.ts) can grant eligibility for a production
 lesson. Curation decides whether to offer one.
 
 A lookup on a card leaves the card open and records no practice attempt.
 One lookup can inform an intake judgment. Two independent gestures for a
-form and sense can trigger [lookup admission](lookup-admission.ts) on their
+form and sense can trigger [lookup admission](src/intake/lookup-admission.ts) on their
 own. [Read checks](design/architecture/practice.md#read-checks-and-open-work)
 have separate eligibility rules.
 

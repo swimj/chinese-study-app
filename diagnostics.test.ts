@@ -12,7 +12,7 @@ import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { parse } from 'smol-toml';
 import { z } from 'zod';
-import { activityStep, createActivity } from './activity.ts';
+import { activityStep, createActivity } from './src/activity/activity.ts';
 import { diagnostics, endpoints } from './diagnostics.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';

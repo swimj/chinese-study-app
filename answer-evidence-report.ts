@@ -1,7 +1,7 @@
 // This report quotes learner answers and cues. Treat output from a live
 // journal or a copy as personal data.
 import { DatabaseSync } from 'node:sqlite';
-import { hasRecallShadows, recallShadowTrace } from './recall-shadow-activity.ts';
+import { hasRecallShadows, recallShadowTrace } from './src/activity/recall-shadow-activity.ts';
 import { hasRecord } from './record.ts';
 import type { RetryJudgment } from './situations/feedback.ts';
 

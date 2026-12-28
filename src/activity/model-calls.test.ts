@@ -1,4 +1,4 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,16 +8,16 @@ import { RunContext, type Tool } from '@openai/agents';
 import ts from 'typescript';
 import { z } from 'zod';
 import { journalRunner } from './agent-activity.ts';
-import { guideCapture } from './capture-guide.ts';
-import { judgeImport } from './src/reading/import-judge.ts';
-import type { LookupEncounter } from './src/reading/lookup-encounters.ts';
+import { guideCapture } from '../intake/capture-guide.ts';
+import { judgeImport } from '../reading/import-judge.ts';
+import type { LookupEncounter } from '../reading/lookup-encounters.ts';
 import { modelCalls, recallResults, type Call } from './model-calls.ts';
-import { situations, type SituationName } from './situations/index.ts';
-import { friendTurn, runSituation, type TurnContext } from './tutor.ts';
+import { situations, type SituationName } from '../../situations/index.ts';
+import { friendTurn, runSituation, type TurnContext } from '../../tutor.ts';
 
 // Inspect the expressions before JSON.stringify or a broad return annotation
 // erases optional fields. A fixture can't tell us what else a spread can send.
-const root = import.meta.dirname;
+const root = join(import.meta.dirname, '../..');
 const config = ts.readConfigFile(join(root, 'tsconfig.json'), ts.sys.readFile);
 const { options, fileNames } = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
 const program = ts.createProgram(fileNames, options);
@@ -108,7 +108,7 @@ function schemaFields(node: ts.Node) {
 }
 
 const otherCalls = {
-  friendTurn: 'tutor', guideCapture: 'capture-guide', judgeImport: 'src/reading/import-judge', curate: 'curation-report',
+  friendTurn: 'tutor', guideCapture: 'src/intake/capture-guide', judgeImport: 'src/reading/import-judge', curate: 'curation-report',
   runModel: 'lookup-experiment/models', judgeReaderGrowth: 'src/reading/reader-growth', apiJudge: 'src/reading/reader-gloss-report',
   decideReaderCard: 'src/reading/reader-decision', runRecallShadow: 'recall-shadow-provider',
 } satisfies Record<Exclude<keyof typeof modelCalls, SituationName>, string>;

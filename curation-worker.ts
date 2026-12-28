@@ -8,7 +8,7 @@ import { statSync } from 'node:fs';
 import type { Store } from './unit.ts';
 import * as storage from './curation-storage.ts';
 export { initializeCuration, waitingExercises } from './curation-storage.ts';
-import type { ActivityStore } from './activity.ts';
+import type { ActivityStore } from './src/activity/activity.ts';
 import { addPrior, appendPass, reviewTriggerLabel, tutorTriggers,
   type HistoricalDecision, type ReviewTrigger } from './curation-history.ts';
 import { collectCuration, recheckList, type Candidate } from './curation-pool.ts';

@@ -1,4 +1,4 @@
-import { activityOutcome, type ActivityStore } from '../../activity.ts';
+import { activityOutcome, type ActivityStore } from '../activity/activity.ts';
 import type { readerLedger } from './reader-ledger.ts';
 import type { openReaderCatalog } from './reader-catalog.ts';
 import { processReaderDecision } from './reader-growth.ts';

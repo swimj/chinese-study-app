@@ -1,7 +1,7 @@
 import { defaultChatModel, defaultTutorModel, partnerInstructions } from './reply-prompts.ts';
 import { openWritingEnabled } from './open-writing.ts';
 import { Agent, tool, user, type Tool } from '@openai/agents';
-import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
+import { agentRun, agentTool, journalRunner, observeStreamEvent } from './src/activity/agent-activity.ts';
 import { z } from 'zod';
 import type { State } from './journal.ts';
 import { chatTurn, partnerTurnLimit, savedView, tutorTurnView } from './history-view.ts';
@@ -11,7 +11,7 @@ import type { ExternalMoment, ExternalTriage } from './situations/external-triag
 import { tutorReplyStream } from './tutor-reply-stream.ts';
 import { screenshotAskInstructions, screenshotGuidance } from './situations/ask.ts';
 import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision, type CaptureFocus, type CaptureIntent } from './situations/capture.ts';
-import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
+import type { WordDecision, WordRequest, WordContent } from './src/intake/word-intake.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
 import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
@@ -24,7 +24,7 @@ import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
 import type { TeachRequest } from './teaching.ts';
-import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
+import type { AdmissionDecision, AdmissionRequest } from './src/intake/admission.ts';
 import { instructionsFor, type preparationSteps, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export type PreparationRetry = {

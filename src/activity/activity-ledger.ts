@@ -1,6 +1,6 @@
-import { type Store, type Unit, isUnit } from './unit.ts';
+import { type Store, type Unit, isUnit } from '../../unit.ts';
 import { initializeRecallShadows } from './recall-shadow-activity.ts';
-import { initializeReaderComparisons } from './src/reading/reader-comparison-activity.ts';
+import { initializeReaderComparisons } from '../reading/reader-comparison-activity.ts';
 
 export type StoredSpan = Unit['rows']['activity_spans'][number];
 type Start = Pick<StoredSpan, 'id' | 'actionId' | 'kind' | 'label' | 'phase' | 'reference' | 'startedAt'> &

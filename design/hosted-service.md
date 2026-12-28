@@ -51,7 +51,7 @@ the same reader and model clients. There are two ways to reach data.
 
 To change a rule, use the named operations for the area, for example
 [Journal receipts](../journal-repository.ts), [learning evidence](../evidence-storage.ts),
-[practice selection](../curation-storage.ts) or [activity](../activity-ledger.ts).
+[practice selection](../curation-storage.ts) or [activity](../src/activity/activity-ledger.ts).
 These modules also adapt local SQLite to the same operations. Some include
 both implementations and distinguish them by the supplied store. SQL, driver
 calls and local file conventions belong behind that boundary. There is no

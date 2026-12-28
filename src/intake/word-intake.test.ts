@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
+import { openJournal } from '../../journal.ts';
+import { demoFriend, demoTutor } from '../../practice.ts';
+import type { TurnContext, TutorResult } from '../../tutor.ts';
 
 const demo = {
   mode: 'demo' as const,

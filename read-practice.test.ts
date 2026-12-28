@@ -9,7 +9,7 @@ import test, { type TestContext } from 'node:test';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { lookupReviews } from './lookup-admission.ts';
+import { lookupReviews } from './src/intake/lookup-admission.ts';
 import { readerLedger } from './src/reading/reader-ledger.ts';
 import { appendEvent, eventById, events, judgments } from './record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';

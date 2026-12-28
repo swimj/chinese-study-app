@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
-import { createActivity } from '../activity.ts';
+import { createActivity } from '../src/activity/activity.ts';
 import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
 

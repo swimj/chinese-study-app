@@ -4,8 +4,8 @@
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { copyPath, fixturePath, livePath } from './storage.ts';
-import { isAdmission, type AdmissionBody } from './admission.ts';
-import { lookupReviews } from './lookup-admission.ts';
+import { isAdmission, type AdmissionBody } from './src/intake/admission.ts';
+import { lookupReviews } from './src/intake/lookup-admission.ts';
 import { CONTRAST_CORRECT_DAYS } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { practicePriorities, storedZone, zoneOf } from './journal.ts';

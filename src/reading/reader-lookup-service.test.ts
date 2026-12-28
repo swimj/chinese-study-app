@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { createActivity } from '../../activity.ts';
+import { createActivity } from '../activity/activity.ts';
 import { createReaderCatalog } from './reader-catalog.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';

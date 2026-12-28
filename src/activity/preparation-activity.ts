@@ -1,11 +1,11 @@
 // Read the selecting pass only on disclosure. Keep the private snapshot, plans,
 // learner submissions and judgments out of the activity response.
-import type { Store } from './unit.ts';
-import { assignments, assignmentEvents, hasComparisons, decisionPass, comparisonOutcome } from './curation-storage.ts';
+import type { Store } from '../../unit.ts';
+import { assignments, assignmentEvents, hasComparisons, decisionPass, comparisonOutcome } from '../../curation-storage.ts';
 import type { ActivityRow } from './activity.ts';
-import { passDecisions, reviewTriggerLabel, tutorTriggers, type RecordedAttempt } from './curation-history.ts';
-import { pairedExercise, preparedWriting } from './card-writing.ts';
-import type { QueuedCard } from './journal.ts';
+import { passDecisions, reviewTriggerLabel, tutorTriggers, type RecordedAttempt } from '../../curation-history.ts';
+import { pairedExercise, preparedWriting } from '../../card-writing.ts';
+import type { QueuedCard } from '../../journal.ts';
 
 function writerHistory(attempts: RecordedAttempt[], jobs: ActivityRow[]) {
   // Reserve exact links first. A missing linked job must never consume a

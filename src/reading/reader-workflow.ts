@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { activityOutcome, type ActivityStore } from '../../activity.ts';
+import { activityOutcome, type ActivityStore } from '../activity/activity.ts';
 import { traceContext } from './lookup-trace.ts';
 import { lookupRequest, resolveLookupRange, validFocus, type PracticeVisit } from './reader-lookup-input.ts';
 import { compareAnswers, type readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';

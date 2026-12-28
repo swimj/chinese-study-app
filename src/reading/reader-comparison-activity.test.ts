@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createActivity } from '../../activity.ts';
+import { createActivity } from '../activity/activity.ts';
 import { openReaderCatalog, type GrowthChoice } from './reader-catalog.ts';
 import { readerDecisionReport } from './reader-decision-report.ts';
 import { startReaderGrowth } from './reader-growth-queue.ts';

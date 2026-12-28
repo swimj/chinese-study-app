@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { EXPLICIT_SOURCE } from './admission.ts';
+import { EXPLICIT_SOURCE } from './src/intake/admission.ts';
 import { rejudgeAdmissions } from './admission-rerun.ts';
 import { openJournal, removablePracticeForms } from './journal.ts';
 import { catalogue, demoFriend, demoTutor, practiceHistoryByForm } from './practice.ts';
