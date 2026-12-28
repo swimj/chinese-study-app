@@ -14,7 +14,7 @@ Trace a card from stored evidence through admission, eligibility and assignment.
 
 The [notice worker](../../situations/notice.ts) can append judgments after a reflection, question, annotation or open answer. For a margin question, the event separates the learner’s words (`text`), selection (`respondingTo`) and reply (`tutorSaid`). Plain notes and older questions have no recorded reply on the event. Earlier judgments still count.
 
-[Reader decisions](reader.md#catalog-growth-and-learner-evidence) stay in a separate file ledger and enter practice through lookup summaries.
+[Reader decisions](reader.md#catalog-growth-and-learner-evidence) enter practice through lookup summaries. The ledger uses separate files locally and the [`lookups` table](../../hosted/storage/migrations/002_domain.sql) on the hosted service.
 
 ## Admission and rejudge
 
@@ -77,7 +77,7 @@ Before [`appendPass`](../../curation-history.ts) records decisions, the [worker]
 
 [`preparePlan`](../../journal.ts) checks the introduction again and builds the selected card and any paired recall outside the deck. The worker also takes due recalls directly from target states and publishes [local schedule decisions](../practice-curation.md#scheduled-reviews) into the same pool. The worker retries a content rejection once with feedback and records deferral reasons. See the [curation design](../practice-curation.md) for preparation and recovery.
 
-An explicit request enters the comparison once under its learner event. The [collector](../../curation-pool.ts) supplies the aim as `learnerRequest` and links the original message and source through the evidence. A group containing that candidate must be selected, including when the learner’s request joined another head. Publication links the request to that preparation. Further passes leave the preparation and its grouped evidence together. A failed comparison leaves the request available for the next pass.
+An explicit request enters comparison under its learner event. The [collector](../../curation-pool.ts) supplies the aim as `learnerRequest` and links the original message and source through the evidence. [`honorRequests`](../../curation-report.ts) selects the request even if the tutor omits it or groups it with another candidate. Publication links the request to that preparation. Further passes leave the preparation and its grouped evidence together. A failed comparison leaves the request available for the next pass.
 
 When no established target supports the requested comparison or pattern, [practiceGen](../../situations/practice.ts) can write a recall or choice directly from the request. Open writing is [paused by default](../../MODEL.md#recognition-and-open-writing). The writer receives the message and aim in `learnerRequests`, the original passage or discussion in `encounter`, and the plan in `focus`. Eligibility, cue checks and the single content retry still apply. An unsuccessful preparation ends the request and names it in Journal activity.
 
@@ -87,9 +87,7 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 **Read checks** require two [distinct lookup sources](../../lookup-encounters.ts) for a sense or a vocabulary lesson within the last 14 local calendar days. Each reading, practice card or individual Tutor or Talk message counts once. Without a sense ID, lookup samples must agree on reading and meaning. [Selection](../../read-checks.ts) offers the tutor each eligible open sense with a matching example when available. **Knew it** suppresses checks for that sense for seven local days, including after a new mistake. Older responses without a meaning cool the whole spelling. Expiry alone never reopens the subject. **Didn't know** adds no cooldown. A flag discounts the response. Daily mix allows up to three checks in the current deck per waking day.
 
-**Earlier reminders.** The [journal](../../journal.ts) removes unanswered reminders from the active deck and queue on startup, preserving completed cards and feedback. In the same transaction the [worker](../../curation-worker.ts) invalidates their preparations and any other ready or unfinished reminders. Unanswered requests return to comparison without a failure notice. The journal records no skip, miss or response. A later comparison can choose an exercise for the point.
-
-Past responses and their links survive. [Practice history](../../practice.ts) still counts unflagged responses as exposure to the expressions shown. They carry no recall credit.
+**Earlier reminders.** On startup the [journal](../../journal.ts) removes unanswered reminders from the deck and queue. In the same transaction the [worker](../../curation-worker.ts) retires ready and unfinished reminders. Unanswered requests return to comparison without a failure notice. [Practice history](../../practice.ts) counts unflagged past responses as exposure to the expressions shown. They carry no recall credit.
 
 ### Counting active practice
 

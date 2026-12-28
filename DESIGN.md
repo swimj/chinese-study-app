@@ -47,8 +47,6 @@ web link.
 
 The [design spec](design/stash-anything.md) follows one sentence and one
 photo through these decisions.
-[Desktop choices](design/stash/choices.png) · [Phone choices](design/stash/choices-phone.png) ·
-[Guided line](design/stash/phrase.png) · [Pointing](design/stash/photo-phone.png)
 
 Rules for the landing page:
 - **Nothing goes on Home that doesn't lead somewhere.** The one exception is
@@ -75,24 +73,18 @@ The small 加油 mark is Home’s one decoration. A white page, serif text,
 blue links, thin form borders and solid primary buttons give the rooms a
 shared appearance. The reader keeps its controls at the edges of the passage.
 
-The [earlier desktop](design/grid-home/home-desktop.png) and
-[phone](design/grid-home/home-phone.png) comparisons show the change from
-the wall to the grid. They predate Stash anything and the bottom chat bar.
-
 ### Rooms
 
 The learner steps from Home into a room. Rooms can be shaped very
 differently. Each gives the learner a way back and access to the same tutor.
 
 - **Read** opens one passage at a time. **Library** lets the learner
-  [browse readings](design/library/browse.png) or import one.
+  browse readings or import one.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)
   the learner has reached across short visits. Reaching the mark leaves the
   next card available when there is useful work. **Wrap up** finishes open
   work and shows a session summary with **Practice again**.
-  [Before the target](design/practice/before-target-phone.png) ·
-  [Target met](design/practice/target-met-phone.png)
 
   After the last prepared exercise and its follow-ups, **Good time for a
   break** explains how the pause helps the tutor plan the next exercises.
@@ -101,11 +93,6 @@ differently. Each gives the learner a way back and access to the same tutor.
   Both surfaces distinguish exercises saved for later, preparation failure
   and a first visit with no exercises. When an exercise becomes available,
   **Continue practice** or the Home ticket starts it.
-
-  | After Daily mix | Desktop | Phone |
-  | --- | --- | --- |
-  | Practice | [Break](design/practice/break-desktop.png) | [Break](design/practice/break-phone.png) |
-  | Home | [Ticket](design/practice/break-home-desktop.png) | [Ticket](design/practice/break-home-phone.png) |
 
   A link from Tutor opens one answer with its original prompt and feedback.
   The learner can **Ask** or flag it, attach a developer note and return to
@@ -125,7 +112,7 @@ differently. Each gives the learner a way back and access to the same tutor.
 The example itself introduces the expression. As soon as the sentence
 appears, a bold highlight picks out the words to learn. For 把…看得太绝对,
 the marks fall on **把** and **看得太绝对**, leaving the object between
-them plain. In a [correction lesson](design/practice/correction-contrast-desktop.png),
+them plain. In a correction lesson,
 only the corrected example carries the mark. If the expression is
 missing, the whole example stays plain.
 
@@ -136,20 +123,15 @@ first. Each sentence highlights its own expression.
 The separate **Not worth studying** disclosure names each expression so
 the learner can withdraw just one.
 
-| Practice step | Desktop | Phone |
-| --- | --- | --- |
-| Both examples | [Lesson](design/practice/contrast-lesson-desktop.png) | [Lesson](design/practice/contrast-lesson-phone.png) |
-| Unanswered choice | [Quiz](design/practice/contrast-quiz-desktop.png) | [Quiz](design/practice/contrast-quiz-phone.png) |
-
-Hovering over a [word](design/practice/lesson-short-shown-desktop.png)
-shows only its pinyin, even in a [highlighted expression](design/practice/lesson-desktop.png).
+Hovering over a word
+shows only its pinyin, even in a highlighted expression.
 Moving to punctuation or away from the word hides the preview. The spaces
 in the saved reading define the words. If the sentence has no unique match,
-hovering over it shows the [complete reading](design/practice/lesson-fallback-shown-desktop.png).
+hovering over it shows the complete reading.
 Each line reserves space so the Chinese, translation and Continue stay still
-even when the [sentence wraps](design/practice/lesson-wrapped-shown-desktop.png).
+even when the sentence wraps.
 
-The [phone layout](design/practice/lesson-phone.png) keeps a **Pinyin**
+The phone layout keeps a **Pinyin**
 button beside the Chinese so a tap on a word still opens lookup. On a
 desktop without touch input the button appears on keyboard focus. It toggles
 the whole reading, which stays open as the pointer moves. Moving focus
@@ -170,7 +152,6 @@ On desktop, dragging the striped upper-left corner enlarges
 one chat up to 55% of the viewport width and 70% of its height. Windows
 share the space available beside the tutor. Each remembers its size until
 reload. **↺ Reset size** returns that chat to its standard dimensions.
-[Resized chat](design/chat-rail/resized.png) · [After reset](design/chat-rail/reset.png)
 
 The **×** on a window, tab or folded chat immediately removes it from the
 bar and clears its draft. A reply in progress finishes in the background.
@@ -183,9 +164,9 @@ from its window into the room.
 
 The rightmost tab, **师 Tutor**, opens the same tutor conversation in every
 room. A reply to a Home capture can arrive while the learner is already
-typing again. With Tutor closed, a [preview](design/stash/reply.png)
+typing again. With Tutor closed, a preview
 shows the tutor's own words for about eight seconds. Focus or hover pauses it.
-Previews wait their turn. On [phones](design/stash/reply-phone.png) the
+Previews wait their turn. On phones the
 preview moves to the top if it would cover the form. Opening a preview
 highlights that exchange. Reading a completed reply leaves the composer
 alone. **Follow up** selects the exchange for the next message.
@@ -194,16 +175,11 @@ travels with a draft and when it expires.
 A fresh question marks the seal until opening. The tutor header keeps
 unresolved clarification requests reachable.
 
-On desktop, Home and Read [reserve a column](design/stash/reader-reserved.png)
+On desktop, Home and Read reserve a column
 on the right even when Tutor is closed. Opening Tutor leaves the rooms and
-the passage in place. A [floating window](design/stash/reader-floating.png)
+the passage in place. A floating window
 would cover part of the passage. On phones, Tutor fills the screen and
 **Back** returns to the room.
-
-[Desktop chat bar](design/chat-rail/desktop.png) ·
-[Phone tabs](design/chat-rail/phone-tabs.png) · [Phone chat](design/chat-rail/phone-chat.png) ·
-[Phone overflow](design/chat-rail/phone-overflow.png) ·
-[Phone tutor](design/chat-rail/phone-tutor.png)
 
 ### Two characters: where structure lives
 

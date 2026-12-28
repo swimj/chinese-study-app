@@ -237,7 +237,10 @@ tailscale serve --bg http://127.0.0.1:4317
 
 `npm run start:live` automatically discovers the Mac mini's full MagicDNS name
 at startup. The journal listens on loopback and accepts the discovered HTTPS
-origin alongside loopback HTTP. The app has no separate login, so use your
+origin alongside loopback HTTP. For ordinary browser requests the
+[server](application.ts) checks the exact Host and matches any supplied
+Origin to it. Forwarded headers cannot select the allowed origin.
+The app has no separate login, so use your
 tailnet access policy to limit the Serve endpoint to authorized devices or
 users. Use private [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
 for the journal.
@@ -301,12 +304,12 @@ profile, database path and port on its startup line before connecting ChatGPT.
    JOURNAL_DB="$scratch_dir/journal.sqlite" JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4321 npm start
    ```
 
-2. If the [dummy MCP spike](design/chatgpt-mcp-tunnel-spike.md)
-   is running, stop it with Ctrl-C in its terminal and wait for it to exit.
-   Keep one active `tunnel-client` per tunnel ID so requests go to the intended
-   stdio server. In a second Mini terminal in the same journal directory,
-   reuse the existing tunnel client and tunnel from the
-   [transport setup](design/chatgpt-mcp-tunnel-spike.md#setup-and-observations).
+2. Keep one active `tunnel-client` per tunnel ID so requests go to the intended
+   stdio server. Stop any previous client with Ctrl-C and wait for it to exit.
+   In a second Mini terminal in the same journal directory, start the
+   [tunnel launcher](start-tutor-tunnel.zsh) with the existing tunnel.
+   The [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels.md)
+   covers setup.
 
    ```sh
    npm run journal:tutor-tunnel
@@ -334,10 +337,13 @@ profile, database path and port on its startup line before connecting ChatGPT.
    After the refresh, start a fresh chat on ChatGPT web or iOS and select
    the plugin once. Ask for a synthetic
    save, for example, “I wrote 昨天再下雨了 for ‘Yesterday it rained again.’
-   Explain it and record this in my Mandarin journal.” In the
-   [real-server iOS trial](design/chatgpt-ios-journal-discovery.md), ordinary
-   questions also produced saves without selecting or mentioning the plugin.
-   An explicit request in the same chat recovered a missed moment.
+   Explain it and record this in my Mandarin journal.”
+
+   On Justin’s account in December 2026, three fresh iOS chats saved moments
+   without plugin selection. A fourth needed an explicit request in the same
+   chat to recover the learner’s earlier wording. Even with the plugin selected,
+   the dummy server trial missed a second difficulty in one chat. Ask explicitly
+   when a moment matters.
 
 4. Open the fixture’s Scrapbook. Look for **External tutor · ChatGPT** on
    the note and under **Journal activity**. The note contains the

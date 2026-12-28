@@ -4,7 +4,7 @@ An invited learner opens the same [Journal](../README.md) on each device.
 A saved photo can start a Tutor exchange, an article can become a source
 for a lesson, and Practice can resume an answer after the browser closes.
 All of that learner's saved material lives in one PostgreSQL 17 database
-alongside other learners' separately owned records. The local app still
+alongside other learners' separately owned records. The local app
 runs from a SQLite file and its adjacent files.
 
 For deployment use the [operator runbook](../hosted/RUNBOOK.md) and the
@@ -15,26 +15,20 @@ and recovery checks are incompatible with this service.
 
 ## Recovery during beta
 
-The owner uses the hosted Journal daily. The live database contains
-private learner data and has no backup yet. Before the next update that
-changes the database and each such update thereafter, the operator
-[saves a whole-database copy on the Mini](../hosted/RECOVERY.md).
-Saving reads from the running database without changing it.
-
-Before beta invitations, the copy command must work against the hosted
-database. Tell each early learner this is a beta and their data could be
-lost. A local load preserves learner boundaries and pending work while
-keeping application connections closed. Point-in-time recovery, daily
-copies outside Railway, full restore drills and recovery of one learner
-come later. None blocks daily use, product work or invitations.
+[Save a whole-database copy on the Mini](../hosted/RECOVERY.md) before each
+update that changes the database. The save reads from the running service.
+Verify a successful hosted save before invitations and tell early
+learners that beta data can be lost. Restoring locally keeps application
+connections disabled. Point-in-time recovery, automated copies outside
+Railway, full restore drills and single-learner recovery are deferred during
+beta. See the [offsite policy](../hosted/OFFSITE.md).
 
 ## One application
 
 The hosted web and worker processes run with Node's SQLite module disabled.
 The [release build](../hosted/build.sh) checks that both can load this way.
 PostgreSQL 17 holds the learner records, work queue, images and dictionary.
-The [local server](../server.ts) continues to open the same SQLite file.
-The two schemas evolve independently.
+The hosted and local schemas evolve independently.
 
 Both use [the screens](../public/index.html), [application.ts](../application.ts),
 [journal.ts](../journal.ts), the [practice rules](../ARCHITECTURE.md) and
@@ -67,38 +61,33 @@ restricted runtime and guard the main rule modules.
 
 ### What travels with a learner
 
-The [domain migration](../hosted/storage/migrations/002_domain.sql)
-replaces the initial mirror tables on a fresh installation. It refuses an
-already provisioned service. The [46 domain relations](../hosted/storage/relations.ts)
-use learner-first keys, explicit order and same-learner references where the
-parent must exist. An annotation can still refer to a built-in reading.
-A conversation has individual turns. A saved piece, a word intake, a
-document and its reading progress have separate identities. The current
-session, ordered cards, attempts, time credits, teaching events, judgments
-and preparation records are separate. The learned catalog has entries and
-decision receipts. A bookmark change leaves both the article and unrelated
-conversation rows untouched. A [storage test](../hosted/test/storage.test.ts)
-checks this using PostgreSQL row versions.
+The [PostgreSQL schema](../hosted/storage/migrations/002_domain.sql) uses
+learner-first keys, explicit order and same-learner references where the
+parent must exist. For example, reading progress has its own row so a
+bookmark update leaves the article and conversation rows untouched.
+[Record codecs](../hosted/storage/journal.ts) keep structured card content
+and historical model inputs together where they are read and written as a
+unit. A query, constraint or independent write can justify splitting out a
+field. Preserve exact historical inputs and ordering when changing encoding.
 
-[Encoding and decoding](../hosted/storage/journal.ts) keep the board,
-structured card content, historical model inputs and other fields that
-travel together as JSON. Many evidence fields retain their existing text
-representation, including timestamp strings and serialized trace details.
-That preserves exact historical inputs and ordering. Split these further
-when a query, constraint or independent write needs it. The current
-[read and write adapter](../hosted/storage/records.ts) batches ordered
-reads, skips old comparison prompts during ordinary work and appends new
-immutable evidence. It compares mutable records by key and writes changed
-rows or deletions in batches. Committing also checks the learner's version.
-On failure the entire working set must be discarded.
+The [persistence adapter](../hosted/storage/records.ts) batches ordered reads,
+leaves most historical comparison inputs in PostgreSQL during ordinary work,
+and appends new immutable evidence separately from mutable state. It writes
+changed rows and deletions by key. A version check guards commits. Discard
+the working set after a failed commit.
+
+Retain the links among attempts, events, judgments, displayed cards and
+scheduling when changing practice storage. Attempt review and Tutor quotes need the
+original cue, answer and feedback. Retry grading and later practice decisions
+also depend on that evidence. Check those readers before treating old card
+content or diagnostic rows as disposable.
 
 The [read-only language interface](../reader-language.ts) offers spellings,
 senses and search. The [operator](../hosted/language-import.ts) verifies
 the published v1 assets and installs the public indexes in the
 [dictionary schema](../hosted/storage/migrations/003_language.sql).
 Each [worker](../hosted/language.ts) verifies the converted entries and
-builds immutable lookup indexes once. A static indexed file could supply
-this same interface later. Personal definitions, lookup history and
+builds immutable lookup indexes once. Personal definitions, lookup history and
 feedback always belong to the learner's journal.
 
 The [importer](../hosted/import/run.ts) checks a sealed, stopped copy,
@@ -108,7 +97,6 @@ only verifies. Enablement ends the comparison window. Review the
 [exclusion list](../hosted/IMPORT.md#what-the-inventory-covers) before a
 switch. Automatic Wikimedia pictures are excluded. Learner screenshots
 and previously imported notes remain.
-No local stored format change is required.
 
 ## Ownership and delivery
 
@@ -186,8 +174,6 @@ of 30, replenishing one per second. Only connection intake shares that limit.
    through that credential independently. Accepted work still runs for its owner.
    Disabling an account increments its generation, fences old workers and
    pauses work until re-enabled. Re-enable only after verifying ownership.
-   Unlikely cases shouldn’t make everyday use slower or worse. When you
-   return to a tab, you see the journal immediately, just as you left it.
    The [browser boundary](../public/sign-in.js) uses a fresh document per
    sign-in, per-view tab drafts, authenticated image bytes and private
    operator modules. Developer notes wait for a server receipt. A learner
@@ -201,59 +187,42 @@ including the separate midnight boundary. UTC timestamps remain instants.
 
 ## Size and timing evidence
 
-The risk was the cost of loading a learner's history and running
-selection without a local SQL engine. The synthetic journal had 5,006
-attempts, 5,032 events, 1,005 saved items and 4,014 conversation turns
-in 9,338,698 bytes of serialized source rows. The first PostgreSQL
-experiment loaded it in 66 ms. In-process state, Practice and phrase
-save took 39.4, 30.4 and 62 ms compared with 16.6, 9.5 and 34.6 ms
-locally. Selection took 120.4 ms against 39.5 ms. This led to skipping
-unchanged attempts and old comparison inputs and tracking appended
-evidence separately.
+In the first synthetic PostgreSQL comparison, practice selection took
+120.4 ms against 39.5 ms locally. That cost motivated skipping unchanged
+attempts and old comparison inputs and tracking appended evidence separately.
 
-The repeat below used the standalone release for HTTP. The cold command
-load took 81 ms. Both runs used Node 24.24.0 on macOS, a private socket
-and PostgreSQL 17.7 built with anonymous shared memory for the sandbox.
-Values are medians in milliseconds after one warmup, five samples each.
-
-| Work | Local SQLite | Hosted PostgreSQL |
-| --- | ---: | ---: |
-| Open full state over loopback HTTP | 42.6 | 85.0 |
-| Open Practice over HTTP | 10.6 | 17.7 |
-| Keep a phrase over HTTP | 75.0 | 106.9 |
-| Collect evidence and choose practice in process | 47.2 | 93.3 |
-| Full offline curation pass including persistence | 255.4 | 238.2 |
-
-Run `bash hosted/test/postgres.sh benchmark` as described in the
-[runbook](../hosted/RUNBOOK.md). [HTTP timings](../hosted/test/benchmark-http.mjs)
-include JSON, loopback, authentication and result delivery where applicable.
-[Rule timings](../hosted/test/benchmark.ts) include serialization and changed
-rows. Both use the seed dictionary and deterministic demo choices. No model
-latency, remote network or pile of screenshots is included. Repeated attempts
-exercise history size more than vocabulary diversity. This measures one
-journal at a time and establishes no production latency guarantee.
+The [PostgreSQL benchmark](../hosted/RUNBOOK.md#verify-a-release-without-outside-services)
+compares local and hosted paths on a synthetic journal with thousands of
+attempts and conversation turns. The [HTTP benchmark](../hosted/test/benchmark-http.mjs)
+includes loopback, authentication and delivery. The [rule benchmark](../hosted/test/benchmark.ts)
+isolates application, serialization and persistence costs. Both use a seed lexicon
+and run without provider calls. Use them to compare changes
+under the same setup. Assess hosted latency and capacity separately with
+real network, image and provider costs and concurrent learners.
 
 ### Capacity
 
-Budget for active learners, concurrent replies, model inputs and the
-shared dictionary. A worker uses a pool of up to 32 connections including
-a notification listener. Idle accounts release their working sets and
-hold no dedicated connection. A cold command still loads much of one
-learner's lifetime history, including attempts, activity and lookup
-receipts. The cost of comparing mutable collections and serializing the
-full state grows with that history. Synchronous decisions can delay
-other people in the same process. This is sized for several invited
-people. Measure peak memory, queue delay, cold start, volume and
-request latency before increasing enrollment. Narrowing command reads
-by area and paging long histories are the next useful scaling work.
+Budget for concurrent working sets, replies, model inputs and the shared
+read-only dictionary. Idle accounts release memory and hold no dedicated
+connection. A cold command loads much of a learner's lifetime history,
+including attempts, activity and lookup receipts. Row comparisons and full
+state serialization grow with that history. Synchronous rules can also delay
+other learners handled by the same process.
+
+Before adding accounts, measure peak memory, queue delay, cold starts,
+request latency and volume under concurrent use. Compare service metrics
+across quiet and active periods to distinguish idle resource usage from work
+that scales with traffic. Include every learner's images, row and index
+sizes, and write traffic in the database budget. Use the measured size of
+the whole-database copy when planning transfer and storage. When estimating
+the size of a local journal before import, run
+[`node journal-size.ts COPY MANIFEST`](../journal-size.ts) on a
+[sealed copy](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import).
+The report separates file sizes from stored value bytes by category. Those
+value bytes describe the source content, and PostgreSQL has its own row and
+index overhead.
 
 ## When SQLite can be removed
-
-The developer's daily journal has moved to Railway. New study writes
-belong there. Preserve a readable local source until any outstanding work
-is accounted for. For other imports, verify the stopped journal and sidecars,
-exclusions, hosted screens, due work and provider settings before retiring
-local writing.
 
 Remove the local adapter branches, server and local-only
 tools when no remaining workflow depends on them. Preserve tests for

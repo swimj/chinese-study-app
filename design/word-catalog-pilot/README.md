@@ -1,6 +1,8 @@
 # Raw word-catalog pilot · 1 December 2026
 
-**Adjust the cross-check before scaling to 2,000 spellings.** On 1,950 fresh natural taps, the raw catalog cut routing to Sol from **99.95% to 87.79%**, a **12.15 percentage-point reduction**. I judged **2 of 237 accepted generated cards invalid (0.84%)**, including one borderline case. Both showed a reading appropriate to the character but explained the wrong lexical unit. The pilot cleared the coverage target and all eight must-defer challenges. It missed the blueprint’s zero-wrong-card target. [Blueprint and gates](../word-catalog-generation.md)
+This historical baseline explains the compound checks in the [v1 lexicon evaluation](../segmentation-lexicon.md#the-v1-release-decision). The [offline scorer](score.mjs) uses the original 0.90 cutoff for these frozen traces.
+
+On 1,950 fresh natural taps, the raw catalog cut routing to Sol from **99.95% to 87.79%**, a **12.15 percentage-point reduction**. I judged **2 of 237 accepted generated cards invalid (0.84%)**, including one borderline case. Both showed a reading appropriate to the character but explained the wrong lexical unit.
 
 ## Every invalid acceptance
 
@@ -29,25 +31,14 @@ Counts below use all lookups in the column. “Below 0.90” means a positive op
 
 **All eight must-defer challenges deferred.** Three needed a missing sense or reading (着凉, hú in mahjong, and dī for a taxi), three selected fragments, and two had unresolved readings. Of the 16 with a fitting card, eight accepted correctly and eight unnecessarily deferred below threshold, including 張 counting beds and liǎo settling a debt. There were **0/8 invalid challenge acceptances**. [Challenge passages and expected readings](taps.jsonl)
 
-## What to change
+## Calibration
 
-Add a contrastive occurrence for single-character verbs to the cross-check. Show a use that licenses the standalone card (请回一句) and a longer word that tempts the selector to accept the same label (回答问题). Keep an independently valid card. Give the selector a concise construction note when it could distinguish the two. Run the checked inventory on these frozen taps for a paired comparison, then repeat on fresh text before scaling. Missing senses such as mahjong hú already deferred successfully. Filling those gaps has lower priority than preventing misleading acceptances.
-
-This run measures the **raw baseline only**. The passages expose two concrete cases for a checker to try to prevent. The improvement from checking remains unmeasured.
+The [48-spelling calibration](https://github.com/swimj/chinese-study-app/tree/9dc0fa2cba1428c2eb8536ec919515ca55444862/design/word-catalog-calibration) illustrates two rules in the [v1 authoring brief](../../language-assets/briefs/catalog-v1.md). A marked example must support the meaning of the exact span. In 能【干】, “capable at work” belongs to 能干 as a whole. A classifier needs a counted unit. In 两条烟, 条 counts cartons, which the shape of a cigarette cannot explain. The author’s second pass missed that case.
 
 ## Reproduction and scope
 
-- **Catalog.** I authored all 128 ranked requests directly as Codex (GPT-6) with the blueprint’s generation brief. Six later script variants already had entries and I held 德拉尼 because the spelling alone did not identify its referent. The raw draft contains 152 readings and 376 senses. The ranked inputs represent 1,066/2,110 tokens in the pinned frequency pilot. **No model API calls were used to generate or cross-check catalog content.** Each reading names the generator and has a null checker. The draft was frozen before I saw the passages. [Ranked inputs](requests.jsonl) · [Raw generation](generation.jsonl) · [Provenance and hashes](manifest.json)
+- **Catalog.** I authored all 128 ranked requests directly as Codex (GPT-6) with the [frozen generation brief](https://github.com/swimj/chinese-study-app/blob/9dc0fa2cba1428c2eb8536ec919515ca55444862/design/word-catalog-calibration/generate-v1.md). Six later script variants already had entries and I held 德拉尼 because the spelling alone did not identify its referent. The raw draft contains 152 readings and 376 senses. The ranked inputs represent 1,066/2,110 tokens in the pinned frequency pilot. **No model API calls were used to generate or cross-check catalog content.** Each reading names the generator and has a null checker. The draft was frozen before I saw the passages. [Ranked inputs](requests.jsonl) · [Raw generation](generation.jsonl) · [Provenance and hashes](manifest.json)
 - **Sample.** A separate agent chose taps and annotated spans, readings and meanings without seeing the cards or decisions. The first 350 natural taps yielded 45 acceptances, so we added a fixed 1,600 taps from the next licensed stories and encyclopedia sentences. The resulting 307 pages or sentences sample word occurrences, with repeated constructions and names. Learner-selected taps may have a different mix. The 24 authored challenge selections are scored separately. [Sources, sampling and licenses](sources.md)
-- **Measurement.** The two arms used the same taps, bundled dictionary and live reader decision function with isolated seed or pilot inventories. OpenRouter served `liquid/d1-ultra-20261015` for all 775 decision calls. The live prompts, 0.90 threshold and 1.2-second timeout applied. The runner stopped at the point where Sol would be called. These rates measure routing, not Sol’s answer quality. [Runner](../../lookup-experiment/catalog-pilot-run.ts) · [Live policy](../../reader-decision.ts)
+- **Measurement.** The two arms used the same taps, bundled dictionary and live reader decision function with isolated seed or pilot inventories. OpenRouter served `liquid/d1-ultra-20261015` for all 775 decision calls. The original run used paragraph context, separate fields, a 0.90 threshold and a 1.2-second timeout. The runner stopped at the point where Sol would be called. These rates measure routing, not Sol’s answer quality. [Runner](../../lookup-experiment/catalog-pilot-run.ts) · [Current policy](../../decision-policy.ts)
 
-From the repository root, reproduce the published counts offline or collect fresh paid decisions with `OPENROUTER_API_KEY` set. Use a new output filename for each measurement.
-
-```sh
-node design/word-catalog-pilot/score.mjs
-npm ci
-node --env-file-if-exists=.env.keys lookup-experiment/catalog-pilot-run.ts /tmp/catalog-first.jsonl
-node --env-file-if-exists=.env.keys lookup-experiment/catalog-pilot-run.ts /tmp/catalog-extension.jsonl --extension
-```
-
-For an interrupted run, append `--resume` with the same inputs and runner version. If the process died while holding the output lock, confirm it has exited before removing its leftover `.lock` file. The checked-in traces preserve the original decisions. Fresh calls can return different probabilities.
+From the repository root, run `node design/word-catalog-pilot/score.mjs` to reproduce the counts offline. Fresh runs use the current decision threshold (0.85). The [comparison guide](../../lookup-experiment/README.md) covers collecting and scoring new traces.

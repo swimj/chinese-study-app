@@ -1,6 +1,6 @@
-# Fresh passage and tap sources
+# Passage sources and credits for the raw catalog pilot
 
-The 350 natural taps sample word occurrences in two genres. The passage selector and annotator (Codex, GPT-6) worked without access to the generated catalog or model decisions. The 24 additional challenge selections test specified readings, meanings and boundaries. Keep their results separate when estimating coverage. [Passages](passages.jsonl) · [Taps and editorial readings](taps.jsonl)
+These credits and sampling decisions document the [scorer’s fixtures](README.md). The first 350 natural taps sample word occurrences in two genres. The passage selector and annotator (Codex, GPT-6) worked without access to the generated catalog or model decisions. The 24 additional challenge selections test specified readings, meanings and boundaries. Keep their results separate when estimating coverage. [Passages](passages.jsonl) · [Taps and editorial readings](taps.jsonl)
 
 ## Story pages
 
@@ -30,7 +30,7 @@ No complete passage appears verbatim in the prior lookup, sense or decision fixt
 
 ## Natural sample extension
 
-The first run yielded 45 natural pilot acceptances. To approach the blueprint’s precision denominator, the extension adds a fixed 1,600 clicks using the same sampling frame, token ranking, click-position rule, corpus revisions and 64% / 36% genre weights. The next twelve CC BY story IDs supply 1,024 clicks across 116 pages. The next 120 treebank test sentences (31–150 inclusive) supply 576 clicks across 117 sentences. The additional story text is reproduced and annotated under the same project license as above. [Frozen passages](extension/passages.jsonl) · [Click positions](extension/taps.jsonl) · [Gold annotations](extension/gold.jsonl)
+The first run yielded 45 natural pilot acceptances. To reach at least 200 natural acceptances, the extension adds a fixed 1,600 clicks using the same sampling frame, token ranking, click-position rule, corpus revisions and 64% / 36% genre weights. The next twelve CC BY story IDs supply 1,024 clicks across 116 pages. The next 120 treebank test sentences (31–150 inclusive) supply 576 clicks across 117 sentences. The additional story text is reproduced and annotated under the same project license as above. [Frozen passages](extension/passages.jsonl) · [Click positions](extension/taps.jsonl) · [Gold annotations](extension/gold.jsonl)
 
 | Story ID and title | Text credit | Chinese translator |
 | --- | --- | --- |

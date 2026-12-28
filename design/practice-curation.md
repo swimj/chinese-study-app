@@ -127,8 +127,7 @@ existing request needs a clear focus that fits an available exercise. Requests
 without such a focus follow the ordinary preparation failure path. When the
 journal removes an unanswered open card it keeps the preparation record and
 returns any linked request to comparison. A late writer on another connection
-cannot restore the card. To re-enable future cards, set `JOURNAL_OPEN_WRITING=1`
-in the journal directory’s `.env` and restart.
+cannot restore the card.
 [Request and card examples](../docs/evaluation/trials/2026-12-19-practice-requests/README.md)
 
 ## What the learner has actually seen
@@ -146,6 +145,8 @@ opportunity revision. A later display of feedback can be traced through the
 card's assignment. Existing lesson and help records with the taught content
 can establish earlier teaching. An old reply without confirmation leaves
 delivery unknown. A prepared card or a mention proves nothing about teaching.
+A valid citation establishes provenance. Review the excerpt to check whether
+the explanation covered the selected distinction.
 
 ### Resuming an intention several sessions later
 
@@ -176,7 +177,7 @@ a rank and closes the gap in the order. It creates no target or preparation
 and calls no writer. A request anywhere in the group bypasses this check.
 
 Preparation checks the introduction again against current evidence.
-A recognition check on cooldown keeps its rank. Preparation and serving enforce those limits.
+A recognition check on cooldown keeps its rank.
 A selection can therefore have a deferred preparation while the decision
 itself remains selected.
 
@@ -258,13 +259,6 @@ step failed. For requested practice it ends preparation and names the
 request in Journal activity. The worker keeps both attempts.
 Missing sources, eligibility restrictions and provider errors get no retry.
 
-The December 16 read-only trial illustrates why citations matter. One
-comparison proposed a reminder for 定型 based on a save and a lookup. A second
-on the same snapshot reported no teaching and proposed direct recognition.
-Neither run established that the learner benefited. A valid citation
-establishes provenance. Review the excerpt to check whether the explanation
-covered the selected distinction.
-
 ## Background comparison, local serving
 
 The [worker](../curation-worker.ts) checks supply locally on restart, at
@@ -317,8 +311,8 @@ admission waits until a comparison is due. The worker takes the tutor
 claim before checking history. It matches the open IDs in the last
 tutor input to stable keys in `curation_members`. Scheduled reviews
 leave that comparison and its timers alone. The worker freezes the input
-and releases SQLite during model calls. It checks space and coverage
-again on publication.
+and makes model calls outside the write transaction. It checks space
+and coverage again on publication.
 
 A failed comparison shows as an error in Model activity and keeps its
 reason in the pass history. The worker retries once after five minutes
@@ -408,10 +402,10 @@ cards stay available for later. [How the browser checks](practice-storage.md#rea
 
 ## Following a decision back from practice
 
-The [history](../curation-history.ts) belongs to the journal's SQLite
-database. An opportunity follows the set of member identities, independent
-of the order of the candidates or the choice of group head. A newly admitted
-target can retain a selection's identity when the source and forms match.
+In the [comparison history](../curation-history.ts), an opportunity follows
+the set of member identities regardless of candidate order or group head.
+A newly admitted target can retain a selection's identity when the source
+and forms match.
 Spelling alone cannot establish continuity. A merge or split links the new
 revision to its predecessors. A change of rank alone can reuse a revision.
 Each comparison adds decisions without rewriting any previous ones.
