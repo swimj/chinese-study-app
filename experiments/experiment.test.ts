@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import { collect } from './results.ts';
 import { execute } from './worker.ts';
 import { experiments, limits, region, projectName, serviceName, trials, type Run } from './experiment.ts';
 import { command, storage } from './main.ts';
-import { runner } from './railway.ts';
+import { Stop, runner } from './railway.ts';
 
 const run: Run = { experiment: 'lookup', revision: 'a'.repeat(40), nonce: randomUUID() };
 const instant = async () => {};
@@ -36,7 +36,8 @@ function harness(t: TestContext) {
     deploymentStopped: true, instances: [{ status: 'EXITED' }] };
   const instance = { serviceId, environmentId, cronSchedule: null, domains: { serviceDomains: [], customDomains: [] },
     latestDeployment: null as typeof deployment | null };
-  const state = { denied: false, logs: [] as string[], mutations: [] as string[], output: [] as string[],
+  const faults = new Map<string, () => Response>();
+  const state = { operations: [] as string[], logs: [] as string[], mutations: [] as string[], output: [] as string[],
     tokenEnv: environmentId, lag: 0, logReads: 0 };
   const sensitive = [owner, router, ai, token, workspaceId, projectId, environmentId, serviceId];
   function publicText(text: string) {
@@ -72,6 +73,7 @@ function harness(t: TestContext) {
       assert.equal(headers.get('Project-Access-Token'), token);
       assert.ok(init.body instanceof Uint8Array);
       state.mutations.push('upload');
+      if (faults.has('upload')) return faults.get('upload')!();
       state.logs = offlineContainer(init.body);
       return Response.json({ deploymentId: deployment.id, url: owner });
     }
@@ -83,6 +85,8 @@ function harness(t: TestContext) {
       assert.equal(headers.get('Authorization'), null);
     } else assert.equal(headers.get('Authorization'), 'Bearer ' + owner);
     if (kind === 'mutation') state.mutations.push(op);
+    state.operations.push(op);
+    if (faults.has(op)) return faults.get(op)!();
     const data = (result: object) => Response.json({ data: result });
     switch (op) {
       case 'Scope': return data({ apiToken: { workspaces: [{ id: workspaceId }] } });
@@ -98,7 +102,6 @@ function harness(t: TestContext) {
       case 'Service':
         assert.deepEqual(variables.input, { name: serviceName, projectId, environmentId,
           variables: { OPENAI_API_KEY: ai, OPENROUTER_API_KEY: router } });
-        if (state.denied) return Response.json({ errors: [{ message: 'Service limit reached ' + owner }] });
         project.services = edges({ id: serviceId, name: serviceName });
         return data({ serviceCreate: { id: serviceId, name: serviceName, projectId } });
       case 'Place':
@@ -124,11 +127,20 @@ function harness(t: TestContext) {
     }
   });
   const call = (args: string[], ask = yes) => command(args, store, ask, instant, () => run.revision, output);
-  return { dir, output, project, workspace, deployment, instance, state, store, call, publicText };
+  const privateText = sensitive.join(' ');
+  async function fails(args: string[], expected: RegExp) {
+    await assert.rejects(call(args), error => {
+      assert.ok(error instanceof Stop);
+      publicText(error.message);
+      assert.match(error.message, expected);
+      return true;
+    });
+  }
+  return { faults, privateText, fails, dir, output, project, workspace, deployment, instance, state, store, call, publicText };
 }
 
-test('setup previews before creating, refuses an occupied trial and rolls back only its own empty project on a quota race', async t => {
-  const { call, workspace, store, state } = harness(t);
+test('setup previews before creating, refuses an occupied trial and resumes its own empty project after a quota race', async t => {
+  const { call, workspace, store, state, faults, privateText, fails } = harness(t);
   await call(['setup'], async () => {
     assert.match(state.output.join(' '), /mandarin-experiments.*Singapore.*New private project/);
     assert.deepEqual(state.mutations, []);
@@ -139,10 +151,91 @@ test('setup previews before creating, refuses an occupied trial and rolls back o
   await assert.rejects(call(['setup']), /service limit/);
   assert.deepEqual(state.mutations, []);
   workspace.projects.edges = [];
-  state.denied = true;
-  await assert.rejects(call(['setup']), /^Error: Railway project or service limit reached\. Check workspace capacity\. No other service was changed\.$/);
-  assert.deepEqual(state.mutations, ['Create', 'Service', 'Remove']);
-  assert.equal(store.load(), null);
+  workspace.projects.edges = edges({ name: projectName, services: edges() }).edges;
+  await fails(['setup'], /still lists.*48-hour/);
+  workspace.projects.edges = [];
+  faults.set('Service', () => Response.json({ errors: [{ message: 'Service limit reached ' + privateText }] }));
+  await fails(['setup'], /service limit.*Setup stopped partway.*main.ts setup/);
+  assert.deepEqual(state.mutations, ['Create', 'Service']);
+  assert.ok(store.load()?.projectId);
+  faults.clear();
+  await call(['setup']);
+  assert.ok(store.load()?.token);
+  assert.deepEqual(state.mutations, ['Create', 'Service', 'Service', 'Place', 'Token']);
+});
+
+test('setup starts with an empty home and names each missing or blank key without showing values', async t => {
+  const { dir, fails, state, call, privateText } = harness(t);
+  const missing = spawnSync(process.execPath, ['experiments/main.ts', 'setup'], { env: { HOME: dir }, encoding: 'utf8' });
+  assert.equal(missing.status, 1);
+  assert.ok(missing.stderr.includes(join(dir, '.config', projectName, 'owner.env')));
+  assert.match(missing.stderr, /Create.*WORKSPACE_TOKEN.*OPENROUTER_API_KEY.*OPENAI_API_KEY/);
+  const path = join(dir, 'owner.env');
+  const settings = readFileSync(path, 'utf8').split('\n');
+  for (const line of settings) {
+    const name = line.split('=')[0];
+    for (const replacement of ['', name + '=   ']) {
+      writeFileSync(path, settings.map(s => s === line ? replacement : s).join('\n'));
+      await fails(['setup'], new RegExp(name + '\\. Set'));
+    }
+  }
+  assert.deepEqual(state.operations, []);
+  writeFileSync(path, settings.join('\n'));
+  chmodSync(path, 0o644);
+  await call(['setup']);
+  assert.deepEqual(state.operations, ['Scope', 'Capacity', 'Create', 'Service', 'Place', 'Token']);
+  writeFileSync(path, settings[0]);
+  await call(['teardown']);
+  writeFileSync(join(dir, 'target.json'), '{' + privateText);
+  await fails(['fetch'], /Cannot read the project receipt.*target.json.*restore/);
+});
+
+test('setup, run and fetch distinguish Railway failures without repeating private diagnostics', async t => {
+  const { faults, fails, call, privateText, store, state } = harness(t);
+  faults.set('Scope', () => Response.json({ data: { apiToken: { workspaces: [] } } }));
+  await fails(['setup'], /WORKSPACE_TOKEN.*one workspace/);
+  for (const args of [['setup'], ['run', 'lookup'], ['fetch']]) {
+    const operation = args[0] === 'setup' ? 'Scope' : 'Runner';
+    faults.set(operation, () => { throw new TypeError(privateText); });
+    await fails(args, /Cannot reach Railway.*network/);
+    faults.set(operation, () => { throw new DOMException(privateText, 'TimeoutError'); });
+    await fails(args, /timed out.*connection/);
+    faults.set(operation, () => new Response(privateText, { status: 401 }));
+    await fails(args, operation === 'Scope' ? /refused.*401.*WORKSPACE_TOKEN/ : /refused.*401.*target.json/);
+    faults.set(operation, () => Response.json({ errors: [{ message: 'Unauthorized ' + privateText }] }));
+    await fails(args, /refused the token.*(WORKSPACE_TOKEN|target.json)/);
+    for (const bad of [() => new Response(privateText), () => Response.json({ data: privateText })]) {
+      faults.set(operation, bad);
+      await fails(args, /Unexpected Railway reply while checking (WORKSPACE_TOKEN|the project token).*Check/);
+    }
+    faults.clear();
+    if (operation === 'Scope') {
+      await call(['setup']);
+      store.save({ ...store.load()!, last: { ...run, deploymentId: 'offline' } });
+    }
+  }
+  faults.set('Logs', () => new Response(privateText));
+  await fails(['fetch'], /Unexpected Railway reply while reading deployment logs.*main.ts fetch/);
+  faults.set('upload', () => Response.json({ url: privateText }));
+  await fails(['run', 'lookup'], /Unexpected Railway reply while uploading.*Upload unconfirmed/);
+  await fails(['fetch'], /Upload unconfirmed/);
+  assert.equal(state.mutations.filter(m => m === 'upload').length, 1);
+});
+
+test('resume verifies the saved service before continuing placement without recreating resources', async t => {
+  const { faults, fails, call, project, state, store, privateText } = harness(t);
+  faults.set('Place', () => new Response(privateText));
+  await fails(['setup'], /Singapore placement.*rerun node experiments\/main.ts setup/);
+  await fails(['run', 'lookup'], /Setup stopped partway/);
+  faults.clear();
+  const marker = project.description;
+  project.description = privateText;
+  await fails(['setup'], /ownership marker/);
+  project.description = marker;
+  await call(['setup'], async () => false);
+  await call(['setup']);
+  assert.deepEqual(state.mutations, ['Create', 'Service', 'Place', 'Place', 'Token']);
+  assert.ok(store.load()?.token);
 });
 
 test('fresh identity and scope checks refuse Journal, renamed or unverified projects, wrong token, and unrelated resources', async t => {
@@ -152,17 +245,21 @@ test('fresh identity and scope checks refuse Journal, renamed or unverified proj
   assert.deepEqual(state.mutations, ['Create', 'Service', 'Place', 'Token']);
   state.mutations = [];
   await assert.rejects(call(['run', 'unknown']), /Use setup/);
-  await assert.rejects(call(['setup']), /receipt/);
+  await assert.rejects(call(['setup']), /Setup is complete/);
   const original = { ...project };
-  for (const change of [{ name: 'mandarin-journal' }, { id: randomUUID() }, { description: '' },
-    { workspaceId: '' }, { services: edges({ id: randomUUID(), name: serviceName }) }, { volumes: edges({}) }]) {
+  for (const [change, reason] of [
+    [{ name: 'mandarin-journal' }, /project name/], [{ id: randomUUID() }, /workspace ID/],
+    [{ description: '' }, /ownership marker/], [{ workspaceId: randomUUID() }, /workspace ID/],
+    [{ services: edges({ id: randomUUID(), name: serviceName }) }, /one-shot service/],
+    [{ volumes: edges({}) }, /storage/], [{ isPublic: true }, /public/], [{ environments: edges() }, /production/],
+  ] as const) {
     Object.assign(project, change);
-    await assert.rejects(call(['run', 'lookup']), /Cannot confirm/);
-    await assert.rejects(call(['teardown']), /Cannot confirm/);
+    await assert.rejects(call(['run', 'lookup']), reason);
+    await assert.rejects(call(['teardown']), reason);
     Object.assign(project, original);
   }
   state.tokenEnv = randomUUID();
-  await assert.rejects(runner(store.load()!), /Cannot confirm/);
+  await assert.rejects(runner(store.load()!), /Wrong project token/);
   assert.deepEqual(state.mutations, []);
   await call(['teardown']);
   await call(['teardown']);
@@ -178,6 +275,7 @@ test('one named upload, exit, delayed reordered logs, scoring and offline recove
   const path = join(output, readdirSync(output)[0]);
   const files = readdirSync(path).map(file => join(path, file));
   assert.equal(files.length, 2);
+  for (const file of files) assert.equal(statSync(file).mode & 0o777, 0o600);
   const { rows } = exportDecisions(files);
   assert.equal(rows.length, 264);
   assert.equal(rows.filter(r => r.error).length, 2);
@@ -208,9 +306,16 @@ test('one named upload, exit, delayed reordered logs, scoring and offline recove
   await assert.rejects(call(['fetch']), /Incomplete/);
   state.logs = logs.slice(1);
   await assert.rejects(call(['fetch']), /Incomplete/);
+  state.logs = [logs[0].slice(0, logs[0].indexOf(' ') + 1) + 'invalid record', ...logs.slice(1)];
+  await assert.rejects(call(['fetch']), /Invalid records/);
   state.logs = logs;
+  deployment.deploymentStopped = false;
+  await assert.rejects(call(['fetch']), /still running.*main.ts fetch/);
+  deployment.deploymentStopped = true;
   deployment.status = 'CRASHED';
-  await assert.rejects(call(['fetch']), /Incomplete/);
+  await assert.rejects(call(['fetch']), /CRASHED.*logs/);
+  await assert.rejects(command(['fetch'], store, yes, instant, () => 'b'.repeat(40), output),
+    /git switch --detach a{40}\nnpm ci\nnode experiments\/main.ts fetch\ngit switch -/);
   assert.equal(readdirSync(join(output, '..')).includes('results'), false);
   deployment.status = 'SUCCESS';
   await call(['fetch']);
