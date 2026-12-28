@@ -9,6 +9,8 @@ import { decisionQuestion, questionTypes } from '../lookup-experiment/decision-q
 export const projectName = 'mandarin-experiments';
 export const serviceName = 'one-shot';
 export const region = 'asia-southeast1-eqsg3a';
+// Only print known Railway identifiers. An unexpected field could contain a secret.
+export const railwayRegion = z.enum([region, 'europe-west4-drams3a', 'us-east4-eqdc4a', 'us-west2']);
 export const limits = { calls: 264, milliseconds: 360_000 };
 export const experiments = {
   lookup: { arms: comparisonArms, limits },

@@ -92,7 +92,7 @@ export async function command(args: string[], store: ReturnType<typeof storage>,
   const [action, experiment] = args;
   if (!['setup', 'run', 'fetch', 'teardown'].includes(action) || args.length !== (action === 'run' ? 2 : 1) ||
       (action === 'run' && !manifest.shape.experiment.safeParse(experiment).success)) throw new Stop(usage);
-  console.log(`Railway project ${projectName} · production · ${serviceName} · Singapore (${region})`);
+  console.log(`Railway project ${projectName} · production · ${serviceName} · target Singapore (${region})`);
   const t = store.load();
   if (action === 'setup') {
     if (t?.token) throw new Stop('Setup is complete. Use node experiments/main.ts run lookup-timing or node experiments/main.ts teardown.');
