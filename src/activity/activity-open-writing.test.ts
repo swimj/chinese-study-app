@@ -1,13 +1,13 @@
-import './test/enable-open-writing.ts';
+import '../../test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { activityStep, createActivity } from './activity.ts';
-import { demoCuration } from './demo-curation.ts';
-import { openJournal } from './journal.ts';
-import { demoTutor } from './practice.ts';
-import { demo, idle } from './test/curation.ts';
+import { demoCuration } from '../../demo-curation.ts';
+import { openJournal } from '../../journal.ts';
+import { demoTutor } from '../../practice.ts';
+import { demo, idle } from '../../test/curation.ts';
 
 test('curation and generation run as background jobs while notices follow their event', async () => {
   const activity = createActivity(new DatabaseSync(':memory:'));

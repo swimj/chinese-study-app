@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { createActivity } from './activity.ts';
+import { createActivity } from './src/activity/activity.ts';
 import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { upsertTarget } from './record.ts';

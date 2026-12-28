@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AdmissionDecision } from '../admission.ts';
+import type { AdmissionDecision } from '../src/intake/admission.ts';
 import { sourceView } from '../history-view.ts';
 import { describeLookupSources, lookupView } from '../src/reading/lookup-encounters.ts';
 import type { TurnContext } from '../tutor.ts';

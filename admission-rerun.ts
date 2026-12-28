@@ -8,12 +8,12 @@ import { parseArgs } from 'node:util';
 import {
   activeWithdrawals, admitted, admissionSource, EXPLICIT_SOURCE, isAdmission, legacyAdmissionEvent, legacySaves, withEncounterEvidence,
   type AdmissionBody, type AdmissionInput,
-} from './admission.ts';
+} from './src/intake/admission.ts';
 import { hasPracticeSlice, invalidatePractice } from './practice-storage.ts';
 import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
 import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
-} from './lookup-admission.ts';
+} from './src/intake/lookup-admission.ts';
 import { describeLookupSources, readingEvidence } from './src/reading/lookup-encounters.ts';
 import { demoTutor, practiceHistoryByForm } from './practice.ts';
 import {
@@ -21,7 +21,7 @@ import {
   type JudgmentRecord, type NewEvent, type RecordedEvent, type Target,
 } from './record.ts';
 import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './storage.ts';
-import { describeSaved, type WordIntake } from './word-intake.ts';
+import { describeSaved, type WordIntake } from './src/intake/word-intake.ts';
 
 type History = ReturnType<typeof readAdmissionHistory>;
 type Saved = History['saved'][number];

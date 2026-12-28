@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
-import { activityStep } from './activity.ts';
+import { activityStep } from './src/activity/activity.ts';
 import { CHAT_QUIET_MS, nextChatStretch } from './chat-notices.ts';
 import { collectCuration } from './curation-pool.ts';
 import { diagnostics } from './diagnostics.ts';

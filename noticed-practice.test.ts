@@ -13,7 +13,7 @@ import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { addJudgment, appendEvent, eventById, events, targetByForm } from './record.ts';
 import { RECALL_GAP } from './session.ts';
 import type { TurnContext } from './tutor.ts';
-import { createActivity } from './activity.ts';
+import { createActivity } from './src/activity/activity.ts';
 import { seedFinishedSession, seedQueued } from './test/queued.ts';
 
 const demo = {

@@ -4,7 +4,7 @@ import { displayInput } from './teaching-events.ts';
 import { randomUUID } from 'node:crypto';
 import { openLocal } from './unit.ts';
 import { diagnostics } from './diagnostics.ts';
-import { createActivity } from './activity.ts';
+import { createActivity } from './src/activity/activity.ts';
 import { ImportPreview } from './src/reading/import-validation.ts';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import { assetFor, operatorOnly } from './assets.ts';
@@ -27,7 +27,7 @@ import { lookupShownRequest } from './src/reading/reader-lookup-input.ts';
 import { feedbackRequest, readerLedger } from './src/reading/reader-ledger.ts';
 import { devNoteInput, devNotes } from './dev-notes.ts';
 import { AttachmentError, maxAttachmentBytes, readJpeg, saveJpeg } from './attachments.ts';
-import { captureGuideRequest, guideCapture } from './capture-guide.ts';
+import { captureGuideRequest, guideCapture } from './src/intake/capture-guide.ts';
 
 export function createApplication(storage: JournalStorage, release: LanguageRelease,
   developer: boolean, fixturePracticeExamples = false) {

@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { readAttachment, saveAttachment } from './attachments.ts';
-import { actionSchema, openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
-import { eventById, judgments } from './record.ts';
-import { situations } from './situations/index.ts';
-import type { TurnContext } from './tutor.ts';
+import { readAttachment, saveAttachment } from '../../attachments.ts';
+import { actionSchema, openJournal } from '../../journal.ts';
+import { demoFriend, demoTutor } from '../../practice.ts';
+import { eventById, judgments } from '../../record.ts';
+import { situations } from '../../situations/index.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const demo = {
   mode: 'demo' as const,
@@ -22,7 +22,7 @@ const capture = (text: string, context?: string) => ({ type: 'capture' as const,
 function imageFixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), 'journal-capture-'));
   const path = join(directory, 'test.sqlite');
-  const jpeg = readFileSync(new URL('./test/river-postcard.jpg', import.meta.url));
+  const jpeg = readFileSync(new URL('../../test/river-postcard.jpg', import.meta.url));
   const attachmentId = saveAttachment(path, jpeg);
   const calls: TurnContext[] = [];
   const backend = { ...demo, tutor: async (ctx: TurnContext) => {

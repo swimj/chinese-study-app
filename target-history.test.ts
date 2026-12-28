@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { traceReport } from './curation-history.ts';
-import { lookupRequest, storeLookupReview } from './lookup-admission.ts';
+import { lookupRequest, storeLookupReview } from './src/intake/lookup-admission.ts';
 import { recordNoticedTargets } from './noticed-targets.ts';
 import { addJudgment, appendEvent, createRecordTables, upsertTarget } from './record.ts';
 import { targetHistory } from './target-history.ts';

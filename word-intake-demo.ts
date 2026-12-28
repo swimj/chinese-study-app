@@ -3,7 +3,7 @@ import {
   type WordContent,
   type WordDecision,
   type WordRequest,
-} from './word-intake.ts';
+} from './src/intake/word-intake.ts';
 
 export const demoStashGlosses: Record<string, string> = {
   透透气: 'Step out for some air or a change of scene.',

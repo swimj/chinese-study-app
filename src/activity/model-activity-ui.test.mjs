@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
-import { preparationStory } from './public/preparation-story.js';
-import { actionSpend, activityClock, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout, traceStatus } from './public/model-activity.js';
+import { preparationStory } from '../../public/preparation-story.js';
+import { actionSpend, activityClock, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout, traceStatus } from '../../public/model-activity.js';
 
 test('activity times use the local date and the zone offset at each instant', () => {
   const clock = activityClock('America/New_York');

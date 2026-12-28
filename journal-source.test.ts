@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { createActivity } from './activity.ts';
+import { createActivity } from './src/activity/activity.ts';
 import { CHAT_QUIET_MS } from './chat-notices.ts';
 import { idle } from './test/curation.ts';
 import { saveAttachment, saveJpeg } from './attachments.ts';

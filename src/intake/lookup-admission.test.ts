@@ -5,14 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { openJournal } from './journal.ts';
-import { seedFinishedSession } from './test/queued.ts';
+import { openJournal } from '../../journal.ts';
+import { seedFinishedSession } from '../../test/queued.ts';
 import { LOOKUP_REVIEWS_PER_PASS, lookupReviews } from './lookup-admission.ts';
-import { demoFriend, demoTutor } from './practice.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
-import { appendEvent, events } from './record.ts';
-import { recordReadReveal } from './teaching-events.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
+import { demoFriend, demoTutor } from '../../practice.ts';
+import { readerLedger } from '../reading/reader-ledger.ts';
+import { appendEvent, events } from '../../record.ts';
+import { recordReadReveal } from '../../teaching-events.ts';
+import type { TurnContext, TutorResult } from '../../tutor.ts';
 
 function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demoTutor(ctx)) {
   const folder = mkdtempSync(join(tmpdir(), 'journal-reading-practice-'));

@@ -1,6 +1,6 @@
 import type { Store } from './unit.ts';
-import { activityStep } from './activity.ts';
-import { finishRecallShadowCall } from './recall-shadow-activity.ts';
+import { activityStep } from './src/activity/activity.ts';
+import { finishRecallShadowCall } from './src/activity/recall-shadow-activity.ts';
 import {
   recallShadowArms, recallShadowPolicy, type RecallShadowProvider, type RecallShadowResult,
 } from './recall-shadow-provider.ts';

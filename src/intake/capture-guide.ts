@@ -1,10 +1,10 @@
-import type { JournalStorage } from './journal-storage.ts';
+import type { JournalStorage } from '../../journal-storage.ts';
 import { Agent, user } from '@openai/agents';
 import { z } from 'zod';
-import { agentRun, journalRunner } from './agent-activity.ts';
-import { attachmentIdSchema, fetchAttachment } from './attachments.ts';
-import { captureFocusSchema, captureIntentSchema } from './situations/capture.ts';
-import { TUTOR_MODEL } from './tutor.ts';
+import { agentRun, journalRunner } from '../activity/agent-activity.ts';
+import { attachmentIdSchema, fetchAttachment } from '../../attachments.ts';
+import { captureFocusSchema, captureIntentSchema } from '../../situations/capture.ts';
+import { TUTOR_MODEL } from '../../tutor.ts';
 
 const text = z.string().trim().max(2048);
 export const captureGuideRequest = z.discriminatedUnion('kind', [

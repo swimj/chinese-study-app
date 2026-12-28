@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { admitted, type AdmissionBody } from './admission.ts';
-import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
-import { appendEvent, events, judgments, type JudgmentRecord } from './record.ts';
-import type { TurnContext } from './tutor.ts';
+import { openJournal } from '../../journal.ts';
+import { demoFriend, demoTutor } from '../../practice.ts';
+import { appendEvent, events, judgments, type JudgmentRecord } from '../../record.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const demo = {
   mode: 'demo' as const,

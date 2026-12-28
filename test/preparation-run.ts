@@ -2,7 +2,7 @@ import type { Store } from '../unit.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { openJournal } from '../journal.ts';
-import { activityStep } from '../activity.ts';
+import { activityStep } from '../src/activity/activity.ts';
 import { catalogue, demoTutor } from '../practice.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../record.ts';
 import type { TurnContext } from '../tutor.ts';

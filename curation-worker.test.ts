@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { activityStep, createActivity } from './activity.ts';
+import { activityStep, createActivity } from './src/activity/activity.ts';
 import { traceReport } from './curation-history.ts';
 import { dailyOpenings, previewSupply } from './curation-supply.ts';
 import { collectCuration } from './curation-pool.ts';

@@ -251,7 +251,7 @@ Home saves, saves requested during clarification, tutor stashes, and the `addWor
 
 One lookup in Read or on a practice card can supply evidence when judging a save or ask. Two independent lookups of the same form make it a candidate in its own right. The threshold applies separately to each accepted sense ID, with unidentified answers in their own group. A tap or deliberate selection and its **Check in context** rechecks count once, using the latest answered, unflagged result for that gesture. The evidence includes the number of gestures, distinct readings and distinct cards, the first and last encounter times, and the most recent sentence, gloss and pronunciation. Lookups in different parts of the same card share a source.
 
-Before a background comparison, the worker reviews up to **three** eligible lookup candidates for admission. Further admission judgments wait for a later pass. The journal derives candidates from the reader ledger for each pass and appends the judge’s request, decision and reason to SQLite in `lookup_admissions`. An admission on current evidence can qualify a form for a lesson. Recognition work has its own eligibility rules. More taps on the same sense can leave an existing grant in place while its source remains valid. Practice schedules one target per spelling and keeps the sense taught in a lesson based on lookups for its recalls. The original lookups stay in the ledger. [Candidate threshold and pass cap](lookup-admission.ts)
+Before a background comparison, the worker reviews up to **three** eligible lookup candidates for admission. Further admission judgments wait for a later pass. The journal derives candidates from the reader ledger for each pass and appends the judge’s request, decision and reason to SQLite in `lookup_admissions`. An admission on current evidence can qualify a form for a lesson. Recognition work has its own eligibility rules. More taps on the same sense can leave an existing grant in place while its source remains valid. Practice schedules one target per spelling and keeps the sense taught in a lesson based on lookups for its recalls. The original lookups stay in the ledger. [Candidate threshold and pass cap](src/intake/lookup-admission.ts)
 
 In the offline fixture, 散场 appears in two readings and qualifies for a lesson. 一群 appears in two readings and can get a read check in its concert-essay sentence. 氍毹 comes up twice in one reading, which counts as one source. 樟木箱 has one lookup. Run `npm run journal:rejudge -- --demo` to see the admission decisions and counts.
 
@@ -279,7 +279,7 @@ The journal stores UTC ISO timestamps. `day.ts` derives the day keys using the l
 
 **Choose the cheapest test that catches the bug on the app's actual path.**
 
-1. **Node unit test** first. [capture-ui.test.mjs](capture-ui.test.mjs) runs
+1. **Node unit test** first. [src/intake/capture-ui.test.mjs](src/intake/capture-ui.test.mjs) runs
    the composer with a simulated DOM (`happy-dom`).
 2. **API or storage boundary** if the bug depends on it. Check existing
    [learner scenarios](scenarios/README.md).

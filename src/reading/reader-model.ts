@@ -1,4 +1,4 @@
-import { activityStep, recordProviderUsage } from '../../activity.ts';
+import { activityStep, recordProviderUsage } from '../activity/activity.ts';
 import { traceContext, type LookupPassage } from './lookup-trace.ts';
 import { z } from 'zod';
 export type Arm = 'fast' | 'strong' | 'context';

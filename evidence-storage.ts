@@ -2,7 +2,7 @@
 // Queries return domain records. Both implementations operate within the
 // caller's transaction and leave eligibility and scheduling to the caller.
 import { isUnit, type Store, type Records } from './unit.ts';
-import type { AdmissionBody } from './admission.ts';
+import type { AdmissionBody } from './src/intake/admission.ts';
 import type { State } from './journal.ts';
 import type { EventKind, HostedSummary, JudgmentRecord, NewEvent, NoticedCorrection, RecordedEvent, Target,
   TargetKind, TargetOrigin } from './record.ts';

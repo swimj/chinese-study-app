@@ -23,7 +23,7 @@ import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, tea
 import { z } from 'zod';
 import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './practice-selection.ts';
 import type { PracticeVisit } from './src/reading/reader-lookup-input.ts';
-import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
+import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './src/activity/activity.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './src/reading/import-validation.ts';
@@ -57,7 +57,7 @@ import {
 export { JournalConflict } from './src/reading/annotations.ts';
 import { catalogue, demoFriend, demoTutor, type Card } from './practice.ts';
 import { runPracticeRecallShadow } from './practice-recall-shadow.ts';
-import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, recallShadowJob } from './recall-shadow-activity.ts';
+import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, recallShadowJob } from './src/activity/recall-shadow-activity.ts';
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
 import { likelyRecallTypo, type RecallLexicon } from './recall-typo.ts';
 import { refreshNote, refreshTargetRanges } from './situations/refresh.ts';
@@ -77,13 +77,13 @@ import {
   addWord, addWordAction, clarifyWordAction, retryWordAction, resumeWord, reusableWord, finishWord, wordRequest,
   describeSaved, intakeReply, isExplicitSave, needsChoice,
   OfflineWordUnavailable, type WordIntake, type WordContent, type WordDecision,
-} from './word-intake.ts';
-import { activeWithdrawals, admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './admission.ts';
+} from './src/intake/word-intake.ts';
+import { activeWithdrawals, admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './src/intake/admission.ts';
 import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './src/reading/lookup-encounters.ts';
 import {
   admittedWithLookups, retiredAdmissionForms, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
   storeLookupReview, type LookupOutcome, type LookupReview,
-} from './lookup-admission.ts';
+} from './src/intake/lookup-admission.ts';
 import { discardOldPictures } from './legacy-pictures.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
@@ -376,7 +376,7 @@ export type QueuedCard = Omit<Card, 'kind'> & {
   | { kind: 'read'; readCheck: ReadCheck; readRevealed?: true; reminder?: never }
 );
 /** What an action records beside the journal: events, and rule judgments made on the spot. */
-/** admitted: forms admitted as targets to teach, with the reason (admission.ts). */
+/** admitted: forms admitted as targets to teach, with the reason (src/intake/admission.ts). */
 export type PracticeInputs = {
   target: (form: string) => Target | undefined;
   corrections: () => CorrectionPractice;
@@ -4159,7 +4159,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   // toward an unfinished pair, including history converted above.
   repository.setInitialEventCursor(db, 'comparison_recall_after');
   // Admission is judged from this version on. Words saved before it were saved under
-  // the old rule that every save is studied, until reviewed (admission.ts).
+  // the old rule that every save is studied, until reviewed (src/intake/admission.ts).
   if (!meta(db, 'legacy_admission_ids')) {
     atomic(db, () => {
       if (!meta(db, 'admit_from')) {

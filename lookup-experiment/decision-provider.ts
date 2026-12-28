@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { meterUsage } from '../activity-pricing.ts';
+import { meterUsage } from '../src/activity/activity-pricing.ts';
 import { LookupModelError, runReaderModel, type OpenRouterArm, type Trace } from '../src/reading/reader-model.ts';
 
 export const decisionArms = {

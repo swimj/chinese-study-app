@@ -20,11 +20,11 @@ The [notice worker](../../situations/notice.ts) can append judgments after a ref
 
 ## Admission and rejudge
 
-[Admission](../../admission.ts) sends `admit-v3` the prepared forms and senses, request, clarification, save intent and independent encounters. The [judge](../../situations/admit.ts) returns a decision and reason per form in input order. [`practiceAdmission`](../../journal.ts) combines two paths.
+[Admission](../../src/intake/admission.ts) sends `admit-v3` the prepared forms and senses, request, clarification, save intent and independent encounters. The [judge](../../situations/admit.ts) returns a decision and reason per form in input order. [`practiceAdmission`](../../journal.ts) combines two paths.
 
 - **Intake.** Use the latest completed admission judgment per event. A grant
   from any event suffices. Legacy saves retain their grant until rejudged.
-- **Lookups.** Before comparison, [lookup admission](../../lookup-admission.ts)
+- **Lookups.** Before comparison, [lookup admission](../../src/intake/lookup-admission.ts)
   reviews up to three groups with at least two gestures each, keyed by form
   and accepted sense ID (possibly null). Both gestures can come from one
   reading. `storeLookupReview` appends the encounter and decision to

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import test from 'node:test';
-import { createCapture, replyTarget } from './public/capture.js';
+import { createCapture, replyTarget } from '../../public/capture.js';
 
 test('each open tutor question carries its own reply target and resolved questions have none', () => {
   const capture = { role: 'assistant', text: 'Which part?', captureQuestionId: 'capture-id' };
@@ -21,7 +21,7 @@ test('each open tutor question carries its own reply target and resolved questio
 
 function openComposer(ui = {}, canSubmit = () => true, guide) {
   const { document } = new Window({ url: 'http://localhost/' });
-  const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
   document.body.innerHTML = html.slice(html.indexOf('<section class="capture"'), html.indexOf('</section>', html.indexOf('<section class="capture"'))) + '</section>';
   const get = id => document.getElementById(id);
   const actions = [];

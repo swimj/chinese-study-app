@@ -6,19 +6,19 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { demoCuration } from './demo-curation.ts';
-import { seedFinishedSession, seedCatalogue } from './test/queued.ts';
-import { decisionResponse, stubDecision } from './test/decision-client.ts';
+import { demoCuration } from '../../demo-curation.ts';
+import { seedFinishedSession, seedCatalogue } from '../../test/queued.ts';
+import { decisionResponse, stubDecision } from '../../test/decision-client.ts';
 import { activityStep, createActivity } from './activity.ts';
-import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
-import { events } from './record.ts';
-import { openReaderCatalog } from './src/reading/reader-catalog.ts';
-import { startReaderGrowth } from './src/reading/reader-growth-queue.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
-import { createLookupService } from './src/reading/reader-lookup-service.ts';
-import { readerWorkflow } from './src/reading/reader-workflow.ts';
-import type { TurnContext } from './tutor.ts';
+import { openJournal } from '../../journal.ts';
+import { demoFriend, demoTutor } from '../../practice.ts';
+import { events } from '../../record.ts';
+import { openReaderCatalog } from '../reading/reader-catalog.ts';
+import { startReaderGrowth } from '../reading/reader-growth-queue.ts';
+import { readerLedger } from '../reading/reader-ledger.ts';
+import { createLookupService } from '../reading/reader-lookup-service.ts';
+import { readerWorkflow } from '../reading/reader-workflow.ts';
+import type { TurnContext } from '../../tutor.ts';
 
 const backend = {
   mode: 'demo' as const,

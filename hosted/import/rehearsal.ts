@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { learningDay } from '../../day.ts';
 import { practiceAdmission, practicePriorities } from '../../journal.ts';
-import { lookupOutcomes } from '../../lookup-admission.ts';
+import { lookupOutcomes } from '../../src/intake/lookup-admission.ts';
 import { collectLookups, readingEvidence } from '../../src/reading/lookup-encounters.ts';
 import type { Ranked } from '../../priority.ts';
 import { database } from '../config.ts';

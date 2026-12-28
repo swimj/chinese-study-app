@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activityStep, createActivity } from './activity.ts';
-import { devNotes } from './dev-notes.ts';
-import { initial } from './journal.ts';
+import { devNotes } from '../../dev-notes.ts';
+import { initial } from '../../journal.ts';
 import { beginRecallShadow, finishRecallShadowCall, recallShadowTrace } from './recall-shadow-activity.ts';
-import { Unit } from './unit.ts';
+import { Unit } from '../../unit.ts';
 
 function empty() {
   return new Unit(initial(), {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createActivity } from './activity.ts';
+import { createActivity } from './src/activity/activity.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { demoTutor, demoFriend } from './practice.ts';

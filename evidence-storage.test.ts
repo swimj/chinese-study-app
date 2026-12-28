@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { initial } from './journal.ts';
-import { lookupRequest, lookupReviews, storeLookupReview } from './lookup-admission.ts';
+import { lookupRequest, lookupReviews, storeLookupReview } from './src/intake/lookup-admission.ts';
 import { appendEvent, createRecordTables, targetByForm, targets, upsertTarget } from './record.ts';
 import { evidenceOfTeaching, initializeTeaching, syncTeaching } from './teaching-events.ts';
 import { Unit } from './unit.ts';

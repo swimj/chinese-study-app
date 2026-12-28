@@ -1,4 +1,4 @@
-import { recordProviderUsage, type ActivitySpan } from './activity.ts';
+import { recordProviderUsage, type ActivitySpan } from './src/activity/activity.ts';
 import { recallShadowPolicy } from './src/reading/decision-policy.ts';
 import { runNativeDecision, type DecisionResult } from './lookup-experiment/decision-provider.ts';
 import { meaningRecallArms, recallQuestion, type RecallQuestionInput } from './recall-decision-question.ts';

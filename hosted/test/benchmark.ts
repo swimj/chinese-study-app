@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { buildFixture } from '../../fixture.ts';
-import { createActivity } from '../../activity.ts';
+import { createActivity } from '../../src/activity/activity.ts';
 import { openJournal, type State } from '../../journal.ts';
 import { collectCuration } from '../../curation-pool.ts';
 import { curationView } from '../../curation-view.ts';

@@ -1,13 +1,13 @@
 import { catalogReading } from '../../practice-reading.ts';
 import { demoPracticeLookup } from '../../demo-practice-lookup.ts';
-import { activityStep } from '../../activity.ts';
+import { activityStep } from '../activity/activity.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { runModel } from '../../lookup-experiment/models.ts';
 import type { DecisionPresentation } from '../../lookup-experiment/decision-questions.ts';
-import { readProviderMetadata } from '../../provider-metadata.ts';
+import { readProviderMetadata } from '../activity/provider-metadata.ts';
 import { characterLookup, passageLookups } from '../../public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { openSeedRelease, type LanguageRelease } from './reader-language.ts';

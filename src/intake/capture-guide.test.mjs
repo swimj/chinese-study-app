@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { saveAttachment } from './attachments.ts';
+import { saveAttachment } from '../../attachments.ts';
 
 const focus = { x: 0.25, y: 0.5, width: 0.5, height: 0.25 };
 const phrase = { kind: 'phrase', text: '我昨天有去超市。' };
@@ -37,7 +37,7 @@ test('guide SDK sends only the material being considered and bounds the choices 
   const folder = mkdtempSync(join(tmpdir(), 'capture-guide-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const path = join(folder, 'test.sqlite');
-  const jpeg = readFileSync(new URL('./test/river-postcard.jpg', import.meta.url));
+  const jpeg = readFileSync(new URL('../../test/river-postcard.jpg', import.meta.url));
   const input = { ...photo, attachmentId: saveAttachment(path, jpeg) };
   const { guideCapture } = await import('./capture-guide.ts');
   let request;

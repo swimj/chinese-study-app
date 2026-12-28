@@ -1,8 +1,8 @@
 // Private, exact-form evidence. Keep event order separate from judgment
 // completion time: a later notice can interpret an earlier answer.
 import type { Store } from './unit.ts';
-import type { AdmissionBody } from './admission.ts';
-import { lookupReviews } from './lookup-admission.ts';
+import type { AdmissionBody } from './src/intake/admission.ts';
+import { lookupReviews } from './src/intake/lookup-admission.ts';
 import { eventById, events, judgments, targetByForm } from './record.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { Notice } from './situations/notice.ts';

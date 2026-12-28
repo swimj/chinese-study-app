@@ -1,4 +1,4 @@
-import type { SituationName } from './situations/index.ts';
+import type { SituationName } from '../../situations/index.ts';
 
 // Live calls and reports only. Omitted tools means none.
 // Read arrays and ID-keyed maps as one item. A $ describes the scalar case
