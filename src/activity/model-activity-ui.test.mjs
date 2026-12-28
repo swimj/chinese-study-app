@@ -247,9 +247,13 @@ test('shadow answer preserves an endorsed 0.873 and distinguishes pending, inter
   assert.equal(fields.Reference, '毫不相关');
   assert.equal(fields.Selected, 'Yes');
   assert.equal(fields['P(yes)'], '0.873');
+  assert.equal(fields['Save wait'], '—');
+  assert.equal(fields['Model time'], '90 ms');
   assert.equal(elements(detail, 'p')[0].textContent, 'Pending');
   assert.equal(elements(recallShadowAnswer({ ...shadow, interrupted: true }), 'p')[0].textContent, 'Interrupted');
-  const failed = recallShadowAnswer({ ...shadow, fourWay: { model: 'd1-ultra', elapsedMs: 1200, error: 'timeout' } });
+  const failed = recallShadowAnswer({ ...shadow, fourWay: { model: 'd1-ultra', saveMs: 1400, elapsedMs: 1200, error: 'timeout' } });
+  assert.equal(elements(failed, 'dd').at(-3).textContent, '1.4 s');
+  assert.equal(elements(failed, 'dd').at(-2).textContent, '1.2 s');
   assert.equal(elements(failed, 'dt').at(-1).textContent, 'Error');
   assert.equal(elements(failed, 'dd').at(-1).textContent, 'timeout');
 });

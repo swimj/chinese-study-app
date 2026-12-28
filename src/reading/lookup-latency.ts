@@ -3,28 +3,34 @@ import type { ReaderLookupDecision } from './reader-lookup-service.ts';
 type Evidence = ReaderLookupDecision['evidence'];
 export type LookupTimingEvidence = {
   latency: Evidence['latency'];
-  calls: readonly Pick<Evidence['calls'][number], 'stage' | 'elapsedMs'>[];
+  calls: readonly Pick<Evidence['calls'][number], 'stage' | 'saveMs' | 'elapsedMs'>[];
 };
 
 export function lookupSample(decisionId: string, evidence: LookupTimingEvidence) {
   const { route, dictionaryMs, catalogMs } = evidence.latency;
+  const decision = evidence.calls.find(call => call.stage === 'decision');
+  const context = evidence.calls.find(call => call.stage === 'context');
   return { decisionId, route, dictionaryMs, catalogMs,
-    decisionMs: evidence.calls.find(call => call.stage === 'decision')?.elapsedMs ?? null,
-    contextMs: evidence.calls.find(call => call.stage === 'context')?.elapsedMs ?? null };
+    decisionSaveMs: decision?.saveMs ?? null, decisionMs: decision?.elapsedMs ?? null,
+    contextSaveMs: context?.saveMs ?? null, contextMs: context?.elapsedMs ?? null };
 }
 
-type StoredLookup = Omit<ReturnType<typeof lookupSample>, 'decisionMs'> & {
-  decisionMs?: number | null; selectorMs?: number | null; serverMs: number; clientMs?: number;
+type StoredLookup = Omit<ReturnType<typeof lookupSample>, 'decisionMs' | 'decisionSaveMs' | 'contextSaveMs'> & {
+  decisionMs?: number | null; selectorMs?: number | null; decisionSaveMs?: number | null; contextSaveMs?: number | null;
+  serverMs: number; clientMs?: number;
 };
-const stages = ['dictionaryMs', 'catalogMs', 'decisionMs', 'selectorMs', 'contextMs', 'modelMs', 'serverMs', 'clientMs'] as const;
+const stages = ['dictionaryMs', 'catalogMs', 'decisionSaveMs', 'decisionMs', 'selectorMs',
+  'contextSaveMs', 'contextMs', 'modelMs', 'serverMs', 'clientMs'] as const;
 type Timings = ReturnType<typeof lookupBreakdown>['timings'];
 type Measurement = { actionId: string; startedAt: string; route: string; timings: Timings };
 
 export function lookupBreakdown(record: string) {
-  const { route, dictionaryMs, catalogMs, decisionMs = null, selectorMs = null, contextMs, serverMs, clientMs } = JSON.parse(record) as StoredLookup;
+  const { route, dictionaryMs, catalogMs, decisionSaveMs = null, decisionMs = null, selectorMs = null,
+    contextSaveMs = null, contextMs, serverMs, clientMs = null } = JSON.parse(record) as StoredLookup;
   const modelTimes = [decisionMs, selectorMs, contextMs].filter(ms => ms !== null);
   const modelMs = modelTimes.length ? modelTimes.reduce((sum, ms) => sum + ms, 0) : null;
-  return { route, timings: { dictionaryMs, catalogMs, decisionMs, selectorMs, contextMs, modelMs, serverMs, clientMs: clientMs ?? null } };
+  return { route, timings: { dictionaryMs, catalogMs, decisionSaveMs, decisionMs, selectorMs,
+    contextSaveMs, contextMs, modelMs, serverMs, clientMs } };
 }
 
 function stageSummary(rows: Measurement[]) {

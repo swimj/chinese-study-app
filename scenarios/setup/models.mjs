@@ -57,10 +57,12 @@ export function providers(scripts) {
       assert.equal(method, 'POST');
       // The asynchronous shadow graders never decide the visible grade.
       if (url === 'https://api.openai.com/v1/decisions') {
+        calls.push({ kind: 'shadow-binary', input: body.input[0].content[0].data });
         return { data: { answers: [{ type: 'predicate', name: 'selection', probability: 0.1 }] } };
       }
       const router = url === 'https://openrouter.ai/api/alpha/decisions';
       if (router && body.state.accepted) {
+        calls.push({ kind: 'shadow-graded', input: body.state });
         const probabilities = { fits: 0, typo: 0, cue_mismatch: 0, miss: 1 };
         return { data: { answers: { selection: { type: 'choice', choice: 'miss', probabilities } } } };
       }

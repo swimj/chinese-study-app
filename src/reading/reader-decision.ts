@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { activityStep, recordProviderUsage } from '../activity/activity.ts';
-import { runNativeDecision, type DecisionResult } from '../../lookup-experiment/decision-provider.ts';
+import { postDecision, runNativeDecision, type DecisionResult } from '../../lookup-experiment/decision-provider.ts';
+import { prepareProviderCall } from '../server/provider-dispatch.ts';
 import { senseQuestion, type CardLabel, type DecisionPresentation } from '../../lookup-experiment/decision-questions.ts';
 import { readProviderMetadata } from '../activity/provider-metadata.ts';
 import { traceContext } from './lookup-trace.ts';
@@ -23,8 +24,9 @@ export async function decideReaderCard(
   const { model, threshold, timeoutMs } = readerDecisionPolicy;
   const { question, options, state, passage, effectiveWindow, effectiveFormat } = senseQuestion(occurrence, candidates, presentation);
   const singleton = candidates.length === 1;
+  const { send, saveMs } = await prepareProviderCall('lookup');
   return activityStep('model', 'Reader decision', async span => {
-    const result = await runNativeDecision(model, question, options, state, timeoutMs);
+    const result = await runNativeDecision(model, question, options, state, timeoutMs, 'openrouter', postDecision(send));
     recordProviderUsage(span, result.raw);
     const index = options.findIndex(option => option.id === result.selectedId);
     const winner = candidates[index];
@@ -44,7 +46,7 @@ export async function decideReaderCard(
       }),
       ...(!candidates[0].senseId && 'candidate' in state && { candidate: state.candidate }),
       probabilities: result.probabilities, selectedOption: result.selectedId, threshold, outcome,
-      acceptedSenseId: accepted?.senseId ?? null, elapsedMs: result.elapsedMs, error: result.error,
+      acceptedSenseId: accepted?.senseId ?? null, saveMs, elapsedMs: result.elapsedMs, error: result.error,
       promptSha256: createHash('sha256').update(question).digest('hex'),
       effectiveWindow, effectiveFormat,
       inputTokens: result.inputTokens, outputTokens: result.outputTokens, costUsd: result.costUsd,

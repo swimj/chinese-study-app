@@ -43,10 +43,11 @@ function validateAnswer(output: string, input: LookupInput, focus: string): Look
   return answer;
 }
 
-export async function runModel(arm: Arm | OpenRouterArm, input: LookupInput, suggestedSpan?: string): Promise<Trace & { answer: LookupAnswer }> {
+export async function runModel(arm: Arm | OpenRouterArm, input: LookupInput, suggestedSpan?: string,
+  send?: typeof fetch): Promise<Trace & { answer: LookupAnswer }> {
   const focus = focusOf(input);
   const passage = { kind: input.kind, before: input.text.slice(0, input.start), focus,
     after: input.text.slice(input.end), suggestedSpan };
-  return runReaderModel(arm, { prompt: lookupPrompt, message: JSON.stringify(passage), lookupPassage: passage, format, maxTokens: 1536,
+  return runReaderModel(arm, { prompt: lookupPrompt, message: JSON.stringify(passage), lookupPassage: passage, send, format, maxTokens: 1536,
     parse: output => validateAnswer(output, input, focus) });
 }

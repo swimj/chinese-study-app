@@ -52,7 +52,13 @@ globalThis.fetch = async (url, init) => {
     'https://openrouter.ai/api/alpha/decisions', 'https://api.openai.com/v1/decisions'].includes(request.url))
     blocked(request.url);
   const body = await request.json();
-  const result = new Promise(resolve => waiting.set(id, resolve));
+  // Match fetch when a deadline expires before dispatch or while awaiting
+  // the stand-in. Keep the resolver for any late IPC reply.
+  request.signal.throwIfAborted();
+  const result = new Promise((resolve, reject) => {
+    waiting.set(id, resolve);
+    request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
+  });
   process.send({ type: 'request', id, url: request.url, method: request.method, body });
   const { status = 200, data, stream } = await result;
   if (stream) return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });

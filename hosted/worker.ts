@@ -1,6 +1,6 @@
 import { PRACTICE_ROLLOVER_HOUR } from '../src/practice/day.ts';
 import { content } from './storage/content.ts';
-import { AsyncLocalStorage } from 'node:async_hooks';
+import { providerOwner, type PrepareProvider } from '../src/server/provider-dispatch.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { createApplication, handle, RequestError, type JournalReply } from '../src/server/application.ts';
@@ -31,19 +31,18 @@ type Account = {
   continuation?: Workspace['continuation'];
 };
 
-// The SDK, shadow grader and reader share this outbound boundary. Publish
-// the work leading to a provider call (e.g. a promised save or pending grade)
-// first. A provider may have to answer again after a crash. The journal's
-// receipts decide which answers can take effect.
-const owner = new AsyncLocalStorage<() => Promise<void>>();
-export function checkpointProviderCalls() {
+// All ordinary fetches, including new provider calls, publish pending work
+// first. Timed calls explicitly prepare their own transport before the clock
+// starts. Only the account that owns the request can supply that transport.
+function checkpointProviderCalls() {
   const send = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    const checkpoint = owner.getStore();
-    if (!checkpoint) throw new Error('No journal owns this provider request');
-    await checkpoint();
-    return send(url, init);
+    const prepare = providerOwner.getStore();
+    if (!prepare) throw new Error('No journal owns this provider request');
+    const call = await prepare('checkpoint');
+    return call.send(url, init);
   };
+  return send;
 }
 
 async function dispatch(app: ReturnType<typeof createApplication>, request: Request, draft: (text: string) => void) {
@@ -90,10 +89,12 @@ async function dispatch(app: ReturnType<typeof createApplication>, request: Requ
   return result;
 }
 
+const leaseMs = 4_000;
+
 // Lease only a burst of work. Neither a connection nor a transaction is
 // retained between commits. After a crash any worker can reclaim the burst.
 // Every write checks the fencing token under the same lock as authorization.
-async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRelease, fatal: () => never) {
+async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRelease, fatal: () => never, send: typeof fetch) {
   const token = randomUUID();
   const id = scope.learnerId;
   const opened = await scoped(pool, scope, async (db) => {
@@ -118,9 +119,9 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
     });
     if (!account.resume) storage.continuation = account.continuation;
     await db.query(
-      `update journal.settings set claim=$2,claim_until=clock_timestamp()+interval '4 seconds',resume=true
+      `update journal.settings set claim=$2,claim_until=clock_timestamp()+$3*interval '1 millisecond',resume=true
       where learner_id=$1`,
-      [id, token],
+      [id, token, leaseMs],
     );
     return { storage, account };
   });
@@ -135,19 +136,24 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
     storage.db.close();
   }
   let tail = Promise.resolve();
+  let verifiedUntil = 0;
   function transact<T>(run: (db: PoolClient) => Promise<T>): Promise<T> {
-    const result = tail.then(() =>
-      scoped(pool, scope, async (db) => {
+    const result = tail.then(async () => {
+      const started = performance.now();
+      const value = await scoped(pool, scope, async (db) => {
         if (!alive) throw new AccessDenied();
         const held = await db.query(
-          `update journal.settings set claim_until=clock_timestamp()+interval '4 seconds'
-        where learner_id=$1 and claim=$2`,
-          [id, token],
+          `update journal.settings set claim_until=clock_timestamp()+$3*interval '1 millisecond'
+          where learner_id=$1 and claim=$2`,
+          [id, token, leaseMs],
         );
         if (!held.rowCount) throw new AccessDenied();
         return run(db);
-      }),
-    );
+      });
+      // Conservative local bound on the lease renewed by this commit.
+      verifiedUntil = started + leaseMs;
+      return value;
+    });
     tail = result.then(
       () => {},
       (error) => {
@@ -213,9 +219,20 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
     return oncePerLookup(storage, lookups, request, run);
   }
 
-  const checkpoint = () => publish(true);
+  const sendIfAlive: typeof fetch = (url, init) => {
+    if (!alive) throw new AccessDenied();
+    return send(url, init);
+  };
+  const prepare: PrepareProvider = async (purpose) => {
+    // The scan already verified this durable request. Only activity has
+    // changed before a lookup decision or explanation, even in Practice.
+    const start = performance.now();
+    if (purpose === 'lookup' && start < verifiedUntil) return { send: sendIfAlive, saveMs: 0 };
+    await publish(true);
+    return { send: sendIfAlive, saveMs: performance.now() - start };
+  };
   storage.image = (kind, key) => transact((db) => content(db, id).image(kind, key));
-  app = owner.run(checkpoint, () => createApplication(storage, release, account.operator));
+  app = providerOwner.run(prepare, () => createApplication(storage, release, account.operator));
   await publish();
 
   let scanning = false,
@@ -244,8 +261,8 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
         for (const request of requests) {
           idleSince = performance.now();
           running.add(request.id);
-          owner
-            .run(checkpoint, () => execute(request))
+          providerOwner
+            .run(prepare, () => execute(request))
             .then((result) => {
               if (!alive) return;
               completed.set(request.id, result);
@@ -360,6 +377,7 @@ async function oncePerLookup(
 }
 
 export async function runWorker(pool: Pool, release: LanguageRelease, fatal: () => never) {
+  const send = checkpointProviderCalls();
   const accounts = new Map<string, NonNullable<Awaited<ReturnType<typeof openAccount>>>>();
   let checking = false,
     pending = false;
@@ -379,7 +397,7 @@ export async function runWorker(pool: Pool, release: LanguageRelease, fatal: () 
         }
         for (const scope of enabled) {
           if (accounts.has(scope.learnerId)) continue;
-          const account = await openAccount(pool, scope, release, fatal);
+          const account = await openAccount(pool, scope, release, fatal, send);
           if (account) accounts.set(scope.learnerId, account);
         }
         for (const account of accounts.values()) account.wake();

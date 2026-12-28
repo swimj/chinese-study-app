@@ -322,7 +322,7 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
       }
       if (req.url === '/api/reader-lookup') {
         const lookup = reader.prepareLookup(payload);
-        await activity.action(lookup.label, randomUUID(), async () => json(200, await lookup.run()), requestStarted);
+        await activity.lookupAction(lookup.label, async () => json(200, await lookup.run()), requestStarted);
         return;
       }
       const action = actionSchema.parse(payload);
