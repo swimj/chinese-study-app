@@ -18,7 +18,7 @@ export PATH="$(brew --prefix postgresql@17)/bin:$HOME/.local/bin:/usr/local/bin:
 ```
 
 Open a new terminal. Check `node -v` is `v24.24.0`, then run
-`npm install --global --prefix "$HOME/.local" @railway/cli@5.91.2`.
+`npm install --global --prefix "$HOME/.local" --allow-scripts=@railway/cli @railway/cli@5.91.2`.
 If npm reports a missing `node`, fix the Node install or PATH first.
 From the repository root, verify Railway 5.91.2 and PostgreSQL
 17.x, check gzip support and install the checkout's dependencies.
