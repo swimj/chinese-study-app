@@ -4,7 +4,7 @@ import test, { type TestContext } from 'node:test';
 import { activityStep } from '../activity/activity.ts';
 import { CHAT_QUIET_MS, nextChatStretch } from './chat-notices.ts';
 import { collectCuration } from '../practice/curation-pool.ts';
-import { diagnostics } from '../../diagnostics.ts';
+import { diagnostics } from '../server/diagnostics.ts';
 import { demoCuration } from '../../demo-curation.ts';
 import { decode, encode, fresh } from '../../hosted/storage/journal.ts';
 import { correctionLesson, demoCorrectionLesson } from './situations/correction-lesson.ts';

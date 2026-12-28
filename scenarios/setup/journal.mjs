@@ -18,7 +18,7 @@ export async function eventually(description, read) {
   assert.fail('Timed out waiting for ' + description);
 }
 
-// server.ts requires a nonzero port. Wait for its own listening message,
+// src/server/server.ts requires a nonzero port. Wait for its own listening message,
 // never a successful request to whatever process might own this port.
 export async function availablePort() {
   const socket = createServer();
@@ -58,7 +58,7 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
   async function launch() {
     const port = await availablePort();
     origin = 'http://127.0.0.1:' + port;
-    const server = fork(new URL('../../server.ts', import.meta.url), [], {
+    const server = fork(new URL('../../src/server/server.ts', import.meta.url), [], {
       execArgv: ['--import', new URL('./preload.mjs', import.meta.url).href],
       env: {
         PATH: process.env.PATH, HOME: folder, TZ: 'UTC', JOURNAL_HOME: folder,

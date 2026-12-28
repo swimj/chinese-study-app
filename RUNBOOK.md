@@ -202,7 +202,7 @@ Hiding or closing the page also makes a best-effort send of queued text and cont
 
 ### Send observations to the chief for review
 
-Run the pull manually where `sm` is installed and the `csa` instance is configured. **Each new note goes to the chief’s inbox**, including its text and session context. Changing `--to` only changes the local files. Use `node --test dev-notes.test.ts` to exercise the flow with a fake inbox instead of submitting fixture notes.
+Run the pull manually where `sm` is installed and the `csa` instance is configured. **Each new note goes to the chief’s inbox**, including its text and session context. Changing `--to` only changes the local files. Use `node --test src/server/dev-notes.test.ts` to exercise the flow with a fake inbox instead of submitting fixture notes.
 
 From the journal directory on the Mini, with developer mode enabled on the live server, run the following. From another machine, substitute the journal base URL you use in the browser.
 
@@ -238,7 +238,7 @@ tailscale serve --bg http://127.0.0.1:4317
 `npm run start:live` automatically discovers the Mac mini's full MagicDNS name
 at startup. The journal listens on loopback and accepts the discovered HTTPS
 origin alongside loopback HTTP. For ordinary browser requests the
-[server](application.ts) checks the exact Host and matches any supplied
+[server](src/server/application.ts) checks the exact Host and matches any supplied
 Origin to it. Forwarded headers cannot select the allowed origin.
 The app has no separate login, so use your
 tailnet access policy to limit the Serve endpoint to authorized devices or
@@ -307,7 +307,7 @@ profile, database path and port on its startup line before connecting ChatGPT.
 2. Keep one active `tunnel-client` per tunnel ID so requests go to the intended
    stdio server. Stop any previous client with Ctrl-C and wait for it to exit.
    In a second Mini terminal in the same journal directory, start the
-   [tunnel launcher](start-tutor-tunnel.zsh) with the existing tunnel.
+   [tunnel launcher](src/server/start-tutor-tunnel.zsh) with the existing tunnel.
    The [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels.md)
    covers setup.
 
@@ -929,7 +929,7 @@ With `OPENAI_API_KEY`, [Explain in context](#switch-contextual-lookups-or-casual
 From the journal directory, a separate fixture server can load provider keys explicitly:
 
 ```sh
-JOURNAL_PROFILE=fixture JOURNAL_PORT=4386 node --env-file=/path/to/keys.env server.ts
+JOURNAL_PROFILE=fixture JOURNAL_PORT=4386 node --env-file=/path/to/keys.env src/server/server.ts
 ```
 
 **Check in context** asks the stronger model to revisit a quick answer. On a tap, the model can move the underline to a better expression containing the tapped character. Save and Ask follow the visible underline. A deliberate selection keeps its exact span. **Something seems off** flags a contextual answer. The ledger records the request for a second look, any difference in span, pronunciation or gloss text, and explicit feedback separately. A change in wording alone can have the same meaning.

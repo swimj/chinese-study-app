@@ -12,13 +12,13 @@ import { after, before, test, type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
-import type { learningMomentSchema } from './src/tutor/external-learning-moment.ts';
-import type { openJournal } from './journal.ts';
-import { maxAttachmentBytes } from './src/storage/attachments.ts';
-import { seedCatalogue } from './test/queued.ts';
-import { writeReleaseFixture } from './test/reader-release-fixture.ts';
+import type { learningMomentSchema } from '../tutor/external-learning-moment.ts';
+import type { openJournal } from '../../journal.ts';
+import { maxAttachmentBytes } from '../storage/attachments.ts';
+import { seedCatalogue } from '../../test/queued.ts';
+import { writeReleaseFixture } from '../../test/reader-release-fixture.ts';
 
-const checkout = fileURLToPath(new URL('.', import.meta.url));
+const checkout = fileURLToPath(new URL('../../', import.meta.url));
 const tailnetHost = 'journal-host.bird-tailnet.ts.net';
 const tailnetOrigin = `https://${tailnetHost}`;
 
@@ -30,7 +30,7 @@ before(() => {
   app = join(root, 'checkout');
   // A disposable primary checkout exercises the real live-profile startup guard.
   // Copy only app inputs. The repository root can also hold private data.
-  const inputs = ['*.ts', 'src/**/*.ts', 'package.json', 'start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
+  const inputs = ['*.ts', 'src/**/*.ts', 'package.json', 'src/server/start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
     'lookup-experiment/*.ts', 'lookup-experiment/*.sample.*'];
   for (const file of globSync(inputs, { cwd: checkout })) cpSync(join(checkout, file), join(app, file));
   writeReleaseFixture(join(app, 'language-assets'));
@@ -60,7 +60,7 @@ async function freePort() {
 
 async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: string, status: string, extensionToken?: string, wireLog = false) {
   const port = await freePort();
-  const server = spawn(process.execPath, ['server.ts'], {
+  const server = spawn(process.execPath, ['src/server/server.ts'], {
     cwd: app,
     env: {
       PATH: process.env.PATH,
@@ -174,7 +174,7 @@ health.listen(0, '127.0.0.1', () => {
   t.after(() => rmSync(join(app, '.env'), { force: true }));
   const port = await freePort();
   function launch() {
-    const child = spawn(process.execPath, ['start-live.ts'], { cwd: app, env: {
+    const child = spawn(process.execPath, ['src/server/start-live.ts'], { cwd: app, env: {
       PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir, JOURNAL_HOME: dir,
       JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_DEMO: '1', JOURNAL_TAILSCALE_BIN: tailscale,
       JOURNAL_PORT: String(port), JOURNAL_TUNNEL_CLIENT_BIN: fakeClient, EXPECTED_CHECKOUT: app,

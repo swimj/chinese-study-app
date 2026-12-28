@@ -38,7 +38,7 @@ a test lexicon exposes the overlap. Clear edges alone cannot establish meaning.
 
 ## Tracing a card
 
-The [diagnostic labels](../diagnostics.ts) `target`, `noticed` and `observation`
+The [diagnostic labels](../src/server/diagnostics.ts) `target`, `noticed` and `observation`
 describe [plan members](../src/practice/curation-pool.ts). They cannot tell you whether
 the curator shifted the focus or the writer lost it.
 

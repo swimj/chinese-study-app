@@ -3,7 +3,7 @@ import { content } from './storage/content.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { createApplication, handle, RequestError, type JournalReply } from '../application.ts';
+import { createApplication, handle, RequestError, type JournalReply } from '../src/server/application.ts';
 import type { LanguageRelease } from '../src/reading/reader-language.ts';
 import type { Workspace } from './storage/records.ts';
 import { AccessDenied, scoped, queue, type WorkerScope } from './storage/transaction.ts';

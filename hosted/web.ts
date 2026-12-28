@@ -1,11 +1,11 @@
-import { contentPath, contentResponse } from '../content.ts';
+import { contentPath, contentResponse } from '../src/server/content.ts';
 import { content } from './storage/content.ts';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
-import { assetFor, operatorOnly } from '../assets.ts';
-import { journalResponse, jsonBodyLimit, jsonTooLarge } from '../http-response.ts';
+import { assetFor, operatorOnly } from '../src/server/assets.ts';
+import { journalResponse, jsonBodyLimit, jsonTooLarge } from '../src/server/http-response.ts';
 import type { PoolClient } from 'pg';
 import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../src/reading/extension-import.ts';
 import { learningMomentPath, learningMomentRequest } from '../src/tutor/external-learning-moment.ts';

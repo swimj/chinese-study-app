@@ -26,7 +26,7 @@ The [situation registry](src/tutor/situations/index.ts) defines each tutor task�
 
 ## Storage and revisions
 
-Locally, `src/storage/storage.ts` selects the database path. [application.ts](application.ts) creates the model-activity store and `openJournal` reuses its SQLite connection. The [hosted service](design/hosted-service.md) runs the same rules on a typed working set with its own [PostgreSQL schema](hosted/storage/migrations/002_domain.sql). The following tables describe local storage only. The default worktree journal is `.local/fixture.sqlite`. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](src/storage/practice-storage.ts)
+Locally, `src/storage/storage.ts` selects the database path. [src/server/application.ts](src/server/application.ts) creates the model-activity store and `openJournal` reuses its SQLite connection. The [hosted service](design/hosted-service.md) runs the same rules on a typed working set with its own [PostgreSQL schema](hosted/storage/migrations/002_domain.sql). The following tables describe local storage only. The default worktree journal is `.local/fixture.sqlite`. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](src/server/server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](src/storage/practice-storage.ts)
 
 ```mermaid
 erDiagram
@@ -74,7 +74,7 @@ To follow the cost or latency of a lookup, open **Scrapbook → Developer tools 
 
 ```mermaid
 flowchart TD
-    A["server.ts or journal.ts<br/>activity.action"] --> S["src/activity/activity.ts<br/>activity_spans"]
+    A["src/server/server.ts or journal.ts<br/>activity.action"] --> S["src/activity/activity.ts<br/>activity_spans"]
     P["src/activity/agent-activity.ts · SDK runs and tools<br/>src/reading/reader-decision.ts / src/reading/reader-model.ts · calls"] --> S
     A --> L["activity_links<br/>job kind + reference"]
     L --> B["activity.background<br/>worker job and child spans"]

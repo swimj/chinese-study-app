@@ -1,4 +1,4 @@
-import { threadSummary } from './content.ts';
+import { threadSummary } from './src/server/content.ts';
 import { flaggedTeaching as flaggedIds } from './src/practice/teaching-events.ts';
 import type { JournalStorage } from './src/storage/journal-storage.ts';
 import { creditPracticeTime, type PracticeCredit, type PracticeInterval } from './src/practice/practice-time.ts';

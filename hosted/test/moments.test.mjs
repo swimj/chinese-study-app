@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import test from 'node:test';
-import { connectionTokenPattern, newConnectionToken, tokenHash } from '../../connection-token.ts';
+import { connectionTokenPattern, newConnectionToken, tokenHash } from '../../src/server/connection-token.ts';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
 import { runTutorMcp } from '../../src/tutor/tutor-mcp.ts';

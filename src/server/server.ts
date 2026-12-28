@@ -4,13 +4,13 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { journalResponse } from './http-response.ts';
 import { createApplication, handle, readBody } from './application.ts';
-import { engine } from './journal.ts';
-import { buildFixture } from './fixture.ts';
-import { resolveStorage } from './src/storage/storage.ts';
+import { engine } from '../../journal.ts';
+import { buildFixture } from '../../fixture.ts';
+import { resolveStorage } from '../storage/storage.ts';
 import { journalRequestOrigins } from './tailnet-access.ts';
-import { openLanguageRelease } from './src/reading/reader-language-release.ts';
+import { openLanguageRelease } from '../reading/reader-language-release.ts';
 
-const dir = dirname(fileURLToPath(import.meta.url));
+const dir = fileURLToPath(new URL('../../', import.meta.url));
 const release = openLanguageRelease();
 let resolved;
 try {

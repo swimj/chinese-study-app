@@ -18,7 +18,7 @@ for file in package.json package-lock.json *.ts "${sources[@]}" \
   case "$file" in
     hosted/invite-hosted-learner.ts|hosted/hosted-clerk-invite.ts|hosted/operator.ts|hosted/language-import.ts) continue ;;
     src/reading/reader-language-release.ts|src/reading/reader-gloss-report.ts) continue ;;
-    *.test.ts|*.d.ts|journal-cli.ts|server.ts|start-live.ts|hosted-import.ts|src/tutor/tutor-mcp.ts|pull-dev-notes.ts|compare-open.ts|admission-rerun.ts) continue ;;
+    *.test.ts|*.d.ts|journal-cli.ts|src/server/server.ts|src/server/start-live.ts|hosted-import.ts|src/tutor/tutor-mcp.ts|pull-dev-notes.ts|compare-open.ts|admission-rerun.ts) continue ;;
   esac
   if [[ "$file" == */* ]]; then mkdir -p "$app/${file%/*}"; fi
   cp "$file" "$app/$file"
@@ -30,7 +30,7 @@ done
   # SQLite dependency must fail here, before the image can ship.
   ./node --no-experimental-sqlite --input-type=module <<'JS'
 import './journal.ts';
-import './application.ts';
+import './src/server/application.ts';
 import './hosted/worker.ts';
 import { createLookupService } from './src/reading/reader-lookup-service.ts';
 import { hostedManifest } from './hosted/language.ts';

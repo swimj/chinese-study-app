@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { traceReport } from './curation-history.ts';
 import { decisions } from './curation-report.ts';
-import { diagnostics } from '../../diagnostics.ts';
+import { diagnostics } from '../server/diagnostics.ts';
 import { appendEvent, upsertTarget } from '../storage/record.ts';
 import { demo, fixture, idle, start } from '../../test/curation.ts';
 

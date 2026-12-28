@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { newConnectionToken } from '../../connection-token.ts';
+import { newConnectionToken } from '../../src/server/connection-token.ts';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
 import { setEnabled } from '../storage/admin.ts';

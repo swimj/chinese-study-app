@@ -11,7 +11,7 @@ import type { Pool } from 'pg';
 import { createActivity } from '../../src/activity/activity.ts';
 import { collectCuration } from '../../src/practice/curation-pool.ts';
 import { readAttachment, readJpeg } from '../../src/storage/attachments.ts';
-import { devNotes } from '../../dev-notes.ts';
+import { devNotes } from '../../src/server/dev-notes.ts';
 import { openJournal, practiceAdmission, practicePriorities } from '../../journal.ts';
 import { lookupOutcomes } from '../../src/intake/lookup-admission.ts';
 import { collectLookups, readingEvidence } from '../../src/reading/lookup-encounters.ts';

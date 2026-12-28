@@ -11,7 +11,7 @@ import { createActivity } from './src/activity/activity.ts';
 import { CHAT_QUIET_MS } from './src/tutor/chat-notices.ts';
 import { idle } from './test/curation.ts';
 import { saveAttachment, saveJpeg } from './src/storage/attachments.ts';
-import { devNotes } from './dev-notes.ts';
+import { devNotes } from './src/server/dev-notes.ts';
 import { buildFixture } from './fixture.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './src/practice/practice.ts';

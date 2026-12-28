@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { saveAttachment, saveJpeg } from '../../src/storage/attachments.ts';
 import { buildFixture } from '../../fixture.ts';
 import { activityStep, createActivity } from '../../src/activity/activity.ts';
-import { devNotes } from '../../dev-notes.ts';
+import { devNotes } from '../../src/server/dev-notes.ts';
 import { beginRecallShadow, recallShadowJob } from '../../src/activity/recall-shadow-activity.ts';
 import { openReaderCatalog } from '../../src/reading/reader-catalog.ts';
 import { readerLedger } from '../../src/reading/reader-ledger.ts';

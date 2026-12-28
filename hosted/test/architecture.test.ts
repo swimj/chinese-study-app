@@ -23,7 +23,7 @@ test('shared learning workflows depend on repository operations, never database 
     'src/reading/reader-lookup-service',
     'src/practice/practice-recall-shadow',
     'src/activity/preparation-activity',
-    'application',
+    'src/server/application',
     'src/practice/target-history',
   ]) {
     const source = readFileSync(new URL('../../' + file + '.ts', import.meta.url), 'utf8');
@@ -43,7 +43,7 @@ test('the production application and worker load with the SQLite module disabled
       '--no-experimental-sqlite',
       '--input-type=module',
       '-e',
-      "import './application.ts'; import './hosted/worker.ts';",
+      "import './src/server/application.ts'; import './hosted/worker.ts';",
     ],
     { cwd, encoding: 'utf8', env: { PATH: process.env.PATH } },
   );

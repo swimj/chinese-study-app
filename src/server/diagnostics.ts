@@ -1,11 +1,11 @@
-import { eventById } from './src/storage/record.ts';
-import { consistentRead } from './src/storage/journal-repository.ts';
+import { eventById } from '../storage/record.ts';
+import { consistentRead } from '../storage/journal-repository.ts';
 import type { DatabaseSync } from 'node:sqlite';
-import { openLocal } from './src/storage/unit.ts';
-import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from './src/practice/card-writing.ts';
-import { reviewTriggerLabel } from './src/practice/curation-history.ts';
-import { preparationWorkers, type Plan } from './src/practice/curation-worker.ts';
-import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from './journal.ts';
+import { openLocal } from '../storage/unit.ts';
+import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from '../practice/card-writing.ts';
+import { reviewTriggerLabel } from '../practice/curation-history.ts';
+import { preparationWorkers, type Plan } from '../practice/curation-worker.ts';
+import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from '../../journal.ts';
 
 const maxBytes = 64 * 1024;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
