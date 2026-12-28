@@ -98,6 +98,19 @@ export function eventById(db: Store, id: string): RecordedEvent | undefined {
   return row ? eventFrom(row) : undefined;
 }
 
+/** Home needs dates and the room of origin, without loading event bodies
+ * or scanning the whole hosted ledger once per message. */
+export function messageEvents(db: Store) {
+  const events = new Map<string, { at: string | null; surface: string }>();
+  if (!hasRecord(db)) return events;
+  const rows = isUnit(db) ? db.rows.events.filter(e => ['chat', 'ask', 'capture', 'addWord'].includes(e.kind))
+    : db.prepare("SELECT id, at, surface FROM events WHERE kind IN ('chat','ask','capture','addWord')").iterate();
+  for (const row of rows) events.set(String(row.id), {
+    at: row.at === null ? null : String(row.at), surface: String(row.surface),
+  });
+  return events;
+}
+
 export function skipsSince(db: Store, since: string) {
   const rows = isUnit(db) ? db.rows.events.filter(e => e.kind === 'skip' && e.at && e.at >= since)
     : db.prepare("SELECT * FROM events WHERE kind='skip' AND at >= ?").all(since);

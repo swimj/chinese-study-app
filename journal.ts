@@ -69,6 +69,8 @@ import { assignPolicy } from './src/practice/lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './src/practice/day.ts';
 import { coolingReadForms, isCooling, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './src/practice/read-checks.ts';
 import { conversationContext, quickChatTitle } from './src/tutor/conversation-context.ts';
+import { exchangeHistory } from './src/tutor/exchanges.ts';
+import { messageEvents } from './src/storage/evidence-storage.ts';
 import { partnerTurnLimit, tutorTurnLimit } from './src/tutor/history-view.ts';
 import { friendTurn, RejectedDraft, situationPrompt, TUTOR_MODEL, tutorTurn, type TurnContext } from './src/tutor/tutor.ts';
 import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './src/tutor/situations/index.ts';
@@ -275,6 +277,10 @@ type Message = {
   lookingInto?: string;
   attachmentId?: string;
   focus?: CaptureFocus;
+  /** Clarifications that have no event still need a date in Home History. */
+  at?: string;
+  /** Older clients can submit Stash without choosing a capture kind. */
+  fromStash?: true;
   captureKind?: HomeCapture['captureKind'];
   captureIntent?: HomeCapture['captureIntent'];
   captureOriginId?: string;
@@ -682,12 +688,13 @@ function publicPractice(s: State, attempts: Attempt[],
     },
   };
 }
-function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode: Backend['mode'], practice: V) {
+function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: State, mode: Backend['mode'], practice: V) {
   const hiddenNotes = new Set(s.board.deletedPieces.filter(p => p.kind === 'annotation').map(p => p.pieceId));
   const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id));
   return {
     mode,
     pending: pendingCards(s),
+    ...exchangeHistory(s, messageEvents(db)),
     board: s.board,
     wordIntakes: s.wordIntakes,
     tutor: s.tutor,
@@ -2089,9 +2096,11 @@ async function handleHomeCapture(
   const sourceLabel = a.captureIntent
     ? [a.question ?? intentLabels[a.captureIntent], a.response].filter(Boolean).join(' · ') : undefined;
   const learner: Message = { role: 'user', id: a.id, text: a.text, source: a.captureKind === 'photo' ? evidenceSource : source,
+    ...(!original && !a.captureKind && { fromStash: true as const }),
     captureOriginId: original?.id, captureKind: a.captureKind, captureIntent: a.captureIntent, sourceLabel, focus: a.focus,
     ...(a.attachmentId && { attachmentId: a.attachmentId }) };
   if (route.kind === 'clarify') {
+    if (!attachment) learner.at = new Date().toISOString();
     s.tutor.push(learner, { role: 'assistant', text: route.question, captureQuestionId: a.id });
     if (attachment) outbox.events.push({
       id: a.id, at: new Date().toISOString(), kind: 'capture', surface: 'home', text: a.text, context: attachment,
@@ -3213,7 +3222,7 @@ async function mutate(
           throw new JournalConflict('This word question has changed.');
         if (!a.attachmentId) {
           resumeWord(s.wordIntakes, { type: 'clarifyWord', id: a.id, intakeId, reply: a.message });
-          s.tutor.push({ id: a.id, role: 'user', text: a.message, source: intake.text, sourceLabel: intake.text, wordIntakeId: intakeId, wordRequestId: requestId });
+          s.tutor.push({ id: a.id, at: now, role: 'user', text: a.message, source: intake.text, sourceLabel: intake.text, wordIntakeId: intakeId, wordRequestId: requestId });
           return;
         }
         // Discuss the picture without treating it as a choice that commits a word.
@@ -3254,7 +3263,8 @@ async function mutate(
       });
       s.tutor.push(
         { id: a.id, role: 'user', text: a.message, attachmentId: a.attachmentId, source: ctx.source,
-          sourceLabel: a.sourceLabel ?? (clarification ? a.source : undefined), captureOriginId: origin?.id, reference: anchor?.reference },
+          sourceLabel: a.sourceLabel ?? (clarification ? a.source : undefined), captureOriginId: origin?.id,
+          wordIntakeId: a.wordReplyTo?.intakeId, reference: anchor?.reference },
         { role: 'assistant', text: response.reply, source: ctx.source, reference: anchor?.reference },
       );
       if (response.action) {
@@ -3878,7 +3888,7 @@ export function readJournal(path: string) {
       states: () => new Map(priorities().states().map(row => [row.target.form, row])) });
     const practice = publicPractice(s, s.attempts, () => priorities().learnerWithdrawals);
     discardOldPictures(s);
-    return { view: publicState(s, engine.mode, practice) };
+    return { view: publicState(db, s, engine.mode, practice) };
   });
 }
 
@@ -4129,7 +4139,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
 
   function fullView(snapshot: Snapshot) {
     const practice = practiceView(snapshot, snapshot.s.attempts);
-    return { ...publicState(snapshot.s, backend.mode, practice), practiceRevision: snapshot.practiceRevision,
+    return { ...publicState(db, snapshot.s, backend.mode, practice), practiceRevision: snapshot.practiceRevision,
       revision: snapshot.journalRevision + snapshot.practiceRevision };
   }
 
@@ -5292,7 +5302,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     // Opening an attempt from a bookmark needs the journal shell, without reconciling the active deck.
     getForAttempt: () => consistentRead(db, () => {
       const snapshot = read();
-      return { ...publicState(snapshot.s, backend.mode, practiceView(snapshot, [])), practiceRevision: snapshot.practiceRevision,
+      return { ...publicState(db, snapshot.s, backend.mode, practiceView(snapshot, [])), practiceRevision: snapshot.practiceRevision,
         revision: snapshot.journalRevision + snapshot.practiceRevision };
     }),
     getAttempt: (id: string) => consistentRead(db, () => {

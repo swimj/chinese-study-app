@@ -284,9 +284,13 @@ test('keeping a sentence as a note uses the original text after repeated clarifi
 });
 
 test('a capture clarification carries the original capture and its question into the answer', async t => {
-  const { journal, calls } = imageFixture(t);
+  const box = imageFixture(t);
+  const { journal, calls } = box;
   const sentence = capture('我昨天看了一部电影。');
   const initial = await journal.act(sentence);
+  const [opening] = initial.historyExchanges;
+  assert.ok(Date.parse(opening.at));
+  assert.equal(eventById(box.db, sentence.id), undefined);
   const message = 'I want to know whether 部 is the right measure word for a movie.';
   const result = await journal.act({ type: 'tutor', id: randomUUID(), surface: 'home', source: '',
     captureQuestionId: sentence.id, message });
@@ -300,6 +304,9 @@ test('a capture clarification carries the original capture and its question into
   const ask = situations.ask.buildInput(calls.findLast(call => call.trigger === 'ask')!);
   assert.deepEqual(ask.captureClarification, clarification);
   assert.deepEqual(ask.recentTutorTurns, []);
+  assert.deepEqual(box.reopen().get().historyExchanges, [
+    { id: sentence.id, text: sentence.text, at: opening.at, more: 1 },
+  ]);
 });
 
 test('an inferred target absent from the evidence produces a tutor question', async () => {
@@ -373,6 +380,8 @@ test('an image can discuss a pending word without choosing it or authorizing a s
   assert.equal(result.wordIntakes[0].status, 'clarify');
   assert.deepEqual(result.saved, []);
   assert.equal(result.tutor.at(-2)?.attachmentId, attachmentId);
+  assert.equal(result.historyExchanges[0].id, result.tutor.at(-2)?.id);
+  assert.equal(result.historyExchanges[0].text, 'Photo');
   const answer = calls.findLast(call => call.trigger === 'ask')!;
   assert.ok(answer.image);
   assert.equal(answer.captureFollowUp?.question, result.wordIntakes[0].question);

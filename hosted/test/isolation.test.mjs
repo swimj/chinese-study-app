@@ -114,6 +114,10 @@ test('identical request and thread IDs stay independent across images, conversat
   for (const [n, owner, name, other, foreign, own] of [[1,app,'AMBER','BLUE',blue,amber],[2,b,'BLUE','AMBER',amber,blue]]) {
     const state = await owner.state();
     assert.equal(state.saved[0].title, name);
+    assert.deepEqual(state.historyExchanges, [
+      { id: attempt, threadId, text: name + ' first', at: state.historyExchanges[0].at, more: 0 },
+    ]);
+    assert.ok(Date.parse(state.historyExchanges[0].at));
     assert.ok(!JSON.stringify(state).includes(other));
     const call = app.calls('chat').find(c => c.input.message.startsWith(name));
     assert.ok(!JSON.stringify(call.input).includes(other));

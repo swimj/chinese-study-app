@@ -161,7 +161,7 @@ test('a complete import reopens in the Journal with the same records, lookup evi
       // Both views normalize pre-ID messages and surface unanswered word
       // questions from older journals. Compare with the local app's view.
       for (const field of ['saved', 'reading', 'tutor', 'reflections', 'annotationThreads', 'wordIntakes',
-        'chat', 'threads', 'quickChats', 'activeThreadId', 'activity'] as const) {
+        'chat', 'threads', 'quickChats', 'activeThreadId', 'activity', 'historyExchanges', 'undatedQuestions'] as const) {
         assert.ok(isDeepStrictEqual(state[field], source.view[field]), field);
       }
       for (const thread of original.state.threads) assert.deepEqual(journal.getThread(thread.id)?.turns, thread.turns);

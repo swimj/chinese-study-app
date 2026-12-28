@@ -167,7 +167,7 @@ const tutor = {
   captureKind: 'photo', captureIntent: 'custom', captureResolved: true,
 } as const;
 const tutorTurn = {
-  ...tutor, id: 'message-id', reference: { ...reference, id: 'reference-id', threadId: 'thread-id' },
+  ...tutor, at: '2026-01-01T01:02:03.000Z', fromStash: true as const, id: 'message-id', reference: { ...reference, id: 'reference-id', threadId: 'thread-id' },
   wordIntakeId: '1', wordRequestId: '2', lookingInto: 'pending', attachmentId: '1',
   focus: { x: 0, y: 0, width: 0.5, height: 1 }, captureOriginId: '1', captureQuestionId: '2',
 };
