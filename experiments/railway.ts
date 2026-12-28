@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { manifest, projectName, serviceName, region } from './experiment.ts';
+import { manifest, projectName, railwayRegion, serviceName, region } from './experiment.ts';
 
 export class Stop extends Error {}
 export const resume = 'Setup stopped partway. Fix the problem and rerun node experiments/main.ts setup to resume.';
@@ -179,8 +179,42 @@ export async function setup(keys: Keys, confirm: () => Promise<boolean>, save: (
   }
 }
 
+// Read the committed replica map even before the first deployment. Never request decrypted variables.
+const placementFields = 'environment(id: $env) { id config(decryptVariables: false) }';
+const deploySettings = z.object({
+  multiRegionConfig: z.partialRecord(railwayRegion, z.object({ numReplicas: z.int().nonnegative().nullish() }).nullable()).nullish(),
+  restartPolicyType: z.string().nullish(),
+});
+const environment = z.object({
+  id, config: z.object({ services: z.record(id, z.object({ deploy: deploySettings.nullish() })) }),
+});
+const regionHelp = `In the Railway dashboard, open ${projectName} → production → ${serviceName} → Settings → Scale → Regions. ` +
+  `Keep only one replica in Southeast Asia (Singapore, ${region}). Check that Restart Policy is Never and apply the changes.`;
+const unconfirmed = 'Railway region unconfirmed. ';
+function unreadable(error: unknown): never {
+  if (!(error instanceof Stop)) throw error;
+  throw new Stop(unconfirmed + error.message + ' ' + regionHelp);
+}
+
+function placement(env: z.infer<typeof environment>, environmentId: string, serviceId: string) {
+  const service = env.config.services[serviceId];
+  check(env.id === environmentId && service, unconfirmed + 'Check the saved environment and service IDs.');
+  const map = service.deploy?.multiRegionConfig ?? {};
+  const active = Object.entries(map).filter(([, config]) => config?.numReplicas);
+  return { active, singapore: active.length === 1 && map[region]?.numReplicas === 1,
+    restart: service.deploy?.restartPolicyType };
+}
+
+function verifyPlacement(current: ReturnType<typeof placement>) {
+  check(current.active.length, unconfirmed + regionHelp);
+  const found = current.active.map(([name, config]) => `${name} × ${config?.numReplicas}`).join(', ');
+  check(current.singapore, `Railway reports ${found}. ${regionHelp}`);
+  check(current.restart === 'NEVER', 'Automatic restarts can repeat paid calls. Set the one-shot restart policy to Never in Railway.');
+}
+
 async function finishSetup(client: Api, keys: Keys, t: Target, save: (t: Target) => void) {
   const { projectId, environmentId } = t;
+  const creating = !t.serviceId;
   if (!t.serviceId) {
     const { serviceCreate } = await client.query('creating the service', z.object({ serviceCreate: resource.extend({ projectId: id }) }),
       'mutation Service($input: ServiceCreateInput!) { serviceCreate(input: $input) { id name projectId } }',
@@ -193,10 +227,24 @@ async function finishSetup(client: Api, keys: Keys, t: Target, save: (t: Target)
     save(t);
   }
   const serviceId = t.serviceId;
-  await client.query('setting Singapore placement', z.object({ serviceInstanceUpdate: z.literal(true) }), `
-    mutation Place($serviceId: String!, $environmentId: String!, $input: ServiceInstanceUpdateInput!) {
-      serviceInstanceUpdate(serviceId: $serviceId, environmentId: $environmentId, input: $input)
-    }`, { serviceId, environmentId, input: { region, numReplicas: 1, restartPolicyType: 'NEVER' } });
+  async function readPlacement() {
+    const reply = await client.query('checking Singapore placement', z.object({ environment }),
+      `query Placement($env: String!) { ${placementFields} }`, { env: environmentId }).catch(unreadable);
+    return placement(reply.environment, environmentId, serviceId);
+  }
+  let current = await readPlacement();
+  // Leave a manual correction alone. An unreadable saved placement needs operator review.
+  if (creating || (current.active.length > 0 && !current.singapore)) {
+    // Railway merges patches. Remove the old region explicitly, as the CLI does for zero replicas.
+    const remove = Object.fromEntries(current.active.map(([name]) => [name, null]));
+    const deploy = { multiRegionConfig: { ...remove, [region]: { numReplicas: 1 } }, restartPolicyType: 'NEVER' };
+    await client.query('setting Singapore placement', z.object({ environmentPatchCommit: z.string() }), `
+      mutation Place($env: String!, $patch: EnvironmentConfig!) {
+        environmentPatchCommit(environmentId: $env, patch: $patch)
+      }`, { env: environmentId, patch: { services: { [serviceId]: { deploy } } } });
+    current = await readPlacement();
+  }
+  verifyPlacement(current);
   const { projectTokenCreate } = await client.query('creating the project token', z.object({ projectTokenCreate: secret }),
     'mutation Token($input: ProjectTokenCreateInput!) { projectTokenCreate(input: $input) }',
     { input: { projectId, environmentId, name: 'Experiment runner' } });
@@ -215,6 +263,7 @@ export class DeploymentFailed extends Stop {}
 const status = z.object({ id, status: z.string(), deploymentStopped: z.boolean() });
 export async function runner(t: Target) {
   check(t.token && t.serviceId, 'Missing project token or service ID. Run node experiments/main.ts setup.');
+  const { serviceId, environmentId } = t;
   const client = api(t.token, true);
   const { projectToken } = await client.query('checking the project token', z.object({
     projectToken: z.object({ environmentId: id, project: targetInfo }).nullable(),
@@ -223,20 +272,22 @@ export async function runner(t: Target) {
   verify(projectToken.project, t);
   return {
     async deploy(archive: Buffer, onUpload: () => void) {
-      const { serviceInstance: instance, tcpProxies } = await client.query('checking the service before upload', z.object({
+      const { serviceInstance: instance, tcpProxies, environment: env } = await client.query('checking the service before upload', z.object({
+        environment,
         serviceInstance: z.object({
           serviceId: id, environmentId: id, cronSchedule: z.string().nullable(),
           domains: z.object({ serviceDomains: z.array(z.unknown()), customDomains: z.array(z.unknown()) }),
           latestDeployment: status.nullable(),
         }), tcpProxies: z.array(z.unknown()),
       }), `query BeforeUpload($env: String!, $service: String!) {
+        ${placementFields}
         serviceInstance(environmentId: $env, serviceId: $service) {
           serviceId environmentId cronSchedule domains { serviceDomains { id } customDomains { id } }
           latestDeployment { id status deploymentStopped }
         }
         tcpProxies(environmentId: $env, serviceId: $service) { id }
-      }`, { env: t.environmentId, service: t.serviceId });
-      check(instance.serviceId === t.serviceId && instance.environmentId === t.environmentId,
+      }`, { env: environmentId, service: serviceId }).catch(unreadable);
+      check(instance.serviceId === serviceId && instance.environmentId === environmentId,
         'Railway returned a different service or environment. ' + runnerHelp);
       check(instance.cronSchedule === null, 'Scheduled runs can repeat paid calls. Disable the one-shot schedule in Railway.');
       check(!tcpProxies.length && !instance.domains.customDomains.length && !instance.domains.serviceDomains.length,
@@ -244,6 +295,7 @@ export async function runner(t: Target) {
       const last = instance.latestDeployment;
       check(!last || (last.deploymentStopped && ['SUCCESS', 'FAILED', 'CRASHED', 'REMOVED', 'SKIPPED'].includes(last.status)),
         'An earlier deployment may still be running. Wait for it to finish and use node experiments/main.ts fetch.');
+      verifyPlacement(placement(env, environmentId, serviceId));
       onUpload();
       return client.upload(t, archive);
     },

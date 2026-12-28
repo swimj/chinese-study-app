@@ -9,6 +9,7 @@ import test, { type TestContext } from 'node:test';
 import { probeSummary } from '../lookup-experiment/decision-metrics.ts';
 import { decisionCases } from '../lookup-experiment/decision-cases.ts';
 import { exportDecisions } from '../lookup-experiment/export-decisions.ts';
+import { stage } from './build.ts';
 import { collect } from './results.ts';
 import { execute } from './worker.ts';
 import { experiments, limits, region, projectName, serviceName, trials, type Run } from './experiment.ts';
@@ -19,6 +20,8 @@ const run: Run = { experiment: 'lookup', revision: 'a'.repeat(40), nonce: random
 const instant = async () => {};
 const yes = async () => true;
 const edges = (...nodes: unknown[]) => ({ edges: nodes.map(node => ({ node })) });
+const eu = 'europe-west4-drams3a';
+const singapore = { [region]: { numReplicas: 1 } };
 
 function harness(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'experiment-test-'));
@@ -36,9 +39,11 @@ function harness(t: TestContext) {
     deploymentStopped: true, instances: [{ status: 'EXITED' }] };
   const instance = { serviceId, environmentId, cronSchedule: null, domains: { serviceDomains: [], customDomains: [] },
     latestDeployment: null as typeof deployment | null };
+  const deploy = { multiRegionConfig: { [eu]: { numReplicas: 1 } } as unknown, restartPolicyType: 'ON_FAILURE' };
+  const environment = { id: environmentId, config: { services: { [serviceId]: { deploy } } } };
   const faults = new Map<string, () => Response>();
   const state = { operations: [] as string[], logs: [] as string[], mutations: [] as string[], output: [] as string[],
-    tokenEnv: environmentId, lag: 0, logReads: 0 };
+    tokenEnv: environmentId, lag: 0, logReads: 0, ignoreRegion: false };
   const sensitive = [owner, router, ai, token, workspaceId, projectId, environmentId, serviceId];
   function publicText(text: string) {
     for (const value of sensitive) assert.ok(!text.includes(value));
@@ -51,7 +56,7 @@ function harness(t: TestContext) {
       assert.deepEqual(readdirSync(dir).sort(), ['Dockerfile', 'railway.json', 'run.json', 'sense-catalog.sample.json', 'worker.mjs']);
       for (const file of readdirSync(dir)) publicText(readFileSync(join(dir, file), 'utf8'));
       const definition = JSON.parse(readFileSync(join(dir, 'railway.json'), 'utf8'));
-      assert.deepEqual(definition.deploy, { restartPolicyType: 'NEVER', multiRegionConfig: { [region]: { numReplicas: 1 } } });
+      assert.deepEqual(definition.deploy, { restartPolicyType: 'NEVER', multiRegionConfig: singapore });
       const worker = join(dir, 'worker.mjs');
       if (JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')).experiment !== 'lookup') {
         execFileSync('sh', ['experiments/stand-in-cert.sh', join(dir, 'stand-in.pem')]);
@@ -86,6 +91,10 @@ function harness(t: TestContext) {
     } else assert.equal(headers.get('Authorization'), 'Bearer ' + owner);
     if (kind === 'mutation') state.mutations.push(op);
     state.operations.push(op);
+    if (op === 'Placement' || op === 'BeforeUpload') {
+      assert.equal(variables.env, environmentId);
+      assert.match(query, /environment\(id: \$env\)\s*\{\s*id config\(decryptVariables: false\)\s*\}/);
+    }
     if (faults.has(op)) return faults.get(op)!();
     const data = (result: object) => Response.json({ data: result });
     switch (op) {
@@ -104,15 +113,21 @@ function harness(t: TestContext) {
           variables: { OPENAI_API_KEY: ai, OPENROUTER_API_KEY: router } });
         project.services = edges({ id: serviceId, name: serviceName });
         return data({ serviceCreate: { id: serviceId, name: serviceName, projectId } });
+      case 'Placement': return data({ environment });
       case 'Place':
-        assert.deepEqual(variables, { environmentId, serviceId, input: { region, numReplicas: 1, restartPolicyType: 'NEVER' } });
-        return data({ serviceInstanceUpdate: true });
+        assert.match(query, /environmentPatchCommit\(environmentId: \$env, patch: \$patch\)/);
+        assert.deepEqual(variables, { env: environmentId, patch: { services: { [serviceId]: { deploy: {
+          multiRegionConfig: { [eu]: null, ...singapore }, restartPolicyType: 'NEVER',
+        } } } } });
+        deploy.restartPolicyType = 'NEVER';
+        if (!state.ignoreRegion) deploy.multiRegionConfig = singapore;
+        return data({ environmentPatchCommit: 'accepted' });
       case 'Token':
         assert.equal(variables.input.projectId, projectId);
         assert.equal(variables.input.environmentId, environmentId);
         return data({ projectTokenCreate: token });
       case 'Runner': return data({ projectToken: { environmentId: state.tokenEnv, project } });
-      case 'BeforeUpload': return data({ serviceInstance: instance, tcpProxies: [] });
+      case 'BeforeUpload': return data({ serviceInstance: instance, tcpProxies: [], environment });
       case 'Status':
         assert.equal(variables.id, deployment.id);
         return data({ deployment });
@@ -136,7 +151,7 @@ function harness(t: TestContext) {
       return true;
     });
   }
-  return { faults, privateText, fails, dir, output, project, workspace, deployment, instance, state, store, call, publicText };
+  return { faults, privateText, fails, dir, output, project, workspace, deployment, instance, deploy, state, store, call, publicText };
 }
 
 test('setup previews before creating, refuses an occupied trial and resumes its own empty project after a quota race', async t => {
@@ -183,7 +198,7 @@ test('setup starts with an empty home and names each missing or blank key withou
   writeFileSync(path, settings.join('\n'));
   chmodSync(path, 0o644);
   await call(['setup']);
-  assert.deepEqual(state.operations, ['Scope', 'Capacity', 'Create', 'Service', 'Place', 'Token']);
+  assert.deepEqual(state.operations, ['Scope', 'Capacity', 'Create', 'Service', 'Placement', 'Place', 'Placement', 'Token']);
   writeFileSync(path, settings[0]);
   await call(['teardown']);
   writeFileSync(join(dir, 'target.json'), '{' + privateText);
@@ -236,6 +251,70 @@ test('resume verifies the saved service before continuing placement without recr
   await call(['setup']);
   assert.deepEqual(state.mutations, ['Create', 'Service', 'Place', 'Place', 'Token']);
   assert.ok(store.load()?.token);
+});
+
+test('setup catches an accepted but ineffective region change and respects a dashboard correction', async t => {
+  const { call, fails, state, store, deploy } = harness(t);
+  state.ignoreRegion = true;
+  await fails(['setup'], /europe-west4-drams3a.*dashboard.*one-shot.*Scale.*Regions.*Singapore.*asia-southeast1-eqsg3a.*apply.*rerun node experiments\/main.ts setup/);
+  assert.doesNotMatch(state.output.join(' '), /service ready/);
+  const partial = store.load()!;
+  assert.ok(partial.serviceId && !partial.token);
+  assert.deepEqual(state.mutations, ['Create', 'Service', 'Place']);
+
+  deploy.multiRegionConfig = { ...singapore, [eu]: null, 'us-west2': { numReplicas: null } };
+  await call(['setup']);
+  assert.deepEqual(state.operations.slice(-3), ['Target', 'Placement', 'Token']);
+  assert.deepEqual(state.mutations, ['Create', 'Service', 'Place', 'Token']);
+  const { token, ...saved } = store.load()!;
+  assert.ok(token);
+  assert.deepEqual(saved, partial);
+  assert.equal(state.output.at(-1), 'Experiment service ready.');
+});
+
+test('setup never infers Singapore from a missing, malformed or inaccessible region', async t => {
+  const { faults, fails, deploy, state, privateText } = harness(t);
+  faults.set('Place', () => {
+    deploy.multiRegionConfig = undefined;
+    return Response.json({ data: { environmentPatchCommit: 'accepted' } });
+  });
+  await fails(['setup'], /region unconfirmed.*dashboard.*main.ts setup/);
+  for (const invalid of [null, {}, { [region]: null }, { [region]: { numReplicas: 0 } },
+    { [region]: privateText }, { [privateText]: { numReplicas: 1 } }]) {
+    deploy.multiRegionConfig = invalid;
+    await fails(['setup'], /region unconfirmed/);
+  }
+  faults.set('Placement', () => Response.json({ errors: [{ message: 'Unauthorized ' + privateText }] }));
+  await fails(['setup'], /region unconfirmed.*permissions/);
+  assert.deepEqual(state.mutations, ['Create', 'Service', 'Place']);
+  assert.doesNotMatch(state.output.join(' '), /service ready/);
+});
+
+test('run rechecks the committed region with the project token before replacing a previous receipt or uploading', async t => {
+  const { call, fails, state, store, deploy, faults, privateText } = harness(t);
+  await call(['setup']);
+  const previous = { ...store.load()!, last: { ...run, deploymentId: 'offline' } };
+  store.save(previous);
+  state.operations = [];
+  state.mutations = [];
+  deploy.multiRegionConfig = { [eu]: { numReplicas: 1 } };
+  await fails(['run', 'lookup'], /europe-west4-drams3a.*Singapore/);
+  assert.deepEqual(state.operations, ['Runner', 'BeforeUpload']);
+  const client = await runner(previous);
+  const attempt = () => client.deploy(Buffer.alloc(0), () => assert.fail('should not begin upload'));
+  deploy.multiRegionConfig = { ...singapore, [eu]: { numReplicas: 1 } };
+  await assert.rejects(attempt(), /europe-west4-drams3a/);
+  deploy.multiRegionConfig = { [region]: { numReplicas: 2 } };
+  await assert.rejects(attempt(), /× 2.*one replica/);
+  deploy.multiRegionConfig = undefined;
+  await assert.rejects(attempt(), /region unconfirmed/);
+  deploy.multiRegionConfig = singapore;
+  deploy.restartPolicyType = 'ON_FAILURE';
+  await assert.rejects(attempt(), /restart policy/);
+  faults.set('BeforeUpload', () => Response.json({ errors: [{ message: 'Unauthorized ' + privateText }] }));
+  await fails(['run', 'lookup'], /region unconfirmed.*permissions.*target.json/);
+  assert.deepEqual(state.mutations, []);
+  assert.deepEqual(store.load(), previous);
 });
 
 test('fresh identity and scope checks refuse Journal, renamed or unverified projects, wrong token, and unrelated resources', async t => {
@@ -323,22 +402,52 @@ test('one named upload, exit, delayed reordered logs, scoring and offline recove
   assert.equal(state.mutations.filter(m => m === 'upload').length, 1);
 });
 
-test('the worker fails closed off Railway, beyond its call budget and before starting a call that cannot finish', async t => {
-  const env = { ...process.env, RAILWAY_PROJECT_NAME: projectName, RAILWAY_SERVICE_NAME: serviceName,
+function workerEnv() {
+  return { RAILWAY_PROJECT_NAME: projectName, RAILWAY_SERVICE_NAME: serviceName,
     RAILWAY_REPLICA_REGION: region, RAILWAY_REPLICA_ID: randomUUID(), RAILWAY_DEPLOYMENT_ID: 'offline',
     OPENROUTER_API_KEY: randomUUID(), OPENAI_API_KEY: randomUUID() };
+}
+
+test('the packaged worker reports startup checks without making a request or printing arbitrary values', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'worker-test-'));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  stage(dir, run);
+  const env = workerEnv();
+  const secret = 'raw provider text ' + env.OPENAI_API_KEY;
+  function stopped(change: NodeJS.ProcessEnv, expected: string, preload = '') {
+    // Any attempt to call a provider in the lookup panel fails the test with a distinct exit code.
+    const mock = 'globalThis.fetch = () => process.exit(42);' + preload;
+    const result = spawnSync(process.execPath, ['--import=data:text/javascript,' + encodeURIComponent(mock), join(dir, 'worker.mjs')],
+      { env: { ...env, ...change }, encoding: 'utf8', timeout: 5000 });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.equal(result.stderr, 'Incomplete experiment. ' + expected + '\n');
+  }
+  stopped({ RAILWAY_REPLICA_REGION: eu }, `RAILWAY_REPLICA_REGION is ${eu}. Expected Singapore (${region}).`);
+  for (const value of [undefined, '', secret]) {
+    stopped({ RAILWAY_REPLICA_REGION: value }, `RAILWAY_REPLICA_REGION is unconfirmed. Expected Singapore (${region}).`);
+  }
+  stopped({ RAILWAY_PROJECT_NAME: secret }, `Wrong Railway project name. Expected ${projectName}.`);
+  stopped({ RAILWAY_SERVICE_NAME: secret }, `Wrong Railway service name. Expected ${serviceName}.`);
+  for (const name of ['RAILWAY_DEPLOYMENT_ID', 'RAILWAY_REPLICA_ID', 'OPENROUTER_API_KEY', 'OPENAI_API_KEY']) {
+    stopped({ [name]: undefined }, `Missing ${name}.`);
+  }
+  stopped({}, 'Time limit reached.', 'globalThis.setTimeout = callback => callback();');
+  writeFileSync(join(dir, 'run.json'), secret);
+  stopped({}, 'Unexpected worker error.');
+});
+
+test('the worker stops beyond its call budget and before starting a call that cannot finish', async t => {
   const original = process.env;
-  process.env = env;
+  process.env = workerEnv();
   t.after(() => { process.env = original; });
   const requests = t.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: 500 }));
   const log = t.mock.method(console, 'log', () => {});
   assert.equal(trials('lookup').length, limits.calls);
-  await assert.rejects(execute(run, { ...limits, calls: limits.calls - 1 }), /panel size/);
+  await assert.rejects(execute(run, { ...limits, calls: limits.calls - 1 }), /Call limit of 263.*264/);
   await assert.rejects(execute(run, { ...limits, milliseconds: 1199 }), /Time limit/);
-  env.RAILWAY_REPLICA_REGION = '';
-  await assert.rejects(execute(run), /runtime/);
   assert.equal(requests.mock.callCount(), 0);
-  env.RAILWAY_REPLICA_REGION = region;
+  assert.equal(log.mock.callCount(), 0);
   let now = 0;
   t.mock.method(performance, 'now', () => now++ * 500);
   await assert.rejects(execute(run, { ...limits, milliseconds: 2000 }), /Time limit/);
@@ -420,9 +529,7 @@ for (const experiment of ['lookup-timing', 'lookup-candidates'] as const) {
 
 test('all-slow runs fit their budgets including gaps, and a cut-short worker never signals completion', async t => {
   const original = process.env;
-  process.env = { RAILWAY_PROJECT_NAME: projectName, RAILWAY_SERVICE_NAME: serviceName,
-    RAILWAY_REPLICA_REGION: region, RAILWAY_REPLICA_ID: randomUUID(), RAILWAY_DEPLOYMENT_ID: 'offline',
-    OPENROUTER_API_KEY: randomUUID(), OPENAI_API_KEY: randomUUID() };
+  process.env = workerEnv();
   t.after(() => { process.env = original; });
   let now = 0;
   const logs: string[] = [];
@@ -439,7 +546,7 @@ test('all-slow runs fit their budgets including gaps, and a cut-short worker nev
     logs.length = 0;
     calls.mock.resetCalls();
     now = 0;
-    await assert.rejects(execute(current, { ...limits, calls: limits.calls - 1 }, pause), /panel size/);
+    await assert.rejects(execute(current, { ...limits, calls: limits.calls - 1 }, pause), /Call limit/);
     assert.equal(calls.mock.callCount(), 0);
     await execute(current, limits, pause);
     assert.equal(calls.mock.callCount(), limits.calls);

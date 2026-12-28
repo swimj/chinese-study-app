@@ -26,6 +26,11 @@ node experiments/main.ts run lookup-timing     # measure connection setup
 node experiments/main.ts run lookup-candidates # compare speed and accuracy
 ```
 
+Wait for **Experiment service ready** before running. Setup checks Railway's
+saved settings for one Singapore replica with restarts disabled. Each `run`
+checks again before uploading. The worker checks its actual region before
+calling either provider.
+
 Run one command at a time. Each run prints scores and saves results under
 `.local/experiments/`. If interrupted, use `node experiments/main.ts fetch`
 at the same commit **before** starting another run. Only `run` spends provider credit.
@@ -41,6 +46,15 @@ credentials and remove `owner.env`. Local results stay on disk.
   An existing service keeps its original provider keys. If token creation
   was interrupted, check Railway for an unused **Experiment runner** token
   in that project and revoke it before retrying.
+- If Railway reports another region or cannot confirm placement, fetch any
+  outstanding results before changing an existing deployment. Starting a
+  replica can repeat paid calls. In the Railway dashboard, open
+  **mandarin-experiments → production → one-shot → Settings → Scale → Regions**
+  and keep just one replica in **Southeast Asia Metal**
+  (Singapore, `asia-southeast1-eqsg3a`). Check **Restart Policy → Never**
+  and apply any changes. Rerun the command that stopped. A resumed `setup`
+  reads back the correction without rewriting it. A `run` that stopped
+  before upload never changes placement or replaces the last run.
 - Without a receipt, inspect Railway for a project created by your attempt.
   If a reply was lost, remove an unfinished project or service manually only
   after confirming its identity and creation time. Setup never adopts by name.
@@ -49,7 +63,8 @@ credentials and remove `owner.env`. Local results stay on disk.
 - After setup, skip straight to `run`. Run and fetch need only the receipt.
   Ctrl-C stops local waiting. The worker keeps its deadline. Fetch reads the
   last acknowledged upload without new calls. If upload was unconfirmed,
-  check Railway before spending again. A dashboard restart repeats calls.
+  check Railway before spending again. If the worker stopped early, look
+  for **Incomplete experiment** in the deployment logs.
   Crashes, missing records, wrong placement or a missing completion marker
   leave no published panel.
 - Teardown checks ownership and inventory, then [stops deployments and schedules
@@ -60,7 +75,7 @@ credentials and remove `owner.env`. Local results stay on disk.
 
 ## Runs and limits
 
-Each run uploads a [small build](Dockerfile) for [one Singapore replica](railway.json)
+Each run uploads a [small build](Dockerfile) for one Singapore replica
 and prints an [offline scoring command](../lookup-experiment/decision-metrics.ts).
 Calls are sequential without retries. Builds and retrieval are outside the worker limit.
 
@@ -139,6 +154,12 @@ provisionally labelled cases. They can reveal large gaps and recurring errors,
 but cannot establish typical traffic, stable tail latency or equal accuracy.
 
 ## Extend and test
+
+Setup uses the [CLI's scaling patch](https://github.com/railwayapp/cli/blob/3124fb465b30efec42e96aaf9e0b66a0aba9bb93/src/commands/scale.rs#L210-L236)
+and checks the service's [region map](https://github.com/railwayapp/cli/blob/3124fb465b30efec42e96aaf9e0b66a0aba9bb93/src/commands/mcp/tools/service.rs#L50-L90)
+in the committed environment configuration. Keep the uploaded [railway.json](railway.json)
+consistent with those settings. [Railway limits file overrides to legacy services](https://docs.railway.com/config-as-code)
+until January 1, 2027. They apply to a deployment and leave the saved settings unchanged.
 
 Keep [experiment.ts](experiment.ts), collection, scoring, limits and tests
 in sync. Stay below the 500-line log retrieval limit. Verify offline with
