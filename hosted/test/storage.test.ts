@@ -1,7 +1,7 @@
 import { comparisonRetry, comparisonTiming, groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery } from '../../test/practice-list.ts';
 import { demo, idle } from '../../test/curation.ts';
 import { reminder, reminderDeck } from '../../test/legacy-reminders.ts';
-import { catalogue } from '../../practice.ts';
+import { catalogue } from '../../src/practice/practice.ts';
 import { openJournal } from '../../journal.ts';
 import { upsertTarget } from '../../record.ts';
 import assert from 'node:assert/strict';

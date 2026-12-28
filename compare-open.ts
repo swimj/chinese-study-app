@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { demoTutor } from './practice.ts';
+import { demoTutor } from './src/practice/practice.ts';
 import { initialReading, readingSource } from './src/reading/reading.ts';
 import { openFormat } from './situations/core.ts';
 import { validateTurn } from './situations/index.ts';

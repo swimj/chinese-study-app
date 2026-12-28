@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
-import { catalogue, demoFriend, demoTutor } from './practice.ts';
+import { catalogue, demoFriend, demoTutor } from './src/practice/practice.ts';
 import { clozeEnglish, constructionBoundary, plainEnglish, recallFraming } from './situations/core.ts';
 import { recallCueError } from './situations/recall.ts';
 import { instructionsFor, promptVersions, situationFor, situations, validateTurn, type SituationName } from './situations/index.ts';

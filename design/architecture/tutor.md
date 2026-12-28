@@ -56,7 +56,7 @@ Each [situation](../../situations/index.ts) defines one tutor task. Its [validat
 flowchart TD
     C["journal.ts · consult<br/>turn context and trigger"] --> B["Backend.tutor"]
     B -->|live| L["tutor.ts · tutorTurn / runSituation<br/>situations/index.ts · situationFor"]
-    B -->|demo| D["practice.ts · demoTutor"]
+    B -->|demo| D["src/practice/practice.ts · demoTutor"]
     L --> V["situations/index.ts · validateTurn"]
     D --> V
     V --> O["journal.ts<br/>apply validated reply, evidence or action"]
@@ -76,9 +76,9 @@ A word retry starts with a complete sentence and [blanks the target locally](../
 
 For a single character, the check requires a tone mark or number. “You” passes for 有, while “yǒu” and “you3” give away its reading. For longer answers the check also catches toneless readings such as “bei ren wei shi”. It allows a sequence of common English function words separated by spaces, so “I found you an unusually dark room” works for 幽暗. Writing “you’an” or “youan” still gives away the reading.
 
-The browser keeps a disclosure open or closed with the draft. The pending submission and the final attempt keep `translationOpened` if reported, including when the learner closed it again. Absence means unknown. The flag stays out of model inputs. Both graders see the hint and sentence, plus the translation only when the learner saw it before submission. The completed card keeps all three fields for review. Older single strings and English-only cues still display as stored. Only the [comparison adapter](../../practice-recall-shadow.ts) needs to split old bilingual prompts.
+The browser keeps a disclosure open or closed with the draft. The pending submission and the final attempt keep `translationOpened` if reported, including when the learner closed it again. Absence means unknown. The flag stays out of model inputs. Both graders see the hint and sentence, plus the translation only when the learner saw it before submission. The completed card keeps all three fields for review. Older single strings and English-only cues still display as stored. Only the [comparison adapter](../../src/practice/practice-recall-shadow.ts) needs to split old bilingual prompts.
 
-A typed recall starts with a local comparison against the reference and accepted forms after normalization. A likely typo can trigger one pause so the learner can edit or submit anyway. A match can be graded immediately. For an unlisted answer, the journal durably records the pending submission before it asks the feedback tutor whether the wording sounds natural and meets the visible cue. The model work runs outside the write transaction. [Answer handling](../../journal.ts) · [Typo pause](../../recall-typo.ts) · [Feedback contract](../../situations/feedback.ts)
+A typed recall starts with a local comparison against the reference and accepted forms after normalization. A likely typo can trigger one pause so the learner can edit or submit anyway. A match can be graded immediately. For an unlisted answer, the journal durably records the pending submission before it asks the feedback tutor whether the wording sounds natural and meets the visible cue. The model work runs outside the write transaction. [Answer handling](../../journal.ts) · [Typo pause](../../src/practice/recall-typo.ts) · [Feedback contract](../../situations/feedback.ts)
 
 ```mermaid
 flowchart TD
@@ -88,7 +88,7 @@ flowchart TD
     G --> W["journal.ts · recordAttempt<br/>practice_attempts + events + judgments"]
     T -->|tutor verdict or rule fallback| W
     W -->|events and judgments| R["answer-evidence-report.ts<br/>join on answer event ID"]
-    W -->|eligible rule nonmatch| S["practice-recall-shadow.ts<br/>activity_recall_shadows"]
+    W -->|eligible rule nonmatch| S["src/practice/practice-recall-shadow.ts<br/>activity_recall_shadows"]
     S --> R
 ```
 
@@ -96,7 +96,7 @@ A validated `valid_alternative` earns credit. An `ambiguous_cue` records both re
 
 For a small slip outside the [recall target](../../MODEL.md#typed-recall-and-choice), the tutor copies the submission unchanged into `valid_alternative.answer` and puts the brief fix in `reply`. Exact echo validation still applies. The [notice queue](../../record.ts) excludes typed recall. If given exercise feedback directly, the [language notice](../../situations/notice.ts) treats a forgiven typing slip as insufficient evidence for a need, flawed use or confusion. The [synthetic comparison](../../docs/evaluation/trials/2026-12-19-recall-slips/README.md) exercises both prompts.
 
-On restart, the journal resumes grading an unfinished submission by its answer ID. `npm run journal:answer-evidence` joins answer events with their judgments and any live shadow decisions for submitted rule nonmatches. The binary and four-way shadow calls run after grading and are available for comparison in Model activity. Interrupted shadow calls remain marked as such. Only the foreground grading path sets the learner’s grade. [Shadow policies](../../src/reading/decision-policy.ts) · [Shadow calls](../../practice-recall-shadow.ts) · [Reading the report](../../RUNBOOK.md#inspect-typed-recall-evidence)
+On restart, the journal resumes grading an unfinished submission by its answer ID. `npm run journal:answer-evidence` joins answer events with their judgments and any live shadow decisions for submitted rule nonmatches. The binary and four-way shadow calls run after grading and are available for comparison in Model activity. Interrupted shadow calls remain marked as such. Only the foreground grading path sets the learner’s grade. [Shadow policies](../../src/reading/decision-policy.ts) · [Shadow calls](../../src/practice/practice-recall-shadow.ts) · [Reading the report](../../RUNBOOK.md#inspect-typed-recall-evidence)
 
 ## Delivering an action the tutor agreed to
 
@@ -122,7 +122,7 @@ sequenceDiagram
     end
 ```
 
-The diagram shows local storage. The first delivery attempt runs immediately. If it fails, the worker scans pending rows, including on the next open, and reuses the stored request and decision. Receipt fingerprints guard replays. Setting `confirmed_at` in the effect's transaction prevents a retry from repeating a committed write. This ledger belongs to ordinary direct Tutor turns. An unguided Home question or margin question can also use `ask`, then apply its effect in the originating transaction. A [practice request](../../practice-requests.ts) shares the learner event ID and retains its source, including the discussion at the time of a margin question. Confirmation means the request was recorded. [Practice preparation](practice.md) follows in the background. [Recovery and replay cases](../../tutor-delivery.test.ts)
+The diagram shows local storage. The first delivery attempt runs immediately. If it fails, the worker scans pending rows, including on the next open, and reuses the stored request and decision. Receipt fingerprints guard replays. Setting `confirmed_at` in the effect's transaction prevents a retry from repeating a committed write. This ledger belongs to ordinary direct Tutor turns. An unguided Home question or margin question can also use `ask`, then apply its effect in the originating transaction. A [practice request](../../src/practice/practice-requests.ts) shares the learner event ID and retains its source, including the discussion at the time of a margin question. Confirmation means the request was recorded. [Practice preparation](practice.md) follows in the background. [Recovery and replay cases](../../tutor-delivery.test.ts)
 
 ## From ChatGPT to an External tutor note
 

@@ -1,8 +1,8 @@
 import { threadSummary } from './content.ts';
-import { flaggedTeaching as flaggedIds } from './teaching-events.ts';
+import { flaggedTeaching as flaggedIds } from './src/practice/teaching-events.ts';
 import type { JournalStorage } from './journal-storage.ts';
-import { creditPracticeTime, type PracticeCredit, type PracticeInterval } from './practice-time.ts';
-import { openWritingEnabled } from './open-writing.ts';
+import { creditPracticeTime, type PracticeCredit, type PracticeInterval } from './src/practice/practice-time.ts';
+import { openWritingEnabled } from './src/practice/open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -13,15 +13,15 @@ export { storedZone };
 import { initializePractice, invalidatePractice, practiceContext, readPracticeStorage,
   writePractice, type StorageSnapshot } from './practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, retireUnsupportedPractice, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
-  type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './curation-worker.ts';
-import { requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
-import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
-import type { CardWriting } from './card-writing.ts';
+  type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './src/practice/curation-worker.ts';
+import { requested, scheduled, scheduledTarget, type Stock } from './src/practice/curation-supply.ts';
+import { awaitingPreparation, recordRequest, type PracticeRequest } from './src/practice/practice-requests.ts';
+import type { CardWriting } from './src/practice/card-writing.ts';
 import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
-import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
+import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './src/practice/teaching-events.ts';
 import { z } from 'zod';
-import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './practice-selection.ts';
+import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './src/practice/practice-selection.ts';
 import type { PracticeVisit } from './src/reading/reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './src/activity/activity.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
@@ -55,19 +55,19 @@ import {
   type AnnotationThread,
 } from './src/reading/annotations.ts';
 export { JournalConflict } from './src/reading/annotations.ts';
-import { catalogue, demoFriend, demoTutor, type Card } from './practice.ts';
-import { runPracticeRecallShadow } from './practice-recall-shadow.ts';
+import { catalogue, demoFriend, demoTutor, type Card } from './src/practice/practice.ts';
+import { runPracticeRecallShadow } from './src/practice/practice-recall-shadow.ts';
 import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, recallShadowJob } from './src/activity/recall-shadow-activity.ts';
-import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
-import { likelyRecallTypo, type RecallLexicon } from './recall-typo.ts';
+import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './src/practice/recall-shadow-provider.ts';
+import { likelyRecallTypo, type RecallLexicon } from './src/practice/recall-typo.ts';
 import { refreshNote, refreshTargetRanges } from './situations/refresh.ts';
 import { cueContext, cueParts, givesReading, repeatsRecall } from './situations/recall.ts';
-import { inferredKind, rotatingExercise, VARIANTS_PER_WORD, type WordLapse } from './word-lapse.ts';
+import { inferredKind, rotatingExercise, VARIANTS_PER_WORD, type WordLapse } from './src/practice/word-lapse.ts';
 import { demoRefresh } from './demo-refresh.ts';
-import type { Beat, TeachTarget } from './teaching.ts';
-import { assignPolicy } from './lifecycle.ts';
-import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
-import { coolingReadForms, isCooling, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
+import type { Beat, TeachTarget } from './src/practice/teaching.ts';
+import { assignPolicy } from './src/practice/lifecycle.ts';
+import { addDays, learnerZone, learningDay, practiceDay, validZone } from './src/practice/day.ts';
+import { coolingReadForms, isCooling, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './src/practice/read-checks.ts';
 import { conversationContext, quickChatTitle } from './conversation-context.ts';
 import { partnerTurnLimit, tutorTurnLimit } from './history-view.ts';
 import { friendTurn, RejectedDraft, situationPrompt, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
@@ -85,9 +85,9 @@ import {
   storeLookupReview, type LookupOutcome, type LookupReview,
 } from './src/intake/lookup-admission.ts';
 import { discardOldPictures } from './legacy-pictures.ts';
-import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
+import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './src/practice/noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
-import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './noticed-targets.ts';
+import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './src/practice/noticed-targets.ts';
 import { CHAT_QUIET_MS, chatTurns, nextChatStretch, recordChatNotice, reflectionText } from './chat-notices.ts';
 import { CHAT_NOTICE_SOURCE } from './situations/chat-notice.ts';
 import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
@@ -96,15 +96,15 @@ import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
 } from './record.ts';
-import { asPair, contrastEncounter, knowsPair, type ContrastQuiz, type Pair } from './contrast-lessons.ts';
-import { choiceForms, contrastHistory, writtenForm, type ComparisonRecall, type Contrasts } from './contrast.ts';
-import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
+import { asPair, contrastEncounter, knowsPair, type ContrastQuiz, type Pair } from './src/practice/contrast-lessons.ts';
+import { choiceForms, contrastHistory, writtenForm, type ComparisonRecall, type Contrasts } from './src/practice/contrast.ts';
+import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './src/practice/priority.ts';
 import {
   AHEAD, DAILY_TARGET_SECONDS, MAX_FAILURES, RECALL_GAP,
   cardsInPracticeDay, closesWork, currentCard, dueAllowed, finishCard, finishesSession, formsFor, freshAllowed,
   needsCard, newSession, noteFailure, openWork, pendingWork, reservationSlots, resume, rollPracticeDay, scheduledOpening, scheduleReserved, settleWrap, stale, wrappingUp,
   type CardKind, type Purpose, type Reservation, type TutorPurpose, type Session, type Stage,
-} from './session.ts';
+} from './src/practice/session.ts';
 
 const text = z.string().trim().min(1).max(8000);
 const conversationFields = {
@@ -243,7 +243,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ id, type: z.literal('saveReading'), title: text, detail: text, source }),
   z.object({ id, type: z.literal('boardGroup'), key: text, disposition: z.enum(['visible', 'archived', 'deleted']) }),
   z.object({ id, type: z.literal('deletePiece'), kind: pieceKind, pieceId: text }),
-  // The browser reports its IANA zone; learning days follow it (day.ts).
+  // The browser reports its IANA zone; learning days follow it (src/practice/day.ts).
   z.object({ id, type: z.literal('timeZone'), timeZone: z.string().max(64).refine(validZone, 'Unknown time zone.') }),
 ]);
 type Action = z.infer<typeof actionSchema>;
@@ -3733,7 +3733,7 @@ function syncTargets(db: Store, s: State) {
       upsertTarget(db, { form: item.title, gloss: item.word?.meaning ?? item.detail, pinyin: item.word?.pinyin ?? null, origin: 'saved', at });
 }
 
-/** The zone of the learner's days: the stored one, or the server's (day.ts). */
+/** The zone of the learner's days: the stored one, or the server's (src/practice/day.ts). */
 export const zoneOf = (db: Store) => learnerZone({ timeZone: storedZone(db) });
 
 function currentLookupOutcomes(db: Store, reviews = lookupReviews(db), readEvidence?: ReturnType<typeof readingEvidence>) {

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { openJournal } from '../journal.ts';
 import { activityStep } from '../src/activity/activity.ts';
-import { catalogue, demoTutor } from '../practice.ts';
+import { catalogue, demoTutor } from '../src/practice/practice.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../record.ts';
 import type { TurnContext } from '../tutor.ts';
 import { seedQueued } from './queued.ts';

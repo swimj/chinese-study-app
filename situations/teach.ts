@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Beat, BeatPart } from '../teaching.ts';
+import type { Beat, BeatPart } from '../src/practice/teaching.ts';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 
 // Structured outputs require every field, so pinyin is null outside a Chinese part.

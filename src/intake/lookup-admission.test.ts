@@ -8,10 +8,10 @@ import test, { type TestContext } from 'node:test';
 import { openJournal } from '../../journal.ts';
 import { seedFinishedSession } from '../../test/queued.ts';
 import { LOOKUP_REVIEWS_PER_PASS, lookupReviews } from './lookup-admission.ts';
-import { demoFriend, demoTutor } from '../../practice.ts';
+import { demoFriend, demoTutor } from '../practice/practice.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
 import { appendEvent, events } from '../../record.ts';
-import { recordReadReveal } from '../../teaching-events.ts';
+import { recordReadReveal } from '../practice/teaching-events.ts';
 import type { TurnContext, TutorResult } from '../../tutor.ts';
 
 function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demoTutor(ctx)) {

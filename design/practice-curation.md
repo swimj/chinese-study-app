@@ -21,7 +21,7 @@ a session or a form.
 
 ### What the tutor compares
 
-The [collector](../curation-pool.ts) reconstructs the active candidates from
+The [collector](../src/practice/curation-pool.ts) reconstructs the active candidates from
 existing history at a single cutoff. It includes targets, admissions even
 without practice, selections saved from readings or practice even without lookups, asks,
 lookup senses, External tutor notes, noticed corrections and learner lines.
@@ -31,7 +31,7 @@ The everyday conversation candidate is also omitted. A resulting vacancy
 can stay empty. Building this input creates no targets, lessons or grades.
 Ordinary lookup admission runs separately before the comparison.
 
-The [practice list](../curation-eligibility.ts) comes from that history on
+The [practice list](../src/practice/curation-eligibility.ts) comes from that history on
 each check. There is no second queue of words to keep in sync. Start with the
 imported practice summary when present, then replay the journal’s events in
 recorded order, including undated answers. Match a prepared card to the
@@ -57,7 +57,7 @@ to exclude that pair from discretionary comparisons.
 
 The journal keeps the full snapshot to match earlier decisions, carry
 prepared work forward and detect changes to the evidence. Background
-comparison and the private preview build the same [tutor input](../curation-view.ts)
+comparison and the private preview build the same [tutor input](../src/practice/curation-view.ts)
 from that snapshot. Each candidate keeps its short ID for this comparison.
 Its stable key, earlier revision ID and judgment IDs stay in the journal.
 The tutor follows event numbers to the learner's words, quoted material,
@@ -85,7 +85,7 @@ a cloze for 心得 gives no evidence that the learner struggles with 心得
 or wants to drop it. Skips supply no grades, teaching or candidate
 history. Feedback’s **Skip for today** stays out of this list.
 
-In `curate-v18`, the [tutor](../curation-report.ts) sees open candidates,
+In `curate-v18`, the [tutor](../src/practice/curation-report.ts) sees open candidates,
 their cited evidence and any explicit requests. A returning candidate’s
 `mistake` identifies the reason and, when recorded, the event. Attempt totals,
 the prepared inventory and the full history stay private. The tutor returns
@@ -141,7 +141,7 @@ before it can supply a refinement. When the notice finds a point, the
 expression carries the encounter. That line cannot also supply a separate
 refinement. Teach a chat slip or reach before testing the expression.
 
-[Teaching events](../teaching-events.ts) record a reply on its first confirmed
+[Teaching events](../src/practice/teaching-events.ts) record a reply on its first confirmed
 display, an explicit reveal or a completed lesson. The event keeps the source,
 objective, excerpt and time. The journal links relevant events to an
 opportunity revision. A later display of feedback can be traced through the
@@ -216,7 +216,7 @@ bringing in 只 should clarify how 只是 introduces a reservation here.
 Common textbook pairings have no weight by themselves. A requested
 comparison goes straight to an exercise.
 
-The [evidence check](../contrast-lessons.ts) looks for a matching action
+The [evidence check](../src/practice/contrast-lessons.ts) looks for a matching action
 inside the selected group. A tutor suggestion or occurrence on a reading
 page alone cannot support either expression. Unsupported selections and
 extra contrast lessons keep a recorded deferral reason. The
@@ -264,13 +264,13 @@ Missing sources, eligibility restrictions and provider errors get no retry.
 
 ## Background comparison, local serving
 
-The [worker](../curation-worker.ts) checks supply locally on restart, at
+The [worker](../src/practice/curation-worker.ts) checks supply locally on restart, at
 the learner's 4 a.m. rollover, at session end (including exhaustion) and
 after about ten quiet minutes following evidence changes. While the learner
 is practising there is no routine refill. A prompt change has no effect on
 valid cards.
 
-[Daily usage](../curation-supply.ts) counts each distinct tutor-picked
+[Daily usage](../src/practice/curation-supply.ts) counts each distinct tutor-picked
 opening at its first assignment in `curation_servings`. Combine sittings
 on the same practice day and include today. Ignore days without such
 openings. A resumed card contributes once. Lessons include their first
@@ -371,7 +371,7 @@ and server recheck the due stage and date, withdrawal and current holds.
 recalls, follow-ups and retries come first when their gap is filled, then
 ready learner requests. With both reviews and tutor picks available,
 a review can open the mix and the two then alternate. If one side has
-nothing eligible, the other can continue within [session limits](../session.ts).
+nothing eligible, the other can continue within [session limits](../src/practice/session.ts).
 After `n` cards in this waking day’s deck, another scheduled opening is
 allowed while fewer than `1 + floor(n / 2)` have been assigned. For
 example, with only reviews ready, an empty deck can serve one. Only one
@@ -405,7 +405,7 @@ cards stay available for later. [How the browser checks](practice-storage.md#rea
 
 ## Following a decision back from practice
 
-In the [comparison history](../curation-history.ts), an opportunity follows
+In the [comparison history](../src/practice/curation-history.ts), an opportunity follows
 the set of member identities regardless of candidate order or group head.
 A newly admitted target can retain a selection's identity when the source
 and forms match.

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { openJournal } from '../../journal.ts';
-import { demoFriend, demoTutor } from '../../practice.ts';
+import { demoFriend, demoTutor } from '../practice/practice.ts';
 import type { TurnContext, TutorResult } from '../../tutor.ts';
 
 const demo = {

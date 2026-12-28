@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { addJudgment, eventById, type RecordedEvent } from './record.ts';
 import { checkedChatIds, pendingChats } from './evidence-storage.ts';
-import { recordNoticedTargets } from './noticed-targets.ts';
+import { recordNoticedTargets } from './src/practice/noticed-targets.ts';
 import type { ChatPoint, ChatTurn } from './situations/chat-notice.ts';
 import type { Notice } from './situations/notice.ts';
 import type { Store } from './unit.ts';

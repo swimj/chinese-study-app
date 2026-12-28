@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { createActivity } from '../../src/activity/activity.ts';
-import { collectCuration } from '../../curation-pool.ts';
+import { collectCuration } from '../../src/practice/curation-pool.ts';
 import { readAttachment, readJpeg } from '../../attachments.ts';
 import { devNotes } from '../../dev-notes.ts';
 import { openJournal, practiceAdmission, practicePriorities } from '../../journal.ts';

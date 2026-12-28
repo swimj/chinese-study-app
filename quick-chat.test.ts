@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { actionSchema, openJournal } from './journal.ts';
 import { saveAttachment } from './attachments.ts';
-import { demoTutor } from './practice.ts';
+import { demoTutor } from './src/practice/practice.ts';
 import { events } from './record.ts';
 import type { TurnContext } from './tutor.ts';
 

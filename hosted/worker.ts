@@ -1,4 +1,4 @@
-import { PRACTICE_ROLLOVER_HOUR } from '../day.ts';
+import { PRACTICE_ROLLOVER_HOUR } from '../src/practice/day.ts';
 import { content } from './storage/content.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';

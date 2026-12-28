@@ -3,7 +3,7 @@ import { lstatSync, realpathSync, type Stats, readFileSync, readdirSync, writeFi
 import { dirname, join, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { validZone } from '../../day.ts';
+import { validZone } from '../../src/practice/day.ts';
 import { journalHome } from '../../storage.ts';
 import { checked, requireSource } from './errors.ts';
 

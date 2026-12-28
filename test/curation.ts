@@ -8,7 +8,7 @@ import type { TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { createActivity } from '../src/activity/activity.ts';
 import { openJournal } from '../journal.ts';
-import { demoFriend, demoTutor } from '../practice.ts';
+import { demoFriend, demoTutor } from '../src/practice/practice.ts';
 
 export type Journal = ReturnType<typeof openJournal>;
 export type Backend = NonNullable<Parameters<typeof openJournal>[1]>;

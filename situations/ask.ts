@@ -1,7 +1,7 @@
 import { askOpening } from '../reply-prompts.ts';
 export { screenshotGuidance, screenshotAskInstructions } from '../reply-prompts.ts';
 import { z } from 'zod';
-import { openWritingEnabled } from '../open-writing.ts';
+import { openWritingEnabled } from '../src/practice/open-writing.ts';
 import { chatTurn, tutorTurnLimit, tutorTurnView } from '../history-view.ts';
 import { actionSchema, checkAction, rejectOtherEffects, type Situation, type TutorAction } from './core.ts';
 

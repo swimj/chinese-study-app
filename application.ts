@@ -1,6 +1,6 @@
 import { contentPath, contentResponse } from './content.ts';
-import { practiceInterval } from './practice-time.ts';
-import { displayInput } from './teaching-events.ts';
+import { practiceInterval } from './src/practice/practice-time.ts';
+import { displayInput } from './src/practice/teaching-events.ts';
 import { randomUUID } from 'node:crypto';
 import { openLocal } from './unit.ts';
 import { diagnostics } from './diagnostics.ts';

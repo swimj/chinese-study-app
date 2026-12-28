@@ -67,7 +67,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {
-  const { demoTutor } = await import('../../practice.ts');
+  const { demoTutor } = await import('../practice/practice.ts');
   const store = fixture(t);
   const word = { form: '分心', gloss: 'Get distracted.', previousPrompts: [] };
   const turns = [
