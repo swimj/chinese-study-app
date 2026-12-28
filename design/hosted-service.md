@@ -82,7 +82,7 @@ original cue, answer and feedback. Retry grading and later practice decisions
 also depend on that evidence. Check those readers before treating old card
 content or diagnostic rows as disposable.
 
-The [read-only language interface](../reader-language.ts) offers spellings,
+The [read-only language interface](../src/reading/reader-language.ts) offers spellings,
 senses and search. The [operator](../hosted/language-import.ts) verifies
 the published v1 assets and installs the public indexes in the
 [dictionary schema](../hosted/storage/migrations/003_language.sql).
@@ -133,7 +133,7 @@ of 30, replenishing one per second. Only connection intake shares that limit.
    from the caller. Account selection always comes from the binding.
    For a connection, web rechecks the binding under lock in this transaction
    and on each reply check. Only the validated [note](../external-learning-moment.ts)
-   or [article](../extension-import.ts) and JSON content type accompany
+   or [article](../src/reading/extension-import.ts) and JSON content type accompany
    the route. Browser jobs retain selected headers. Notifications
    wake the worker. A one-second scan covers missed notifications and
    scheduled work.

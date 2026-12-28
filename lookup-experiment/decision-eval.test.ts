@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { readerDecisionPolicy } from '../decision-policy.ts';
+import { readerDecisionPolicy } from '../src/reading/decision-policy.ts';
 import { decisionCases } from './decision-cases.ts';
 import { decisionQuestion, questionTypes, type DecisionPresentation } from './decision-questions.ts';
 import { decisionPanelArgs } from './decision-panels.ts';

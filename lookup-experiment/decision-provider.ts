@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { meterUsage } from '../activity-pricing.ts';
-import { LookupModelError, runReaderModel, type OpenRouterArm, type Trace } from '../reader-model.ts';
+import { LookupModelError, runReaderModel, type OpenRouterArm, type Trace } from '../src/reading/reader-model.ts';
 
 export const decisionArms = {
   jev: { model: 'typesafe/jev-1.14' },

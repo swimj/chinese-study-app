@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { createReaderCatalog, type WordEntry } from '../reader-catalog.ts';
+import { createReaderCatalog, type WordEntry } from '../src/reading/reader-catalog.ts';
 
 export const returnReadings: WordEntry[] = [
   { wordId: 'huan2', forms: ['还', '還'], pinyin: 'huán',

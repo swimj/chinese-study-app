@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import type { WordEntry } from '../reader-catalog.ts';
+import type { WordEntry } from '../src/reading/reader-catalog.ts';
 
 const installed = fileURLToPath(new URL('../language-assets/', import.meta.url));
 export const skipWithoutV1 = !existsSync(join(installed, '.cache/v1')) &&

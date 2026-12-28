@@ -7,7 +7,7 @@ import { practiceDisplays, preparationHistory, servingDecisions } from './curati
 import type { Plan } from './curation-worker.ts';
 import { deckForDisplay } from './evidence-storage.ts';
 import { correctionNotice } from './external-triage.ts';
-import type { ReadingSense } from './lookup-encounters.ts';
+import type { ReadingSense } from './src/reading/lookup-encounters.ts';
 import { correctionForms } from './noticed-lessons.ts';
 import { attributedSlips } from './noticed-targets.ts';
 import { catalogue } from './practice.ts';

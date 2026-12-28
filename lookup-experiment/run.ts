@@ -2,8 +2,8 @@ import { closeSync, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs
 import { createHash } from 'node:crypto';
 import { dirname } from 'node:path';
 import { cases } from './cases.ts';
-import { loadDictionary, lookupLocal } from '../reader-dictionary.ts';
-import { type OpenRouterArm, type Arm } from '../reader-model.ts';
+import { loadDictionary, lookupLocal } from '../src/reading/reader-dictionary.ts';
+import { type OpenRouterArm, type Arm } from '../src/reading/reader-model.ts';
 import { runModel } from './models.ts';
 import { recordAttempt, stopAfterError } from './trial.ts';
 

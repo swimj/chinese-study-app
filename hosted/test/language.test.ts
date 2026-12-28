@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openLanguageRelease } from '../../reader-language-release.ts';
+import { openLanguageRelease } from '../../src/reading/reader-language-release.ts';
 import { installLanguage } from '../language-import.ts';
 import { openHostedRelease } from '../language.ts';
 import { database } from './database.ts';

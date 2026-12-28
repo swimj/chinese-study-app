@@ -4,10 +4,10 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openReaderCatalog } from '../reader-catalog.ts';
-import type { LookupInput } from '../reader-dictionary.ts';
-import { openLanguageRelease } from '../reader-language-release.ts';
-import { createLookupService } from '../reader-lookup-service.ts';
+import { openReaderCatalog } from '../src/reading/reader-catalog.ts';
+import type { LookupInput } from '../src/reading/reader-dictionary.ts';
+import { openLanguageRelease } from '../src/reading/reader-language-release.ts';
+import { createLookupService } from '../src/reading/reader-lookup-service.ts';
 
 const assets = process.argv[2];
 const releaseId = process.argv[3] ?? 'latest';

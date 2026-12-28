@@ -1,6 +1,6 @@
 import { createHash, createPublicKey } from 'node:crypto';
 import { Pool } from 'pg';
-import type { LanguageRelease } from '../reader-language.ts';
+import type { LanguageRelease } from '../src/reading/reader-language.ts';
 import { hostedRelease, openHostedRelease } from './language.ts';
 import { versions } from './storage/admin.ts';
 

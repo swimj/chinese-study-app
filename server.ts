@@ -8,7 +8,7 @@ import { engine } from './journal.ts';
 import { buildFixture } from './fixture.ts';
 import { resolveStorage } from './storage.ts';
 import { journalRequestOrigins } from './tailnet-access.ts';
-import { openLanguageRelease } from './reader-language-release.ts';
+import { openLanguageRelease } from './src/reading/reader-language-release.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const release = openLanguageRelease();

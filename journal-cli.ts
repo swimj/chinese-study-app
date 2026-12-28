@@ -6,12 +6,12 @@ import { parseArgs } from 'node:util';
 import { answerEvidenceReport } from './answer-evidence-report.ts';
 import { traceReport } from './curation-history.ts';
 import { curationReport } from './curation-report.ts';
-import { dictionaryReport } from './reader-catalog-report.ts';
-import { glossReport } from './reader-gloss-report.ts';
-import { readerDecisionOutcomes } from './reader-decision-report.ts';
-import { openReaderCatalog } from './reader-catalog.ts';
-import { openLanguageRelease } from './reader-language-release.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { dictionaryReport } from './src/reading/reader-catalog-report.ts';
+import { glossReport } from './src/reading/reader-gloss-report.ts';
+import { readerDecisionOutcomes } from './src/reading/reader-decision-report.ts';
+import { openReaderCatalog } from './src/reading/reader-catalog.ts';
+import { openLanguageRelease } from './src/reading/reader-language-release.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import { buildFixture } from './fixture.ts';
 import { backupDir, copyDatabase, copyPath, fixturePath, isPrimaryCheckout, journalHome, livePath, snapshot } from './storage.ts';
 

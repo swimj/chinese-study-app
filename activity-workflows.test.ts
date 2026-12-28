@@ -13,11 +13,11 @@ import { activityStep, createActivity } from './activity.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { events } from './record.ts';
-import { openReaderCatalog } from './reader-catalog.ts';
-import { startReaderGrowth } from './reader-growth-queue.ts';
-import { readerLedger } from './reader-ledger.ts';
-import { createLookupService } from './reader-lookup-service.ts';
-import { readerWorkflow } from './reader-workflow.ts';
+import { openReaderCatalog } from './src/reading/reader-catalog.ts';
+import { startReaderGrowth } from './src/reading/reader-growth-queue.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
+import { createLookupService } from './src/reading/reader-lookup-service.ts';
+import { readerWorkflow } from './src/reading/reader-workflow.ts';
 import type { TurnContext } from './tutor.ts';
 
 const backend = {

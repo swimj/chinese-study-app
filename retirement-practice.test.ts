@@ -10,7 +10,7 @@ import { EXPLICIT_SOURCE } from './admission.ts';
 import { rejudgeAdmissions } from './admission-rerun.ts';
 import { openJournal, removablePracticeForms } from './journal.ts';
 import { catalogue, demoFriend, demoTutor, practiceHistoryByForm } from './practice.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import { addJudgment, appendEvent, events, judgments, upsertTarget } from './record.ts';
 import { seedFinishedSession, seedCatalogue, seedQueued } from './test/queued.ts';
 import { newSession } from './session.ts';

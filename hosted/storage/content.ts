@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { threadSummary, type Content } from '../../content.ts';
-import { readingDocuments } from '../../reading.ts';
+import { readingDocuments } from '../../src/reading/reading.ts';
 import type { State } from '../../journal.ts';
 
 type Turn = State['threads'][number]['turns'][number];

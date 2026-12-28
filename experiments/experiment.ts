@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { readerDecisionPolicy } from '../decision-policy.ts';
+import { readerDecisionPolicy } from '../src/reading/decision-policy.ts';
 import { decisionCases, type DecisionCase } from '../lookup-experiment/decision-cases.ts';
 import { comparisonArms, decisionArms } from '../lookup-experiment/decision-provider.ts';
 import { probeArms, probeTargets, probeTimeoutMs, timing, type Probe, type ProbeArm } from '../lookup-experiment/decision-probes.ts';

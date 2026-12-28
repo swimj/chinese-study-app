@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { readerDecisionPolicy } from '../../decision-policy.ts';
+import { readerDecisionPolicy } from '../../src/reading/decision-policy.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true,
   options: { run: { type: 'string' }, 'extension-run': { type: 'string' } } });

@@ -1,6 +1,6 @@
 import { decisions } from '../curation-report.ts';
 import type { CurationView } from '../curation-view.ts';
-import { readerLedger } from '../reader-ledger.ts';
+import { readerLedger } from '../src/reading/reader-ledger.ts';
 
 export function lookupPair(path: string, forms = ['只', '只是']) {
   const ledger = readerLedger(path);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { buildFixture } from './fixture.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import { eventById, judgments } from './record.ts';
 import { openJournal } from './journal.ts';
 import { copyDatabase, resolveStorage, snapshot } from './storage.ts';

@@ -106,7 +106,7 @@ Cost sums available charges and flags unpriced calls.
 ## Reading the results
 
 Use these as screening rules for a follow-up. **A fast wrong card is worse
-than a fallback.** Keep the live [0.85 cutoff and 1,200 ms target](../decision-policy.ts).
+than a fallback.** Keep the live [0.85 cutoff and 1,200 ms target](../src/reading/decision-policy.ts).
 
 1. **Check for failures first.** A quick HTTP error earns no speed credit.
    Investigate authorization, rate limits, invalid responses or a dead route

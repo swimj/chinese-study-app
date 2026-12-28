@@ -22,15 +22,15 @@ import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
 import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './practice-selection.ts';
-import type { PracticeVisit } from './reader-lookup-input.ts';
+import type { PracticeVisit } from './src/reading/reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
-import { checkReadingSize, createImportReviewer, legacyImportWarning } from './import-validation.ts';
-import { extractArticle, ImportError } from './article.ts';
-import { judgeImport } from './import-judge.ts';
-import { articleUrl, importArticle } from './import-reading.ts';
-import { importRenderedReading, type ExtensionImport } from './extension-import.ts';
+import { checkReadingSize, createImportReviewer, legacyImportWarning } from './src/reading/import-validation.ts';
+import { extractArticle, ImportError } from './src/reading/article.ts';
+import { judgeImport } from './src/reading/import-judge.ts';
+import { articleUrl, importArticle } from './src/reading/import-reading.ts';
+import { importRenderedReading, type ExtensionImport } from './src/reading/extension-import.ts';
 import { capturedMoment, routeExternalMoment, type NoteTriage } from './external-triage.ts';
 import { learningMomentFields, momentWindowMs, sameLearningMoment } from './external-learning-moment.ts';
 import {
@@ -44,7 +44,7 @@ import {
   resolveReadingReference,
   readingSource,
   type ReadingState,
-} from './reading.ts';
+} from './src/reading/reading.ts';
 import {
   anchorSchema,
   anchorForQuote,
@@ -53,8 +53,8 @@ import {
   readingNotes,
   resolveAnchor,
   type AnnotationThread,
-} from './annotations.ts';
-export { JournalConflict } from './annotations.ts';
+} from './src/reading/annotations.ts';
+export { JournalConflict } from './src/reading/annotations.ts';
 import { catalogue, demoFriend, demoTutor, type Card } from './practice.ts';
 import { runPracticeRecallShadow } from './practice-recall-shadow.ts';
 import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, recallShadowJob } from './recall-shadow-activity.ts';
@@ -79,7 +79,7 @@ import {
   OfflineWordUnavailable, type WordIntake, type WordContent, type WordDecision,
 } from './word-intake.ts';
 import { activeWithdrawals, admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './admission.ts';
-import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './lookup-encounters.ts';
+import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './src/reading/lookup-encounters.ts';
 import {
   admittedWithLookups, retiredAdmissionForms, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
   storeLookupReview, type LookupOutcome, type LookupReview,

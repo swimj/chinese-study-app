@@ -10,7 +10,7 @@ import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { lookupReviews } from './lookup-admission.ts';
-import { readerLedger } from './reader-ledger.ts';
+import { readerLedger } from './src/reading/reader-ledger.ts';
 import { appendEvent, eventById, events, judgments } from './record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';

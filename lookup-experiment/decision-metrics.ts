@@ -1,4 +1,4 @@
-import { readerDecisionPolicy } from '../reader-decision.ts';
+import { readerDecisionPolicy } from '../src/reading/reader-decision.ts';
 import { decisionCategories, type DecisionCase, type DecisionCategory } from './decision-cases.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
 import { exportDecisions, thresholds, type ReplayDecision } from './export-decisions.ts';

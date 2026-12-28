@@ -52,7 +52,7 @@ jobs:
             ':(exclude).agents' ':(exclude).claude' ':(exclude).github/workflows/journal-postgres.yml' \
             ':(exclude)hosted/recovery' ':(exclude)hosted/update' \
             ':(exclude)hosted/test' ':(exclude)scenarios' \
-            ':(exclude,glob)*.test.*'; then
+            ':(exclude,glob)*.test.*' ':(exclude,glob)src/**/*.test.*'; then
             echo 'screens=false' >> "$GITHUB_OUTPUT"
           else
             test "$?" = 1

@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { activityStep, createActivity, recordProviderUsage } from './activity.ts';
 import { meterUsage } from './activity-pricing.ts';
-import { traceContext } from './lookup-trace.ts';
+import { traceContext } from './src/reading/lookup-trace.ts';
 
 test('context excerpts retain the edges nearest the focus and keep surrogate pairs intact', () => {
   const side = '字'.repeat(511);

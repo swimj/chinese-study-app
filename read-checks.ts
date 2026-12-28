@@ -1,7 +1,7 @@
 import { lessonsSince, unflagged } from './evidence-storage.ts';
 import type { Store } from './unit.ts';
 import { addDays, learningDay } from './day.ts';
-import { distinctLookupSources, sentenceFor, type LookupEncounter, type ReadingSense, type ReadSource } from './lookup-encounters.ts';
+import { distinctLookupSources, sentenceFor, type LookupEncounter, type ReadingSense, type ReadSource } from './src/reading/lookup-encounters.ts';
 
 export const READ_CHECKS_PER_SESSION = 3;
 export const READ_CHECK_KNOWN_DAYS = 7;

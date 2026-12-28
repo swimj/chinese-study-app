@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { demoTutor } from './practice.ts';
-import { initialReading, readingSource } from './reading.ts';
+import { initialReading, readingSource } from './src/reading/reading.ts';
 import { openFormat } from './situations/core.ts';
 import { validateTurn } from './situations/index.ts';
 import { TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';

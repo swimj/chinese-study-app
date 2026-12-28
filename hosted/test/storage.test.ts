@@ -101,8 +101,8 @@ test('confirm exactly the preview from each tab across worker replacement withou
   await provision(migrator, owner, 'UTC');
   const [scope] = await queue(worker);
   const { createActivity } = await import('../../activity.ts');
-  const { extractArticle } = await import('../../article.ts');
-  const { ImportPreview } = await import('../../import-validation.ts');
+  const { extractArticle } = await import('../../src/reading/article.ts');
+  const { ImportPreview } = await import('../../src/reading/import-validation.ts');
   let downloads = 0;
   async function open(initialized: boolean) {
     const workspace = await scoped(worker, scope, db => hydrate(db, owner, 'UTC', initialized));

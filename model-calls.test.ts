@@ -9,8 +9,8 @@ import ts from 'typescript';
 import { z } from 'zod';
 import { journalRunner } from './agent-activity.ts';
 import { guideCapture } from './capture-guide.ts';
-import { judgeImport } from './import-judge.ts';
-import type { LookupEncounter } from './lookup-encounters.ts';
+import { judgeImport } from './src/reading/import-judge.ts';
+import type { LookupEncounter } from './src/reading/lookup-encounters.ts';
 import { modelCalls, recallResults, type Call } from './model-calls.ts';
 import { situations, type SituationName } from './situations/index.ts';
 import { friendTurn, runSituation, type TurnContext } from './tutor.ts';
@@ -108,9 +108,9 @@ function schemaFields(node: ts.Node) {
 }
 
 const otherCalls = {
-  friendTurn: 'tutor', guideCapture: 'capture-guide', judgeImport: 'import-judge', curate: 'curation-report',
-  runModel: 'lookup-experiment/models', judgeReaderGrowth: 'reader-growth', apiJudge: 'reader-gloss-report',
-  decideReaderCard: 'reader-decision', runRecallShadow: 'recall-shadow-provider',
+  friendTurn: 'tutor', guideCapture: 'capture-guide', judgeImport: 'src/reading/import-judge', curate: 'curation-report',
+  runModel: 'lookup-experiment/models', judgeReaderGrowth: 'src/reading/reader-growth', apiJudge: 'src/reading/reader-gloss-report',
+  decideReaderCard: 'src/reading/reader-decision', runRecallShadow: 'recall-shadow-provider',
 } satisfies Record<Exclude<keyof typeof modelCalls, SituationName>, string>;
 
 for (const name of Object.keys(otherCalls) as (keyof typeof otherCalls)[]) {

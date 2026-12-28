@@ -6,13 +6,18 @@ app=${1:?Specify a new output directory}
 mkdir "$app"
 cp "$(node -p process.execPath)" "$app/node"
 cp hosted/deploy/{Caddyfile,journal@.service,worker-network.conf} "$app/"
-for file in package.json package-lock.json *.ts situations/*.ts \
+sources=()
+while IFS= read -r -d '' file; do
+  sources+=("$file")
+done < <(find src -type f -name '*.ts' -print0)
+for file in package.json package-lock.json *.ts "${sources[@]}" situations/*.ts \
     public/*.{js,css,html} hosted/*.ts hosted/storage/*.ts \
     lookup-experiment/{decision-provider.ts,decision-questions.ts,models.ts,reader-dictionary.sample.u8,sense-catalog.sample.json} \
     language-assets/releases/{index.json,seed/manifest.json,v1/{manifest.json,LICENSE.txt,NOTICE.md}} \
     language-assets/registry/{v1.json,transitions/seed-to-v1.jsonl}; do
   case "$file" in
-    hosted/invite-hosted-learner.ts|hosted/hosted-clerk-invite.ts|hosted/operator.ts|hosted/language-import.ts|reader-language-release.ts|reader-gloss-report.ts) continue ;;
+    hosted/invite-hosted-learner.ts|hosted/hosted-clerk-invite.ts|hosted/operator.ts|hosted/language-import.ts) continue ;;
+    src/reading/reader-language-release.ts|src/reading/reader-gloss-report.ts) continue ;;
     *.test.ts|*.d.ts|journal-cli.ts|server.ts|start-live.ts|hosted-import.ts|tutor-mcp.ts|pull-dev-notes.ts|compare-open.ts|admission-rerun.ts) continue ;;
   esac
   if [[ "$file" == */* ]]; then mkdir -p "$app/${file%/*}"; fi
@@ -27,7 +32,7 @@ done
 import './journal.ts';
 import './application.ts';
 import './hosted/worker.ts';
-import { createLookupService } from './reader-lookup-service.ts';
+import { createLookupService } from './src/reading/reader-lookup-service.ts';
 import { hostedManifest } from './hosted/language.ts';
 hostedManifest();
 createLookupService({ dictionaryPath: 'lookup-experiment/reader-dictionary.sample.u8' });

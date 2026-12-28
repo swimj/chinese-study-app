@@ -1,4 +1,4 @@
-import type { ReaderSense } from '../reader-catalog.ts';
+import type { ReaderSense } from '../src/reading/reader-catalog.ts';
 import type { DecisionCase } from './decision-cases.ts';
 
 export const questionTypes = ['unit', 'sense'] as const;

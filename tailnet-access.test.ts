@@ -30,7 +30,7 @@ before(() => {
   app = join(root, 'checkout');
   // A disposable primary checkout exercises the real live-profile startup guard.
   // Copy only app inputs. The repository root can also hold private data.
-  const inputs = ['*.ts', 'package.json', 'start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
+  const inputs = ['*.ts', 'src/**/*.ts', 'package.json', 'start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
     'situations/*.ts', 'lookup-experiment/*.ts', 'lookup-experiment/*.sample.*'];
   for (const file of globSync(inputs, { cwd: checkout })) cpSync(join(checkout, file), join(app, file));
   writeReleaseFixture(join(app, 'language-assets'));
