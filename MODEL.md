@@ -1,6 +1,7 @@
 # The journal's learning model
 
-This file covers the mechanics of the local prototype. The product vision and
+The hosted Journal and the development fixture use the same learning,
+practice and grading rules. The product vision and
 principles live in the [project context named in AGENTS.md](AGENTS.md#project-context).
 Use `git config sm.context` to find it. Start with `DIGEST.md` and follow
 `INDEX.md` to `practice.md` for practice decisions.
@@ -294,7 +295,7 @@ exercise or correction lesson.
 
 An ambiguous cue can leave evidence for both
 readings without changing the grade. If the tutor returns no usable
-decision, the prototype records a miss with
+decision, the Journal records a miss with
 `rule_fallback`, shows the prepared explanation and keeps the ordinary retry.
 The [answer record](design/architecture/tutor.md#typed-recall-and-the-answer-evidence-ledger)
 separates the effective grade from interpretations and shadow judgments.

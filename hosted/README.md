@@ -1,8 +1,7 @@
 # Hosted Mandarin Journal
 
-Invited learners sign in, use the [Journal](../README.md) and sign out
-from Home. The local and hosted apps share screens, articles, Tutor,
-Talk, the Scrapbook, lookup and Practice. Each learner has their own
+Justin and invited learners sign in to the [Journal](../README.md) on
+Railway and sign out from Home. Each learner has their own
 journal, including private screenshots, conversations, learned words,
 grades, scheduled reviews and pending work. The operator gets developer
 notes, Model activity and dictionary diagnostics for their own journal.
@@ -39,13 +38,14 @@ notes, Model activity and dictionary diagnostics for their own journal.
   [commit changed rows](storage/records.ts) with their replies. Always
   derive the learner from the verified binding. Finish database transactions
   before calling a provider.
-* Extend the appropriate repository operation for both stores. The
+* Extend the appropriate repository operation for both PostgreSQL and
+  SQLite. The development fixture and many tests still run on SQLite. The
   [hosted schema](storage/migrations/002_domain.sql) is independent of
   local storage. Pair new [relations](storage/relations.ts) with a versioned
   migration, [record mapping](storage/journal.ts) and a populated
   [import check](test/import.test.ts). The [read-only dictionary](language.ts)
   has its own interface. Keep learned words inside the learner boundary.
-* Extend [scenarios](../scenarios/README.md) for behavior both apps
-  should preserve. Add [hosted checks](test/) for concurrent sessions,
+* Extend [scenarios](../scenarios/README.md) to check shared Journal
+  behavior against both stores. Add [hosted checks](test/) for concurrent sessions,
   database boundaries, import fidelity or process failures. Use synthetic
   fixtures and offline doubles throughout.

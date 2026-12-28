@@ -233,8 +233,8 @@ one started by `npm run start:live`, could send notes to the wrong journal.
 
 1. After the release and its migration, use the root of the matching checkout
    on the Mini with `npm ci` complete. If needed,
-   [save the existing tunnel ID and runtime key](../RUNBOOK.md#connect-the-live-journal-if-justin-chooses)
-   with `npm run journal:configure-tunnel`. Skip the local startup steps.
+   [save the existing tunnel ID and runtime key](../RUNBOOK.md#save-the-chatgpt-tunnel-credentials)
+   with `npm run journal:configure-tunnel`.
 2. In a private terminal open the [operator database tunnel](#create-or-suspend-an-account).
    Set `DEST` to the verified, enabled Journal UUID from the import. Create a connection
    and keep its ID for revocation. The next line is the **only** display of

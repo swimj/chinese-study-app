@@ -4,8 +4,8 @@ An invited learner opens the same [Journal](../README.md) on each device.
 A saved photo can start a Tutor exchange, an article can become a source
 for a lesson, and Practice can resume an answer after the browser closes.
 All of that learner's saved material lives in one PostgreSQL 17 database
-alongside other learners' separately owned records. The local app
-runs from a SQLite file and its adjacent files.
+alongside other learners' separately owned records. The local development
+fixture and tests use a SQLite file and its adjacent files.
 
 For deployment use the [operator runbook](../hosted/RUNBOOK.md) and the
 [Railway checklist](../hosted/RAILWAY.md). To switch an existing account
