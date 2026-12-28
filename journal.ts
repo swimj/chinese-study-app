@@ -187,7 +187,8 @@ export const actionSchema = z.discriminatedUnion('type', [
     source: source.optional(),
     quick: z.literal(true).optional(),
   }),
-  z.object({ id, type: z.literal('selectThread'), threadId: text }),
+  z.object({ id, type: z.literal('selectThread'), threadId: text.optional(), messageId: text.optional() })
+    .refine(a => Boolean(a.threadId) !== Boolean(a.messageId), 'Choose a conversation or a message.'),
   z.object({ id, type: z.literal('closeQuickChat'), threadId: text }),
   z.object({
     id, type: z.literal('importReading'), url: z.string().trim().min(1).max(4096),
@@ -3066,10 +3067,14 @@ async function mutate(
       if (!a.quick) s.activeThreadId = a.id;
       return;
     }
-    case 'selectThread':
-      if (!s.threads.some((t) => t.id === a.threadId)) throw new JournalConflict('Conversation unavailable.');
-      s.activeThreadId = a.threadId;
+    case 'selectThread': {
+      const selected = a.messageId
+        ? s.threads.find(thread => thread.turns.some(turn => turn.id === a.messageId))
+        : s.threads.find(thread => thread.id === a.threadId);
+      if (!selected) throw new JournalConflict(a.messageId ? 'This message could not be found.' : 'Conversation unavailable.');
+      s.activeThreadId = selected.id;
       return;
+    }
     case 'closeQuickChat': {
       const thread = s.threads.find(t => t.id === a.threadId);
       if (!thread) return; // Another device already closed this empty chat.

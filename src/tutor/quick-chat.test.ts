@@ -127,6 +127,17 @@ test('closing after a send keeps its Talk history and practice evidence across r
     source: first.message, message: '挺好。' });
   assert.equal(second.quickChats.length, 0);
   assert.equal(second.chat.length, 4);
+  const byMessage = { id: randomUUID(), type: 'selectThread' as const, messageId: second.chat.at(-1)!.id };
+  assert.equal(actionSchema.safeParse(byMessage).success, true);
+  assert.equal(actionSchema.safeParse({ ...byMessage, threadId: 'first' }).success, false);
+  assert.equal(actionSchema.safeParse({ ...byMessage, messageId: undefined }).success, false);
+  await journal.act({ id: randomUUID(), type: 'selectThread', threadId: 'first' });
+  await assert.rejects(journal.act({ ...byMessage, messageId: 'missing' }), /message could not be found/);
+  assert.equal(journal.get().activeThreadId, 'first');
+  const reopened = await journal.act(byMessage);
+  assert.equal(reopened.activeThreadId, chat.id);
+  assert.deepEqual(reopened.chat, second.chat);
+  assert.equal(reopened.quickChats.length, 0);
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     assert.deepEqual(events(db).filter(e => e.kind === 'chat' && e.ref === chat.id).map(e => e.text), [first.message, '挺好。']);
