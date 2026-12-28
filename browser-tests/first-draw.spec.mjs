@@ -147,6 +147,7 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
       await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
       await expect(page.locator('#quick-shelf .quick-tab')).toBeVisible();
       const title = page.locator('#wall-read .offer');
+      await expect(title).toHaveCSS('overflow-y', 'auto');
       expect(await title.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
       await expect(page.locator('#history-entries')).toContainText('A very long title');
     }
