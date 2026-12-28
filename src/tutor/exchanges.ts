@@ -29,6 +29,12 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
   const deletedLines = new Set(s.board.deletedPieces.filter(p => p.kind === 'line').map(p => p.pieceId));
   const savedWords = new Set(s.wordIntakes.filter(i => i.savedIds?.length).map(i => i.id));
 
+  // The intake can begin on a later answer to “What would you like to do?”
+  // In that case the piece also represents the original Stash submission.
+  for (const turn of s.tutor) {
+    if (turn.captureOriginId && turn.id && savedWords.has(turn.id)) savedWords.add(turn.captureOriginId);
+  }
+
   function collect(turns: Message[], threadId?: string) {
     let current: Exchange | undefined;
     let last = 0;

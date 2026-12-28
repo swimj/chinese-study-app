@@ -50,9 +50,11 @@ The capture receipt confirms that the note is saved. Review runs in the backgrou
 
 ## Home
 
-Home reserves space for the four-room grid, Stash anything and the bottom chat bar from the first draw. Offers, progress and previews fill in as the journal loads. **Practice** lets you start or resume Daily mix and shows the current practice status. **Read** offers a reading or a way to import one. **Talk** offers a conversation to continue when available. Choose **Just talk** or **…or just talk** to start without naming a topic. **Scrapbook** opens your collection. Its **Revisit** link goes straight to a piece when one is available.
+Start with **Stash anything**. Below it, **Practice** lets you start or resume Daily mix and **Read** offers a reading or a way to import one. The page scrolls, with Practice and Read stacked on a phone.
 
-**Stash anything** offers five choices below the grid. At 1024 × 768 or larger, the frame stays fixed above the chat bar and longer flows scroll inside it. On narrower or shorter screens, the page scrolls. Back or Escape returns a step. Switch to **Actually anything** to keep writing freely. Text stays available when you return, and **Use draft** restores a displaced draft.
+[**History**](design/home.md#history) appears with your first dated entry. Open a row to resume at a bookmark, see a saved piece in Scrapbook or return to an exchange in Tutor or Talk. Choose **Earlier entries** for more. **Talk** lets you switch conversations, including chats closed from the bar. **Scrapbook** groups your pieces and holds archived items and Journal activity.
+
+**Stash anything** offers five choices. Back or Escape returns a step. Switch to **Actually anything** to keep writing freely. Text stays available when you return, and **Use draft** restores a displaced draft.
 
 - **A word** takes Chinese characters and optional context. **Save word** starts word intake.
 - **A phrase or line** keeps a quote intact.
@@ -62,7 +64,7 @@ Home reserves space for the four-room grid, Stash anything and the bottom chat b
 
 For a line or photo, **Just keep it** saves the original to the Scrapbook and gives you a link. **Tutor options** sends the line or picture to the guide for suggestions. Pick a question or choose **Something else…** to write your own. Try 你可真行 and 我昨天有去超市 on the offline fixture.
 
-The **Read** tile on Home shows a slim progress bar for the most recently visited unfinished reading. Open the tile to resume at the bookmarked paragraph. With no unfinished bookmark, the tile offers the most recent visible import. If neither is available, **Bring a reading** opens reading import. A bare `#read` link makes the same choice. Each tab keeps its reading’s ID in the URL. The tutor can see the titles and opening excerpts of the three readings you visited most recently. Practice can draw on these excerpts as well as the passages you bookmarked.
+The **Read** tile on Home shows a percentage and a slim progress bar for the most recently visited unfinished reading. Choose **Continue reading** to resume at the bookmarked paragraph. With no unfinished bookmark, the tile offers the most recent visible import. If neither is available, **Bring a reading** opens reading import. A bare `#read` link makes the same choice. Each tab keeps its reading’s ID in the URL. The tutor can see the titles and opening excerpts of the three readings you visited most recently. Practice can draw on these excerpts as well as the passages you bookmarked.
 
 The blue tip shows how far you moved your bookmark in the latest sitting. A three-hour break from that reading starts a new sitting. Earlier progress stays grey. The blue begins to fade after 12 hours without a visit and is fully grey after 24.
 

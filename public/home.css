@@ -340,8 +340,6 @@ article.home-room > .home-room-link::after {
   .capture-actions { column-gap: .5rem; }
   .capture-action { padding-inline: .6rem; }
   #stash-keep:not([hidden]) ~ #capture-submit { margin-left: auto; }
-}
-@container home (max-width: 32rem) {
   .home-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 761px) {

@@ -1,8 +1,24 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('Stash comes first and History spans the offers as Home narrows', async ({ page }) => {
-  await page.goto('/');
+test('Stash comes first and History spans the offers as Home narrows', async ({ page, fixtureURL }, info) => {
+  const response = await page.request.post(fixtureURL + '/api/action', { data: {
+    id: crypto.randomUUID(), type: 'capture', captureKind: 'question', text: 'How do I suggest another day?',
+  } });
+  await expect(response).toBeOK();
+  // The fixture replays its week in seconds. Spread it over local days for the return view.
+  await page.route('**/api/state', async route => {
+    const state = await (await route.fetch()).json();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    for (const piece of state.saved) piece.savedAt = yesterday.toISOString();
+    await route.fulfill({ json: state });
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(fixtureURL);
+  await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
+  await expect(page.locator('#history-entries h3')).toHaveText(['Today', 'Yesterday']);
+  await page.screenshot({ path: info.outputPath('return.png') });
   const home = page.getByRole('region', { name: 'Mandarin journal' });
   const practice = home.getByRole('link', { name: /^Practice / });
   const read = home.locator('#wall-read');
@@ -28,6 +44,7 @@ test('Stash comes first and History spans the offers as Home narrows', async ({ 
   expect(history.width).toBe(capture.width);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(columns).toBe(1);
+  await page.screenshot({ path: info.outputPath('phone.png'), fullPage: true });
   expect((await box('.home-room--read')).y).toBeGreaterThan((await box('#wall-practice')).y);
   await page.setViewportSize({ width: 320, height: 680 });
   await expect.poll(columns).toBe(1);
@@ -187,7 +204,15 @@ test('expanded History keeps focus and place across updates and navigation', asy
       detail: '我们改天再去吧。', savedAt: old.toISOString() });
   }
   state.undatedQuestions = { tutor: true, chat: true };
-  await page.route('**/api/state', route => route.fulfill({ json: state }));
+  const update = Promise.withResolvers();
+  const waiting = state.saved.at(-1);
+  waiting.triage = { status: 'pending' };
+  let first = true;
+  await page.route('**/api/state', async route => {
+    if (!first) await update.promise;
+    first = false;
+    await route.fulfill({ json: state });
+  });
   await page.goto(fixtureURL);
   await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
   await page.addStyleTag({ content: ':root { font-size: 150% }' });
@@ -202,6 +227,11 @@ test('expanded History keeps focus and place across updates and navigation', asy
   await expect(entry).toBeFocused();
   await expect(entry).toBeInViewport();
   await expect(page.locator('#history-undated a')).toHaveCount(2);
+  waiting.triage = { status: 'failed' };
+  state.saved[0].title = 'Background update';
+  update.resolve();
+  await expect(page.locator('#history-entries')).toContainText('Background update');
+  await expect(entry).toBeFocused();
   const top = await page.evaluate(() => scrollY);
   await entry.press('Enter');
   await expect(page.locator('.scrap:focus')).toBeVisible();

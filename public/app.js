@@ -550,6 +550,8 @@ function captureContext(turn, reply) {
 // Each clarification follows its learner turn. Later clarifications still
 // point back to the capture that started the exchange.
 function clarifies(turn, index, id) {
+  if (turn.role !== 'assistant') return false;
+  if (turn.wordIntakeId === id) return Boolean(replyTarget(state, turn));
   return turn.captureQuestionId && !turn.captureResolved &&
     (turn.captureQuestionId === id || state.tutor[index - 1]?.captureOriginId === id);
 }
@@ -2422,7 +2424,7 @@ get('tutor-form').onsubmit = (e) => {
     submit({ type: 'tutor', message, ...destination, attachmentId, expectedLastTurnId });
   });
 };
-document.querySelector('.capture').style.visibility = '';
+document.querySelector('.home-grid').style.visibility = '';
 navigate(true);
 load(account?.startup.state);
 if (account) delete account.startup.state;

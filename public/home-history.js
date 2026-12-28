@@ -19,33 +19,44 @@ export function createHomeHistory({ get, node, link }) {
   let entries = [];
   let origin;
   let midnight;
+  let visible;
+  let sources;
 
   function row({ label, text, href, more }) {
     const a = link('', href);
     const words = node('span');
     words.append(node('span', text, 'entry-text'));
-    if (more) words.append(node('small', '+ ' + more + ' more'));
+    if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     a.append(node('span', label, 'entry-label'), words);
     return a;
   }
 
   function showEntries() {
     const now = new Date();
-    const next = new Date(now);
-    next.setHours(24, 0, 0, 0);
-    clearTimeout(midnight);
-    midnight = setTimeout(showEntries, next - now);
     const focused = list.contains(document.activeElement) && document.activeElement.hash;
+    // A new row can push the last visible link just beyond the old limit.
+    const keep = focused || origin?.hash;
+    if (keep) limit = Math.max(limit, entries.findIndex(entry => entry.href === keep) + 1);
+    earlier.hidden = entries.length <= limit;
+    const page = entries.slice(0, limit);
+    const snapshot = JSON.stringify([now.toDateString(), page]);
+    if (visible === snapshot) return;
+    visible = snapshot;
+    clearTimeout(midnight);
+    if (page.length) {
+      const next = new Date(now);
+      next.setHours(24, 0, 0, 0);
+      midnight = setTimeout(showEntries, next - now);
+    }
     let day;
     const items = [];
-    for (const entry of entries.slice(0, limit)) {
+    for (const entry of page) {
       const heading = historyDay(entry.time, now);
       if (heading !== day) items.push(node('h3', heading));
       day = heading;
       items.push(row(entry));
     }
     list.replaceChildren(...items);
-    earlier.hidden = entries.length <= limit;
     if (focused) findLink(focused)?.focus({ preventScroll: true });
   }
 
@@ -70,12 +81,10 @@ export function createHomeHistory({ get, node, link }) {
     get('home-welcome').hidden = Boolean(rows.length || tutor || chat || state.saved.length ||
       state.threads.some(t => t.hasTurns) || Object.keys(state.reading.positions).length);
     get('history-title').hidden = get('home-history').hidden = !rows.length;
-    if (JSON.stringify(rows) !== JSON.stringify(entries)) {
-      entries = rows;
-      showEntries();
-    }
-    if (undated.dataset.sources === JSON.stringify([tutor, chat])) return;
-    undated.dataset.sources = JSON.stringify([tutor, chat]);
+    entries = rows;
+    showEntries();
+    if (sources?.tutor === tutor && sources?.chat === chat) return;
+    sources = { tutor, chat };
     undated.hidden = !tutor && !chat;
     undated.replaceChildren('Some earlier questions have no date. Find them in ');
     if (tutor) undated.append(link('Tutor', '#home/words'));

@@ -1,23 +1,23 @@
 # Coming home to the Journal
 
-**28 December 2026 · Journal first is the desktop choice.** The
-[shipped Home](../DESIGN.md#home-and-the-rooms) still has four rooms.
-This study sets the direction for a separate implementation.
+**28 December 2026 · Journal first.** This note explains the
+[Home layout](../DESIGN.md#home-and-the-rooms), what a learner can
+reopen and what the [study previews](https://github.com/swimj/chinese-study-app/pull/939)
+simulated.
 
 ## What the learner sees
 
 **First visit.** “What’s come up in your Chinese lately?” sits above
 **Stash anything**. Someone on the train can photograph a notice, point to
 one character and keep the whole picture. A reader can bring an article.
-An example can show how a difficulty might become practice. Leave History
-out until there’s something to find.
+History appears with the first dated entry.
 
 **Coming back.** Keep Stash at the top. Put Practice and Read side by side,
 then give History the full width. Someone can continue 河边的报刊亭 at
 46%, find yesterday’s question about changing plans or try a short exercise.
-If the exercise really draws on that question, show the connection. The
-learner wanted to suggest another day while still sounding keen. That’s
-what the exercise should let them try.
+The practice offer stays general. The study imagined an exercise about
+suggesting another day while still sounding keen. Showing a connection
+like that depends on knowing what the exercise actually draws on.
 
 **After a week away.** Keep the bookmark and the dates. Let the learner
 pick up an old thread or bring something new without taking stock of a
@@ -44,43 +44,48 @@ harder task or reconsider a goal when the answer can change what happens.
 
 ## What goes where
 
-| Today | Desktop direction |
+| Area | On Home |
 | --- | --- |
 | Stash anything | Lead with **Photo or screenshot**, **A word**, **A phrase or line**, **Ask a question** and **Actually anything**. Preserve pointing, optional context, guided choices, **Just keep it**, receipts and [quiet previews](stash-anything.md). |
 | Practice | Keep a short invitation when ready. A save carries no promise of practice. |
 | Read | Show the title, place and **Continue reading**. Keep Library and importing within reach. |
-| Talk and the chat bar | Keep **New chat** and conversation tabs along the bottom. Reach older threads from the record and the Talk archive. Retire the large Talk tile. |
+| Talk and the chat bar | Keep **New chat** and conversation tabs along the bottom. Open a thread from History or choose **Talk** beside it. |
 | Scrapbook and Journal activity | Link to Scrapbook beside History for grouped browsing and archives. Keep detailed activity available separately. |
 | Tutor tab | Keep Tutor on the right of the bar. [Follow up](tutor-about.md) should carry the subject of the exchange. |
 
-## Build first and check in order
+## History
 
-Start with a dated ledger, newest first. Give a reading, a question, a
-save or a completed session one recognizable row. Use the actual title or
-the learner’s words and a working way back. For example, “Yesterday ·
-Asked ‘How do I suggest another day?’” opens that exchange. Skip individual
-turns, lookups and tutor-written summaries. A quiet save should be as easy
-to find as a teaching moment.
+Read from the newest day down. **Earlier entries** adds another 15 rows.
+Calendar days follow the device time zone, including when the learner travels.
 
-Justin put finding and reopening past material first. The remaining order
-is a recommendation.
+- **Read** shows each visited reading once, at its last recorded visit.
+  Open the title to resume at the bookmark. Lookups and questions in
+  the reader stay with the reading.
+- **Saved** opens the exact piece in Scrapbook, including a quiet save,
+  a practice save or a ChatGPT note. A saved word takes the place of
+  its Stash request. Archived groups and deleted pieces follow
+  [Scrapbook visibility](../public/scrapbook.js).
+- **Asked** opens Tutor and **Chatted** opens Talk, including a chat
+  closed from the bar. The first learner message supplies the date and
+  up to 200 characters of text. A photo can use the selected action.
+  A small count shows how many more learner messages followed.
 
-1. **Getting back from History.** [Journal activity](../public/app.js)
-   links only some rows. A learner can see that something happened and
-   still have to hunt through Tutor for the question. Verify each route
-   against its original record before offering it. Start with bookmarked
-   readings and saved pieces. Missing links block the affected entry types.
-2. **Trusting Practice.** [The current offer](../public/scrapbook.js)
-   knows about sessions and time. Some [exercises link to a reading](../browser-tests/writing-origin.spec.mjs).
-   A promised question might lead to an unrelated exercise. Keep the offer
-   general until the link and the difficulty both match. This blocks
-   “Why this?” for unverified sources.
-3. **Finding History on a phone.** At 390 px wide the first entry starts
-   about 830 px down the stacked preview. Try actions on the entries
-   themselves and check whether older practice stays findable. Leave phone
-   navigation and gestures open. Desktop can proceed independently.
-4. **Acting on advice.** A goal check-in on Home could invite an answer
-   the tutor never uses. Defer it until the learner can see its effect.
+[Exchange grouping](../src/tutor/exchanges.ts) runs separately for Tutor
+and each conversation. Stash starts a new exchange, as does choosing a
+different subject in Tutor or returning after at least three hours.
+A reply to a clarification stays with its original even after that gap.
+Later replies leave the original date in place.
+
+The Journal uses the message’s own timestamp or an event with the same
+ID. Undated questions stay in Tutor and Talk, linked below the record.
+Undated saves stay in Scrapbook. No dates come from nearby entries.
+
+## Still open
+
+Phone uses the same order in one column. Recent entries can start below
+the first screen. Leave touch navigation for a separate decision.
+Completed sessions, tutor descriptions, exercise explanations and goal
+check-ins remain outside this record.
 
 **What the sketches simulated.** The journals, photo, replies, dates,
 bookmarks, History, summaries, links, practice rationale, exercises,

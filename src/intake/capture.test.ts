@@ -249,7 +249,7 @@ test('Home dispatches words, asks and reading drafts, and preserves the result o
   } finally { j.close(); }
 });
 
-test('a pasted sentence is retained through clarification, repeat clarification, and a grounded selection', async () => {
+test('a pasted sentence is retained through clarification, repeat clarification, and a grounded selection', async t => {
   const j = openJournal(':memory:', demo);
   try {
     const sentence = capture('今天我在阳台上放了一些鸟食。', '朋友写的');
@@ -265,6 +265,8 @@ test('a pasted sentence is retained through clarification, repeat clarification,
     assert.ok(resolved.wordIntakes[0]?.context?.includes(sentence.text));
     assert.ok(resolved.wordIntakes[0]?.context?.includes('朋友写的'));
     assert.equal((await j.act(save)).wordIntakes.length, 1);
+    await t.waitFor(() => assert.equal(j.get().saved[0]?.title, '鸟食'));
+    assert.deepEqual(j.get().historyExchanges, []);
     await assert.rejects(j.act({ ...save, id: randomUUID() }), /no longer waiting/);
   } finally { j.close(); }
 });

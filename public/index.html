@@ -219,7 +219,8 @@
             try { ui = JSON.parse(sessionStorage.getItem(document.body.dataset.uiKey)); }
             catch { /* Storage may be unavailable. */ }
             if (ui?.tutorOpen) document.getElementById('layout').classList.add('with-tutor');
-            if (ui?.stashHome === false) document.querySelector('.capture').style.visibility = 'hidden';
+            // A restored draft determines the position of every offer below it.
+            if (ui?.stashHome === false) document.querySelector('.home-grid').style.visibility = 'hidden';
             if (ui?.chatDrafts && Object.keys(ui.chatDrafts).length) document.body.classList.add('has-chat-drafts');
           }
         </script>
