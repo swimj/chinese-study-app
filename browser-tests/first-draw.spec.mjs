@@ -124,7 +124,8 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
         state.board.archivedGroups = [...state.threads.map(t => 'chat:' + t.id),
           ...state.reading.documents.map(d => 'read:' + d.id)];
       } else {
-        const title = 'A very long title for a reading or a conversation '.repeat(2);
+        // Force more than two lines even with narrow fallback glyphs.
+        const title = 'A very long title for a reading or a conversation '.repeat(5);
         state.threads.find(t => t.id === state.activeThreadId).title = title;
         state.reading.documents.find(d => d.id === 'riverside-kiosk').title = title;
         state.saved.at(-1).title = title;
@@ -149,6 +150,10 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
       const title = page.locator('#wall-read .offer');
       await expect(title).toHaveCSS('overflow-y', 'auto');
       expect(await title.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+      expect(await title.evaluate(el => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      })).toBeGreaterThan(0);
       await expect(page.locator('#history-entries')).toContainText('A very long title');
     }
     await check();
