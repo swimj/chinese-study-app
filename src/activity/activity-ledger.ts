@@ -57,12 +57,12 @@ export function initializeLedger(db: Store) {
   }
 }
 
-export function startSpan(db: Store, start: Start) {
+export function startSpan(db: Store, start: Start, deferFlush = false) {
   const ownerPid = start.finishedAt ? null : process.pid;
   if (isUnit(db)) {
     const rows = db.rows.activity_spans;
     if (start.finishedAt && rows.some(row => row.id === start.id)) return true;
-    db.dirty = true;
+    if (!deferFlush) db.dirty = true;
     rows.push({
       parentId: null, dependencies: '[]', finishedAt: null, outcome: null, ownerPid,
       provider: null, model: null, inputTokens: null, outputTokens: null, cachedTokens: null, writeTokens: null,
@@ -80,30 +80,30 @@ export function startSpan(db: Store, start: Start) {
   return true;
 }
 
-function pendingSpan(db: Unit, id: string) {
+function pendingSpan(db: Unit, id: string, deferFlush: boolean) {
   const span = db.rows.activity_spans.findLast(row => row.id === id);
   if (!span) throw new Error('Missing active span');
-  db.dirty = true;
+  if (!deferFlush) db.dirty = true;
   return span;
 }
 
-export function recordUsage(db: Store, id: string, usage: Usage) {
-  if (isUnit(db)) Object.assign(pendingSpan(db, id), usage);
+export function recordUsage(db: Store, id: string, usage: Usage, deferFlush = false) {
+  if (isUnit(db)) Object.assign(pendingSpan(db, id, deferFlush), usage);
   else db.prepare(`UPDATE activity_spans SET model=?,inputTokens=?,outputTokens=?,cachedTokens=?,writeTokens=?,
     reasoningTokens=?,costUsd=?,costSource=?,pricingBasis=?,providerMetadata=? WHERE id=?`)
     .run(usage.model, usage.inputTokens, usage.outputTokens, usage.cachedTokens, usage.writeTokens, usage.reasoningTokens,
       usage.costUsd, usage.costSource, usage.pricingBasis, usage.providerMetadata, id);
 }
 
-export function setOutcome(db: Store, id: string, value: string) {
-  if (isUnit(db)) pendingSpan(db, id).outcome = value;
+export function setOutcome(db: Store, id: string, value: string, deferFlush = false) {
+  if (isUnit(db)) pendingSpan(db, id, deferFlush).outcome = value;
   else db.prepare('UPDATE activity_spans SET outcome=? WHERE id=?').run(value, id);
 }
 
-export function finishSpan(db: Store, id: string, status: string, timing: string | null, gesture: string | null) {
+export function finishSpan(db: Store, id: string, status: string, timing: string | null, gesture: string | null, deferFlush = false) {
   const finishedAt = new Date().toISOString();
   if (isUnit(db)) {
-    const span = pendingSpan(db, id);
+    const span = pendingSpan(db, id, deferFlush);
     if (span.finishedAt !== null) return;
     span.finishedAt = finishedAt;
     span.outcome ??= status;
@@ -135,8 +135,8 @@ export function linkedSpan(db: Store, kind: string, reference: string) {
     JOIN activity_spans s ON s.id=l.spanId WHERE l.kind=? AND l.reference=?`).get(kind, reference);
 }
 
-export function associateSession(db: Store, id: string, practiceSessionId: string, practiceMode: string, practiceEvent: string) {
-  if (isUnit(db)) Object.assign(pendingSpan(db, id), { practiceSessionId, practiceMode, practiceEvent });
+export function associateSession(db: Store, id: string, practiceSessionId: string, practiceMode: string, practiceEvent: string, deferFlush = false) {
+  if (isUnit(db)) Object.assign(pendingSpan(db, id, deferFlush), { practiceSessionId, practiceMode, practiceEvent });
   else db.prepare('UPDATE activity_spans SET practiceSessionId=?,practiceMode=?,practiceEvent=? WHERE id=?')
     .run(practiceSessionId, practiceMode, practiceEvent, id);
 }

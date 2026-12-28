@@ -122,8 +122,8 @@ test('lookup timing uses complete window samples, keeps sequential calls and acc
       if (contextMs !== null) await activityStep('model', 'Contextual lookup', async () => {},
         { provider: 'openai', model: 'strong', reference: 'reading_lookup' });
       store.lookupDecision(id, { latency: { route, dictionaryMs: 0, catalogMs: 0.25 }, calls: [
-        ...(decisionMs === null ? [] : [{ stage: 'decision' as const, elapsedMs: decisionMs }]),
-        ...(contextMs === null ? [] : [{ stage: 'context' as const, elapsedMs: contextMs }]),
+        ...(decisionMs === null ? [] : [{ stage: 'decision' as const, saveMs: 0, elapsedMs: decisionMs }]),
+        ...(contextMs === null ? [] : [{ stage: 'context' as const, saveMs: 8, elapsedMs: contextMs }]),
       ] });
       now += serverMs - 1;
     }, received);
@@ -150,13 +150,16 @@ test('lookup timing uses complete window samples, keeps sequential calls and acc
   assert.deepEqual(stages.clientMs, { count: 2, median: 165, p90: 270 });
   assert.deepEqual(stages.catalogMs, { count: 3, median: 0.25, p90: 0.25 });
   assert.deepEqual(stages.decisionMs, { count: 2, median: 32.5, p90: 35 });
+  assert.deepEqual(stages.decisionSaveMs, { count: 2, median: 0, p90: 0 });
+  assert.deepEqual(stages.contextSaveMs, { count: 1, median: 8, p90: 8 });
   const local = routes.find(r => r.route === 'Local')!;
   assert.deepEqual(local.stages.dictionaryMs, { count: 1, median: 0, p90: 0 });
   assert.deepEqual(local.stages.decisionMs, { count: 0, median: null, p90: null });
   const [fallback] = slowest;
   assert.equal(fallback.route, 'Decision none fits → Sol');
   assert.deepEqual(fallback.timings, {
-    dictionaryMs: 0, catalogMs: 0.25, decisionMs: 30, selectorMs: null, contextMs: 200, modelMs: 230, serverMs: 240, clientMs: 270,
+    dictionaryMs: 0, catalogMs: 0.25, decisionSaveMs: 0, decisionMs: 30, selectorMs: null,
+    contextSaveMs: 8, contextMs: 200, modelMs: 230, serverMs: 240, clientMs: 270,
   });
   assert.deepEqual(fallback.calls.map(call => call.stage), ['decision', 'context']);
   assert.deepEqual(fallback.calls[0], { stage: 'decision', model: 'fast', provider: 'openrouter',
@@ -180,17 +183,21 @@ test('historical selector timings keep their own stage and model sum in a mixed 
     selectorMs: 300, contextMs: 200, serverMs: 510,
   }), 'old');
   await store.action('Reader lookup', 'new', async () => store.lookupDecision('new', {
-    latency: { route: 'Decision → Catalog', dictionaryMs: 1, catalogMs: 1 }, calls: [{ stage: 'decision', elapsedMs: 180 }],
+    latency: { route: 'Decision → Catalog', dictionaryMs: 1, catalogMs: 1 }, calls: [{ stage: 'decision', saveMs: 0, elapsedMs: 180 }],
   }));
   const { stages, slowest } = store.report(1).lookupLatency;
   assert.deepEqual(stages.selectorMs, { count: 1, median: 300, p90: 300 });
   assert.deepEqual(stages.decisionMs, { count: 1, median: 180, p90: 180 });
+  assert.deepEqual(stages.decisionSaveMs, { count: 1, median: 0, p90: 0 });
+  assert.deepEqual(stages.contextSaveMs, { count: 0, median: null, p90: null });
   assert.equal(slowest[0].timings.modelMs, 500);
   assert.equal(slowest[0].calls[0].stage, 'selector');
   // Reopen a journal whose timed lookup and model row predate the input column.
   db.exec('ALTER TABLE activity_spans DROP COLUMN lookupInput');
   const trace = createActivity(db).trace(slowest[0].actionId)!;
   assert.equal(trace.lookup?.timings.modelMs, 500);
+  assert.equal(trace.lookup?.timings.decisionSaveMs, null);
+  assert.equal(trace.lookup?.timings.contextSaveMs, null);
   assert.equal(trace.lookup?.gesture, undefined);
   assert.equal(trace.spans[0].lookupCall, undefined);
 });

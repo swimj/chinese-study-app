@@ -171,12 +171,14 @@ function openAIRequest(model: string, question: string, criteria: Record<string,
 export type DecisionPost = (url: string, headers: Record<string, string>, request: object, signal: AbortSignal) =>
   Promise<Pick<Response, 'ok' | 'status' | 'text'>>;
 
-const postDecision: DecisionPost = (url, headers, request, signal) =>
-  fetch(url, { method: 'POST', headers, body: JSON.stringify(request), signal });
+export function postDecision(send: typeof fetch): DecisionPost {
+  return (url, headers, request, signal) =>
+    send(url, { method: 'POST', headers, body: JSON.stringify(request), signal });
+}
 
 export async function runNativeDecision(
   model: string, question: string, options: readonly DecisionOption[], state: DecisionState, timeoutMs: number,
-  provider: Trace['provider'] = 'openrouter', post: DecisionPost = postDecision,
+  provider: Trace['provider'] = 'openrouter', post: DecisionPost = postDecision(fetch),
 ): Promise<DecisionResult> {
   const criteria = decisionCriteria(question, options, state);
   const ids = Object.keys(criteria);

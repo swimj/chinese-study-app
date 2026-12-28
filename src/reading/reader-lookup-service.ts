@@ -1,6 +1,7 @@
 import { catalogReading } from '../practice/practice-reading.ts';
 import { demoPracticeLookup } from '../../demo-practice-lookup.ts';
 import { activityStep } from '../activity/activity.ts';
+import { prepareProviderCall } from '../server/provider-dispatch.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,13 +28,13 @@ const usage = z.object({ usage: z.object({
   input_tokens: z.number().optional(), output_tokens: z.number().optional(),
 }) });
 
-function modelEvidence(trace: Trace, outcome: 'answered' | 'error') {
+function modelEvidence(trace: Trace, outcome: 'answered' | 'error', saveMs: number) {
   const prompt = trace.provider === 'openai' ? trace.request.instructions :
     routerPrompt.parse(trace.request).messages.find(message => message.role === 'system')?.content;
   if (typeof prompt !== 'string') throw new Error('Missing reader prompt in invocation trace');
   const parsed = usage.safeParse(trace.raw);
   const counts = parsed.success ? parsed.data.usage : undefined;
-  return { stage: 'context' as const, outcome, provider: trace.provider, model: trace.model, elapsedMs: trace.elapsedMs,
+  return { stage: 'context' as const, outcome, provider: trace.provider, model: trace.model, saveMs, elapsedMs: trace.elapsedMs,
     ...readProviderMetadata(trace.provider, trace.raw),
     promptSha256: sha256(prompt), inputTokens: counts?.input_tokens ?? counts?.prompt_tokens ?? null,
     outputTokens: counts?.output_tokens ?? counts?.completion_tokens ?? null, costUsd: counts?.cost ?? null,
@@ -194,15 +195,16 @@ export function createLookupService(options: ServiceOptions = {}) {
 
     let contextFailure: string;
     if (contextEnabled) {
+      const { send, saveMs } = await prepareProviderCall('lookup');
       try {
-        const trace = await activityStep('run', 'Explain in context', () => context('context', input, contextSuggestion?.form),
+        const trace = await activityStep('run', 'Explain in context', () => context('context', input, contextSuggestion?.form, send),
           { dependsOn: decisionStep ? [decisionStep] : [] });
         const start = input.text.lastIndexOf(trace.answer.span, input.start);
         const end = start + trace.answer.span.length;
         if (start < 0 || end < input.end || (input.kind === 'selection' && (start !== input.start || end !== input.end))) {
           throw new Error('Context response does not cover the original lookup');
         }
-        calls.push(modelEvidence(trace, 'answered'));
+        calls.push(modelEvidence(trace, 'answered', saveMs));
         if (bounds && !insideBounds(bounds, { start, end })) {
           steps.push('context-crosses-practice-target');
           return finish('unavailable', `${routeToContext} → ${contextModelLabel(trace.model)} → Unavailable`, input.start, input.end, null);
@@ -211,7 +213,7 @@ export function createLookupService(options: ServiceOptions = {}) {
         return finish('context', `${routeToContext} → ${contextModelLabel(trace.model)}`, start, end, trace.answer);
       } catch (error) {
         if (!(error instanceof LookupModelError)) throw error;
-        calls.push(modelEvidence(error, 'error'));
+        calls.push(modelEvidence(error, 'error', saveMs));
         steps.push('context-error');
         contextFailure = `${contextModelLabel(error.model)} error`;
       }

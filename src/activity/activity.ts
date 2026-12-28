@@ -42,7 +42,7 @@ type SessionHeading = {
 };
 type BackgroundBatch = { id: string; label: string; at: string };
 type BackgroundOptions = { jobLabel?: string; actionLabel?: string; recoverBatch?: () => BackgroundBatch | undefined };
-type Context = { db: Store; id: string; actionId: string; phase: Phase; span: ActivitySpan;
+type Context = { db: Store; id: string; actionId: string; phase: Phase; span: ActivitySpan; deferFlush?: boolean;
   lookup?: ReturnType<typeof lookupSample>; gesture?: LookupGestureTrace };
 const active = new AsyncLocalStorage<Context>();
 const noop: ActivitySpan = { usage() {}, outcome() {}, finish() {} };
@@ -62,8 +62,8 @@ export function observeActivityWrite<T>(operation: () => T): T | undefined {
   }
 }
 
-function begin(db: Store, kind: Kind, label: string, phase: Phase, meta: Meta,
-  parent?: Pick<Context, 'id' | 'actionId'>, requestStarted?: number): Context | undefined {
+function begin(db: Store, kind: Kind, label: string, phase: Phase, meta: Meta & { deferFlush?: boolean },
+  parent?: Pick<Context, 'id' | 'actionId' | 'deferFlush'>, requestStarted?: number): Context | undefined {
   const now = performance.now();
   const started = requestStarted ?? now;
   // A lookup is named after reading its request body. Put that time on the same
@@ -71,11 +71,12 @@ function begin(db: Store, kind: Kind, label: string, phase: Phase, meta: Meta,
   const startedAt = new Date(Date.now() - Math.round(now - started)).toISOString();
   const id = randomUUID();
   const actionId = parent?.actionId ?? id;
+  const deferFlush = parent?.deferFlush ?? meta.deferFlush;
   const inserted = observeActivityWrite(() => startSpan(db, {
     id, actionId, parentId: parent?.id ?? null, kind, label, phase, reference: meta.reference ?? null,
     provider: meta.provider ?? null, model: meta.model ?? null, startedAt, dependencies: JSON.stringify(meta.dependsOn ?? []),
     lookupInput: meta.lookupCall ? JSON.stringify(meta.lookupCall) : null,
-  }));
+  }, deferFlush));
   if (!inserted) return;
   const span: ActivitySpan = {
     id,
@@ -88,16 +89,17 @@ function begin(db: Store, kind: Kind, label: string, phase: Phase, meta: Meta,
       observeActivityWrite(() => recordUsage(db, id, {
         model, inputTokens: u.input, outputTokens: u.output, cachedTokens: u.cached, writeTokens: u.write,
         reasoningTokens: u.reasoning, costUsd: u.cost, costSource: u.source, pricingBasis: u.basis, providerMetadata: routing,
-      }));
+      }, deferFlush));
     },
-    outcome(value) { observeActivityWrite(() => setOutcome(db, id, value)); },
+    outcome(value) { observeActivityWrite(() => setOutcome(db, id, value, deferFlush)); },
     finish(status = 'ok') {
       // Finish the existing action span after its handler has handed the reply to HTTP.
       const timing = ctx.lookup ? JSON.stringify({ ...ctx.lookup, serverMs: performance.now() - started }) : null;
-      observeActivityWrite(() => finishSpan(db, id, status, timing, ctx.gesture ? JSON.stringify(ctx.gesture) : null));
+      observeActivityWrite(() => finishSpan(db, id, status, timing, ctx.gesture ? JSON.stringify(ctx.gesture) : null,
+        deferFlush && kind !== 'action'));
     },
   };
-  const ctx: Context = { db, id, actionId, phase, span };
+  const ctx: Context = { db, id, actionId, phase, span, deferFlush };
   return ctx;
 }
 async function execute<T>(ctx: Context | undefined, work: (span: ActivitySpan) => Promise<T>) {
@@ -201,7 +203,7 @@ export function createActivity<T extends Store>(db: T) {
     const ctx = active.getStore();
     if (!ctx) return;
     if (ctx.db !== db || ctx.id !== ctx.actionId) throw new Error('Practice activity requires its journal action');
-    observeActivityWrite(() => associateSession(db, ctx.id, sessionId, mode, event));
+    observeActivityWrite(() => associateSession(db, ctx.id, sessionId, mode, event, ctx.deferFlush));
   }
 
   return {
@@ -228,6 +230,13 @@ export function createActivity<T extends Store>(db: T) {
     },
     lookupShown(id: string, clientMs: number) {
       observeActivityWrite(() => confirmLookup(db, id, clientMs));
+    },
+    // Do not trigger a full journal diff every 50 ms just to publish a
+    // lookup in progress. Its action finish, or any other write, flushes
+    // the activity. Jobs have their own background context.
+    lookupAction<T>(label: string, work: () => Promise<T>, requestStarted: number) {
+      return execute(begin(db, 'action', label, 'foreground', { reference: randomUUID(), deferFlush: true },
+        undefined, requestStarted), work);
     },
     action<T>(label: string, reference: string, work: () => Promise<T>, requestStarted?: number) {
       return execute(begin(db, 'action', label, 'foreground', { reference }, undefined, requestStarted), work);

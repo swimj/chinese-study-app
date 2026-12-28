@@ -20,8 +20,7 @@ function fatal(): never {
 }
 process.on('uncaughtException', fatal);
 process.on('unhandledRejection', fatal);
-const { checkpointProviderCalls, runWorker } = await import('./worker.ts');
-checkpointProviderCalls();
+const { runWorker } = await import('./worker.ts');
 const { pool, release } = await start('worker');
 await runWorker(pool, release, fatal);
 console.log('Journal worker ready');

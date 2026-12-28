@@ -150,12 +150,28 @@ of 30, replenishing one per second. Only connection intake shares that limit.
 4. Multiple actions can proceed while one waits on a provider. The
    Journal checks revisions, expected turns, request fingerprints and
    card identities. It returns a conflict for a stale operation that
-   cannot safely apply. Provider dispatch first checkpoints pending work.
-   PostgreSQL transactions end before waiting for models. Background work
-   also flushes on a timer. Incomplete grades, preparation, lookup growth
-   and promised Tutor saves use the Journal's own restart logic. A worker
-   crash can repeat a provider call and its charge. A committed learner
-   action replays through its original receipt.
+   cannot safely apply. By default the worker checkpoints pending work
+   before each provider call. This protects Tutor replies, grading and
+   background jobs, including dictionary growth. Both typed recall shadow
+   calls wait for their shared claim to commit before their model timers
+   start. PostgreSQL transactions end before waiting for models.
+
+   The [worker](../hosted/worker.ts) can send a foreground lookup decision or
+   explanation directly while its last successful claim check is fresh.
+   The request is durable and the scan that admitted it verified access.
+   Only activity, including practice session attribution, precedes the
+   answer. A lookup changes no card, grade or promised save. Its unfinished
+   activity alone does not trigger the 50 ms flush. Other writes can still
+   flush it. The lookup record and replay receipt commit before delivery.
+
+   The worker checks again before dispatch if four seconds have passed
+   since the start of its last successful claim transaction. Until it
+   learns of a disable or displacement, an admitted lookup can still send
+   a call inside that window. Every result must pass the commit checks
+   in step 3. A crash can repeat a call and its charge. A committed
+   learner action replays through its original receipt. Incomplete grades,
+   preparation, lookup growth and promised Tutor saves use the Journal's
+   own restart logic.
 5. A reply is deliverable only after its associated changes commit.
    Deltas are provisional. The final response carries the authoritative
    state. Web verifies the session or connection, deletes collected replies

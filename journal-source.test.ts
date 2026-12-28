@@ -80,6 +80,28 @@ test('all app tables and columns have an explicit classification, including opti
   assert.ok(source.lookupReviews.length > 0);
 });
 
+test('a sealed source retains separate save and model times in lookup evidence and activity', async t => {
+  const f = fixture(t);
+  const evidence = {
+    latency: { route: 'Decision no → Terra', dictionaryMs: 1, catalogMs: 2 },
+    calls: [{ stage: 'decision', saveMs: 0, elapsedMs: 390 }, { stage: 'context', saveMs: 15, elapsedMs: 810 }],
+  } as const;
+  const id = readerLedger(f.path).record({
+    source: { kind: 'practice', cardId: 'historical', part: 'prompt' }, startedAt: new Date().toISOString(),
+    input: { kind: 'tap', text: '学', start: 0, end: 1 },
+    result: { route: 'context', start: 0, end: 1, answer: { span: '学', gloss: 'learn', pinyin: 'xué' }, evidence },
+  });
+  const db = new DatabaseSync(f.path);
+  const activity = createActivity(db);
+  await activity.lookupAction('Practice lookup', async () => activity.lookupDecision(id, evidence), performance.now());
+  db.close();
+  f.seal();
+  const source = f.read();
+  assert.deepEqual(source.sidecars.lookups.get(id)?.result.evidence, evidence);
+  const timing = JSON.parse(source.rows.activity_spans[0].lookupLatency!);
+  assert.deepEqual([timing.decisionSaveMs, timing.decisionMs, timing.contextSaveMs, timing.contextMs], [0, 390, 15, 810]);
+});
+
 test('source keeps screenshots, historical nulls, withdrawals, pending answers, deliveries and growth', async t => {
   const f = fixture(t);
   const attachmentId = saveAttachment(f.path, image);

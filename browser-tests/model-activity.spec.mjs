@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ timezoneId: 'Asia/Tokyo' });
 
-test('the activity display zone follows the operator through lookups, traces, views and reloads', async ({ page, request }) => {
+test('the activity display zone follows the operator through lookups, traces, views and reloads', async ({ page, request }, info) => {
   const report = await (await request.get('/api/operator/activity?hours=24')).json();
   const startedAt = '2026-01-01T02:03:04.000Z';
   const action = {
@@ -17,9 +17,11 @@ test('the activity display zone follows the operator through lookups, traces, vi
   report.actions = [later, action];
   report.calls = [{ ...action, id: 'call', actionLabel: 'Read', label: 'Decision', inputTokens: 5, outputTokens: 3, costUsd: 0 }];
   report.summary = { ...report.summary, actions: 2, calls: 1 };
+  const timings = { decisionSaveMs: 0, decisionMs: 211, modelMs: 211, serverMs: 250 };
+  const stages = Object.fromEntries(Object.entries(timings).map(([key, ms]) => [key, { count: 1, median: ms, p90: ms }]));
   report.lookupLatency = {
-    count: 1, routes: [], stages: {},
-    slowest: [{ route: 'Dictionary', actionId: action.id, startedAt, timings: { serverMs: 250 }, calls: [] }],
+    count: 1, routes: [{ route: 'Dictionary', count: 1, stages }], stages,
+    slowest: [{ route: 'Dictionary', actionId: action.id, startedAt, timings, calls: [] }],
   };
   const requests = [];
   await page.route('**/api/operator/activity**', route => {
@@ -35,7 +37,11 @@ test('the activity display zone follows the operator through lookups, traces, vi
   await page.getByRole('combobox', { name: 'Order' }).selectOption('duration');
   const rows = page.locator('#ledger button');
   await expect(rows).toHaveText(['Read', 'Save']);
-  await page.getByText('Slowest lookups by server time').click();
+  await page.getByText('Slowest lookups by server time').press('Enter');
+  const breakdown = page.locator('.lookup-result .lookup-timings');
+  await expect(breakdown.locator('div').filter({ hasText: 'Decision save wait' }).locator('dd')).toHaveText('0 ms');
+  await expect(breakdown.locator('div').filter({ hasText: 'Decision model' }).locator('dd')).toHaveText('211 ms');
+  await expect(breakdown.locator('div').filter({ hasText: 'Context save wait' }).locator('dd')).toHaveText('—');
   const lookup = page.locator('#lookup-slowest-list button');
   await lookup.click();
   const trace = page.locator('.action-trace .byline');
@@ -62,6 +68,12 @@ test('the activity display zone follows the operator through lookups, traces, vi
   await page.reload();
   await expect(zone).toHaveValue('America/New_York');
   await expect(page.locator('#since')).toContainText('20:00:00 America/New_York');
+  await page.setViewportSize({ width: 650, height: 900 });
+  await page.addStyleTag({ content: ':root { font-size: 150% !important; }' });
+  await page.locator('#lookup-route').selectOption('Dictionary');
+  const wait = page.locator('#lookup-stages tr').filter({ hasText: 'Decision save wait' });
+  await expect(wait.locator('td')).toHaveText(['1', '0 ms', '0 ms']);
+  await page.locator('#lookup-latency-data').screenshot({ path: info.outputPath('lookup-timings.png') });
 });
 
 test('invalid or unavailable browser storage falls back to UTC', async ({ page }) => {

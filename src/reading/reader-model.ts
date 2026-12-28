@@ -56,7 +56,7 @@ export class LookupModelError extends Error implements Trace {
 export async function runReaderModel<T>(arm: Arm | OpenRouterArm, options: {
   prompt: string; message: string; format: { name: string; strict: boolean; schema: Record<string, unknown> };
   parse: (output: string) => T; maxTokens: number; signal?: AbortSignal;
-  lookupPassage?: LookupPassage;
+  lookupPassage?: LookupPassage; send?: typeof fetch;
 }): Promise<Trace & { answer: T }> {
   const { prompt, message, format, parse, maxTokens, signal } = options;
   const { provider, model, effort } = typeof arm === 'string' ? defaultTargets[arm] : { ...arm, provider: 'openrouter' as const };
@@ -84,7 +84,8 @@ export async function runReaderModel<T>(arm: Arm | OpenRouterArm, options: {
     const answer = await activityStep('model', purpose[format.name] ?? 'Reader model', async span => {
       const headers = new Headers({ Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' });
       if (router) headers.set('X-OpenRouter-Metadata', 'enabled');
-      const response = await fetch(url, {
+      const send = options.send ?? fetch;
+      const response = await send(url, {
         method: 'POST', headers,
         body: JSON.stringify(request), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
       });

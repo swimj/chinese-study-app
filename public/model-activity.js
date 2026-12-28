@@ -177,9 +177,11 @@ function lookupComparison(comparison, recheckId) {
 const lookupStages = [
   ['dictionaryMs', 'Dictionary'],
   ['catalogMs', 'Catalog load'],
-  ['decisionMs', 'Decision'],
+  ['decisionSaveMs', 'Decision save wait'],
+  ['decisionMs', 'Decision model'],
   ['selectorMs', 'Selector (historical)'],
-  ['contextMs', 'Context'],
+  ['contextSaveMs', 'Context save wait'],
+  ['contextMs', 'Context model'],
   ['modelMs', 'Model call sum'],
   ['serverMs', 'Server reply'],
   ['clientMs', 'Gesture to answer'],
@@ -390,7 +392,8 @@ function shadowCall(title, call, labels, interrupted) {
   const values = [
     ['Requested model', call.model],
     ['Served model', call.servedModel],
-    ['Latency', duration(call.elapsedMs)],
+    ['Save wait', duration(call.saveMs)],
+    ['Model time', duration(call.elapsedMs)],
   ];
   if (call.error) values.push(['Error', call.error]);
   else {

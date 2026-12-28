@@ -1,4 +1,5 @@
 import type { Store } from '../storage/unit.ts';
+import { prepareProviderCall } from '../server/provider-dispatch.ts';
 import { activityStep } from '../activity/activity.ts';
 import { finishRecallShadowCall } from '../activity/recall-shadow-activity.ts';
 import {
@@ -24,21 +25,26 @@ function recallInput({ prompt, hint, translation }: Cue, accepted: string[], ans
 export async function runPracticeRecallShadow(db: Store, provider: RecallShadowProvider,
   answerId: string, cue: Cue, forms: string[], answer: string) {
   const input = recallInput(cue, forms, answer);
-  const calls = recallShadowArms.map(arm => activityStep('model', 'Typed recall · ' + arm, async span => {
-    const started = performance.now();
-    let result: RecallShadowResult;
-    try {
-      result = await provider(arm, input, span);
-    } catch {
-      // Providers normally return safe errors. Never retain thrown text that
-      // might quote the submitted answer or a credential.
-      result = { arm, policyVersion: recallShadowPolicy.version, ...recallShadowPolicy.arms[arm],
-        servedModel: null, probabilities: null, selectedId: null, confidence: null, error: 'Decision provider failed',
-        elapsedMs: Math.round(performance.now() - started), costUsd: null, inputTokens: null, outputTokens: null };
-    }
-    span.outcome(result.error ?? result.selectedId ?? 'No decision');
-    finishRecallShadowCall(db, answerId, result);
-  }, { ...recallShadowPolicy.arms[arm], api: 'decisions', reference: arm }));
+  const calls = recallShadowArms.map(async arm => {
+    // Commit the answer and its at-most-once claim before starting either
+    // the model activity span or the native decision deadline.
+    const { send, saveMs } = await prepareProviderCall('checkpoint');
+    return activityStep('model', 'Typed recall · ' + arm, async span => {
+      const started = performance.now();
+      let result: RecallShadowResult;
+      try {
+        result = await provider(arm, input, span, send);
+      } catch {
+        // Providers normally return safe errors. Never retain thrown text that
+        // might quote the submitted answer or a credential.
+        result = { arm, policyVersion: recallShadowPolicy.version, ...recallShadowPolicy.arms[arm],
+          servedModel: null, probabilities: null, selectedId: null, confidence: null, error: 'Decision provider failed',
+          elapsedMs: Math.round(performance.now() - started), costUsd: null, inputTokens: null, outputTokens: null };
+      }
+      span.outcome(result.error ?? result.selectedId ?? 'No decision');
+      finishRecallShadowCall(db, answerId, { ...result, saveMs });
+    }, { ...recallShadowPolicy.arms[arm], api: 'decisions', reference: arm });
+  });
   // Even if storing one result fails, let the peer finish before releasing
   // the claim or closing the journal's database.
   const outcomes = await Promise.allSettled(calls);
