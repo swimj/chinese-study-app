@@ -511,7 +511,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
 .quick-composer textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #chat-form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 #chat-form textarea { flex: 1; min-width: 0; }
-#chat-form .tools { flex-basis: 100%; flex-wrap: wrap; }
+#chat-form .tools { flex-basis: 100%; }
 .draft-image {
   display: flex;
   align-items: center;

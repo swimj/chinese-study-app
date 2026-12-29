@@ -174,8 +174,7 @@ html:root {
   }
   & .conversation-sheet .thread-form { border: 1px solid var(--line); }
   & .conversation-sheet .thread-tools button,
-  & #cancel-thread,
-  & #reflect { color: var(--solid); text-decoration: underline; }
+  & #cancel-thread { color: var(--solid); text-decoration: underline; }
   & :is(.conversation-sheet, #tutor) .message {
     background: var(--paper);
     border: 1px solid var(--line);
