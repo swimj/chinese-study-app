@@ -103,15 +103,15 @@ function readCatalog(file: CatalogFile, seed: WordEntry[], release: LanguageRele
     }
   }
 
-  function resolveSense(senseId: string, origin?: ReleaseIdentity): SenseReference {
+  function resolveSense(senseId: string, origin?: ReleaseIdentity): { reference: SenseReference; current?: ReaderSense } {
     const currentSense = inventory.senseById(senseId) ?? generated?.senseById(senseId);
-    if (currentSense) return {
+    if (currentSense) return { current: currentSense, reference: {
       senseId, state: learnedIds.has(senseId) ? 'learned' : 'base', label: currentSense.label, successors: [],
-    };
+    } };
     const transition = generated?.resolveHistorical(senseId);
-    if (transition) return { senseId, label: null, ...transition };
+    if (transition) return { reference: { senseId, label: null, ...transition } };
     const inactiveRelease = origin && origin.digest !== release.identity.digest;
-    return { senseId, state: inactiveRelease ? 'unavailable' : 'unknown', label: null, successors: [] };
+    return { reference: { senseId, state: inactiveRelease ? 'unavailable' : 'unknown', label: null, successors: [] } };
   }
 
   const visible = new Set(seed.flatMap(entry => entry.senses.map(sense => sense.senseId)));
@@ -119,7 +119,7 @@ function readCatalog(file: CatalogFile, seed: WordEntry[], release: LanguageRele
   const receipts = new Map<string, GrowthReceipt>();
   for (const receipt of file.receipts) {
     if (receipts.has(receipt.decisionId)) throw new Error('Duplicate catalog decision ' + receipt.decisionId);
-    if (receipt.senseId !== null && resolveSense(receipt.senseId, receipt.release).state === 'unknown') {
+    if (receipt.senseId !== null && resolveSense(receipt.senseId, receipt.release).reference.state === 'unknown') {
       throw new Error('Unknown sense in catalog receipt ' + receipt.senseId);
     }
     receipts.set(receipt.decisionId, receipt);
@@ -139,7 +139,15 @@ function readCatalog(file: CatalogFile, seed: WordEntry[], release: LanguageRele
     hash: generated ? createHash('sha256').update(release.identity.digest + filtered.hash).digest('hex') : filtered.hash,
     sensesFor: (form: string) => sensesFor(form, false),
   };
-  return { entries, sensesFor, resolveSense, learnedIds, visible, receipts, snapshot };
+  function historyLookup(id: string) {
+    const receipt = receipts.get(id);
+    if (!receipt) return;
+    const { previousDecisionId, flagged, outcome, senseId, release } = receipt;
+    const sense = !flagged && outcome !== 'occurrence' && senseId ? resolveSense(senseId, release).current : undefined;
+    return { previousDecisionId, flagged, preview: sense && { pinyin: sense.pinyin, meaning: sense.label } };
+  }
+  return { entries, sensesFor, learnedIds, visible, receipts, snapshot, historyLookup,
+    resolveSense: (id: string, origin?: ReleaseIdentity) => resolveSense(id, origin).reference };
 }
 
 const readingKey = (value: string) => value.normalize('NFC').toLowerCase().replace(/[\s’']/gu, '');
@@ -293,6 +301,7 @@ export function openReaderCatalog(databasePath: JournalStorage, release = openSe
     },
     resolveSense: (id: string, origin?: ReleaseIdentity) => current().view.resolveSense(id, origin),
     snapshot: () => current().view.snapshot,
+    historyLookup: () => current().view.historyLookup,
     entries() {
       if (release.generated) throw new Error('Use a bounded search to list generated catalog entries');
       return structuredClone(current().view.entries);

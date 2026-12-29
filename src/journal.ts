@@ -83,7 +83,7 @@ import {
   OfflineWordUnavailable, type WordIntake, type WordContent, type WordDecision,
 } from './intake/word-intake.ts';
 import { activeWithdrawals, admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './intake/admission.ts';
-import { historyWords } from './reading/history-words.ts';
+import { historyWords, type HistoryLookup } from './reading/history-words.ts';
 import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './reading/lookup-encounters.ts';
 import {
   admittedWithLookups, retiredAdmissionForms, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
@@ -702,7 +702,8 @@ function publicPractice(s: State, attempts: Attempt[],
     },
   };
 }
-function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: State, mode: Backend['mode'], practice: V) {
+function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: State, mode: Backend['mode'], practice: V,
+  historyLookup?: HistoryLookup) {
   const hiddenNotes = new Set(s.board.deletedPieces.filter(p => p.kind === 'annotation').map(p => p.pieceId));
   const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id));
   const events = messageEvents(db);
@@ -710,7 +711,7 @@ function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: 
     mode,
     pending: pendingCards(s),
     ...exchangeHistory(s, events),
-    historyWords: historyWords(s, repository.lookupSource(db)),
+    historyWords: historyWords(s, repository.lookupSource(db), historyLookup),
     readingQuestions: readingQuestions(s.tutor, annotationThreads, events),
     board: s.board,
     wordIntakes: s.wordIntakes,
@@ -4082,7 +4083,7 @@ export function initializeJournalStorage(db: Store, timeZone?: string) {
 }
 
 export function openJournal(path: JournalStorage, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
-  practiceReadings?: () => ReadingFor) {
+  practiceReadings?: () => ReadingFor, historyLookup?: HistoryLookup) {
   const { db, previews } = repository.connect(path, activity?.db);
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle,
     backend.mode === 'live' ? judgeImport : undefined, previews);
@@ -4197,7 +4198,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
 
   function fullView(snapshot: Snapshot) {
     const practice = practiceView(snapshot, snapshot.s.attempts);
-    return { ...publicState(db, snapshot.s, backend.mode, practice), practiceRevision: snapshot.practiceRevision,
+    return { ...publicState(db, snapshot.s, backend.mode, practice, historyLookup), practiceRevision: snapshot.practiceRevision,
       revision: snapshot.journalRevision + snapshot.practiceRevision };
   }
 
@@ -5367,7 +5368,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     // Opening an attempt from a bookmark needs the journal shell, without reconciling the active deck.
     getForAttempt: () => consistentRead(db, () => {
       const snapshot = read();
-      return { ...publicState(db, snapshot.s, backend.mode, practiceView(snapshot, [])), practiceRevision: snapshot.practiceRevision,
+      return { ...publicState(db, snapshot.s, backend.mode, practiceView(snapshot, []), historyLookup), practiceRevision: snapshot.practiceRevision,
         revision: snapshot.journalRevision + snapshot.practiceRevision };
     }),
     getAttempt: (id: string) => consistentRead(db, () => {

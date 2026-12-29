@@ -298,11 +298,12 @@ test('daily words keep the exact link, place and draft through a new save and a 
     }
     const pending = { id: 'pending', kind: 'Note', title: 'Waiting', triage: { status: 'pending' } };
     state.saved.push(pending);
+    const growth = Promise.withResolvers();
     const update = Promise.withResolvers();
-    let first = true;
+    let refresh = 0;
     await page.route('**/api/state', async route => {
-      if (!first) await update.promise;
-      first = false;
+      if (++refresh === 2) await growth.promise;
+      else if (refresh > 2) await update.promise;
       await route.fulfill({ json: state });
     });
     if (!isMobile) await page.setViewportSize({ width: 1280, height: 920 });
@@ -328,6 +329,14 @@ test('daily words keep the exact link, place and draft through a new save and a 
     const passageLink = list.getByRole('link', { name: 'Open passage · 散场' });
     await passageLink.focus();
     await passageLink.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const scroll = await page.evaluate(() => scrollY);
+    // Only the dictionary judgment changes on this ordinary progress refresh.
+    state.historyWords['annotation:' + passage.id] = { pinyin: 'sàn chǎng', meaning: 'disperse after a performance' };
+    growth.resolve();
+    await expect(list).toContainText('sàn chǎng · disperse after a performance');
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await expect(passageLink).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBeCloseTo(scroll, 0);
     const y = (await passageLink.boundingBox()).y;
     pending.triage.status = 'failed';
     state.saved.push({ kind: 'Word', id: 'extra', title: '下次', word: { pinyin: 'xiàcì', meaning: 'next time' },

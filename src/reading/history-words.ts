@@ -1,5 +1,6 @@
 import type { State } from '../journal.ts';
 import type { JournalStorage } from '../storage/journal-storage.ts';
+import type { ReaderCatalogStore } from './reader-catalog.ts';
 import { readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';
 import { selectionSentence, type TextLookupSource } from './reader-lookup-input.ts';
 import { documentsFor } from './reading.ts';
@@ -23,12 +24,26 @@ type Selection = {
   passage?: { start: number; end: number; text: string };
   latest?: ReaderDecisionRow; ambiguous?: boolean;
 };
+export type HistoryLookup = ReaderCatalogStore['historyLookup'];
 type Preview = { pinyin?: string; meaning?: string; sentence?: string };
+
+function location(row: ReaderDecisionRow) {
+  if ('blockId' in row && row.endBlockId !== row.blockId) return;
+  const source = 'source' in row ? row.source : { kind: 'read' as const, documentId: row.documentId, blockId: row.blockId };
+  return occurrence(source, row.result.start, row.result.end);
+}
+
+function matches(save: Selection, row: ReaderDecisionRow) {
+  const { text } = row.input;
+  return text.slice(row.result.start, row.result.end) === save.quote &&
+    (save.text !== undefined ? save.text === text : save.sentence === selectionSentence(text, row.result));
+}
 
 // Join against this journal's decisions before aggregating by spelling or
 // sense. Neither a later lookup nor a different occurrence is evidence of
 // what was on screen when the learner saved this selection.
-export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 'reading'>, path: JournalStorage | null) {
+export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 'reading'>,
+  path: JournalStorage | null, historyLookup?: HistoryLookup) {
   const previews: Record<string, Preview> = {};
   const selections = new Map<string, Selection[]>();
   function add(location: string, selection: Selection) {
@@ -60,13 +75,23 @@ export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 
   }
 
   if (!selections.size) return previews;
+  const lookup = historyLookup?.();
+  const rechecks = new Map<string, ReaderDecisionRow>();
   if (path) for (const row of readerLedger(path).rows()) {
-    if ('blockId' in row && row.endBlockId !== row.blockId) continue;
-    const { start, end, answer } = row.result;
-    const source = 'source' in row ? row.source : { kind: 'read' as const, documentId: row.documentId, blockId: row.blockId };
-    for (const save of selections.get(occurrence(source, start, end)) ?? []) {
-      if (row.completedAt > save.at || row.input.text.slice(start, end) !== save.quote ||
-          (save.text !== undefined ? save.text !== row.input.text : save.sentence !== selectionSentence(row.input.text, row.result))) continue;
+    // Only a published, unflagged recheck can supersede the original receipt.
+    if (row.previousDecisionId && !row.feedback && lookup) {
+      const receipt = lookup(row.id);
+      const prior = rechecks.get(row.previousDecisionId);
+      if (receipt?.previousDecisionId === row.previousDecisionId && !receipt.flagged &&
+          (!prior || row.completedAt > prior.completedAt || (row.completedAt === prior.completedAt && row.id > prior.id))) {
+        rechecks.set(row.previousDecisionId, row);
+      }
+    }
+    const place = location(row);
+    if (!place) continue;
+    const { answer } = row.result;
+    for (const save of selections.get(place) ?? []) {
+      if (row.completedAt > save.at || !matches(save, row)) continue;
       const prior = save.latest;
       if (!prior || row.completedAt > prior.completedAt) {
         save.latest = row;
@@ -77,12 +102,20 @@ export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 
       }
     }
   }
-  for (const saves of selections.values()) for (const { key, latest, ambiguous, quote, passage } of saves) {
+  for (const [place, saves] of selections) for (const save of saves) {
+    const { key, latest, ambiguous, quote, passage } = save;
     const answer = latest?.result.answer;
+    const receipt = latest && lookup?.(latest.id);
     // A wrong flag invalidates the displayed answer. Don't resurrect an older guess.
-    previews[key] = answer?.span === quote && !latest?.feedback && !ambiguous
-      ? { pinyin: answer.pinyin, meaning: answer.gloss }
-      : passage ? { sentence: passageExcerpt(passage) } : {};
+    if (!latest || answer?.span !== quote || latest.feedback || receipt?.flagged || ambiguous) {
+      previews[key] = passage ? { sentence: passageExcerpt(passage) } : {};
+      continue;
+    }
+    const check = rechecks.get(latest.id);
+    const linked = check
+      ? location(check) === place && check.result.answer?.span === quote && matches(save, check) && lookup?.(check.id)?.preview
+      : receipt?.preview;
+    previews[key] = linked || { pinyin: answer.pinyin, meaning: answer.gloss };
   }
   return previews;
 }

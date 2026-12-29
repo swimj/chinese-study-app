@@ -37,7 +37,7 @@ export function createApplication(storage: JournalStorage, release: LanguageRele
   const catalog = openReaderCatalog(storage, release);
   catalog.snapshot();
   const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot, fixturePracticeExamples });
-  const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings);
+  const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings, catalog.historyLookup);
   const ledger = readerLedger(storage);
   const growth = startReaderGrowth(ledger, catalog, activity);
   const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, growth,

@@ -120,6 +120,12 @@ Calendar days follow the device time zone, including when the learner travels.
   A popup save uses the last matching answer at save time from the learner’s
   own lookup record. If it’s missing, ambiguous or flagged, show the sentence
   instead. Longer passages stay with the reading.
+- When the Journal links a popup lookup to an existing or new sense in the
+  learner’s dictionary, History shows that sense’s current pinyin and meaning
+  on the next refresh. A check in context can replace the link if it still
+  matches the saved selection. History uses the original wording while the
+  decision is pending, when the meaning belongs only to the passage or when
+  the sense is no longer available. The recorded answer stays unchanged.
 - Photos, lines and ChatGPT notes keep individual rows. Archived groups
   and deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
 - **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat

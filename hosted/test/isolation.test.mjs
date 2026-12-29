@@ -225,7 +225,11 @@ test('lost lookup replies are one encounter, and lookup evidence belongs only to
   const capture = ownerId => ({ type: 'captureReading', anchor: { surface: 'read', ownerId,
     startId: 'p1', endId: 'p1', startOffset: 2, endOffset: 4, quote: '绕路' } });
   const saved = await a.act(capture(documentId));
-  assert.deepEqual(Object.values(saved.historyWords), [{ pinyin: 'rào lù', meaning: 'detour' }]);
+  const learned = [{ pinyin: 'rào lù', meaning: 'take a detour' }];
+  assert.deepEqual(Object.values(saved.historyWords), learned);
+  assert.deepEqual(Object.values((await a.state()).historyWords), learned);
+  assert.equal(a.calls('reading_lookup').length, 1);
+  assert.equal(a.calls('reader_catalog_growth').length, 1);
   const other = await b.act({ type:'importReading', url:'https://example.org/route', pastedText:'今天绕路回家。' });
   const fallback = [{ sentence: '今天绕路回家。' }];
   assert.deepEqual(Object.values((await b.act(capture(other.documentId))).historyWords), fallback);
