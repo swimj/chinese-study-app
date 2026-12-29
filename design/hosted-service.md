@@ -100,8 +100,9 @@ and previously imported notes remain.
 
 ## Ownership and delivery
 
-Web accepts two connection operations. Each requires its own bearer token
-and an exact POST path without a query. Browser sign-in cannot authorize either.
+Web chooses a connection's required permission by exact method and path.
+Each client needs its own bearer token. Browser sign-in cannot authorize
+these routes. Two connections submit work to the worker.
 
 | Client | Operation | Path | Origin | JSON limit |
 | --- | --- | --- | --- | --- |
@@ -114,12 +115,33 @@ ordinary pages out. Clients outside Chrome can forge the origin, so the
 token authenticates every import. The [extension](../extension/journal.js)
 omits cookies and refuses redirects.
 
+[Shape Manipulator](../hosted/RUNBOOK.md#collect-developer-notes-on-the-mini)
+uses `sm_operator` without an Origin header. [Web](../hosted/web.ts) rechecks
+the connection, enabled account and operator role in each scoped transaction.
+The [collection](../hosted/storage/reports.ts) runs entirely in web.
+
+* `GET /sm/reports` returns up to 20 pending entries in save-time order,
+  breaking ties by original number. Each page fits in 1 MiB of UTF-8 JSON.
+  The 256 KiB body budget covers the full editor text and context. Oversized
+  legacy text travels as a separate file. Missing screenshots are noted in
+  the body. A file GET requires the same permission and a pending note in
+  that journal. The URL identifies the report, keeping image hashes private.
+* `POST /sm/reports/confirm` accepts a JSON object with an `ids` array.
+  Only matching, pending entries get a collection time. A repeat or unknown
+  ID has no effect. Web returns 204 after commit. No read advances a cursor.
+* The [migration](../hosted/storage/migrations/006_dev_reports.sql) derives
+  repeatable IDs for existing notes and assigns a fresh UUID on insert.
+  The worker preserves these fields and collection times. A replay can
+  fill a missing browser screenshot on a surviving row. The report keeps
+  the availability recorded when the note was saved. Web runs retention
+  independently under the same learner lock used for saves.
+
 The [operator](../hosted/operator.ts) issues 32 random bytes per connection.
 Only the SHA-256 digest reaches PostgreSQL. The
 [resolver](../hosted/storage/migrations/005_connections.sql) matches the
 digest and the operation selected by web to one enabled learner. Web cannot
 list the connections. A per-process budget limits failed lookups to a burst
-of 30, replenishing one per second. Only connection intake shares that limit.
+of 30, replenishing one per second. All connection routes share that limit.
 
 1. For browser requests web verifies a short-lived Clerk token and resolves an
    existing issuer and subject binding. It checks the session, access

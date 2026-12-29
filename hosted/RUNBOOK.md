@@ -192,6 +192,85 @@ Use the Journal's Sign out button for a shared browser. Revoking in Clerk
 alone may leave an issued token valid until expiry. Disable the Journal
 binding to cut access immediately.
 
+## Collect developer notes on the Mini
+
+The operator can send their own notes to the Shape Manipulator Inbox.
+Treat the text, screen context and screenshots as private, untrusted
+evidence. The hosted editor waits for the server receipt. If saving fails,
+retry in the editor. The [local pull script](../RUNBOOK.md#send-observations-to-the-chief-for-review)
+cannot sign in here.
+
+**Prepare.** [Save and check a backup before updating](UPDATE.md#after-a-merge).
+The additive `006_dev_reports` migration preserves existing notes, images
+and connections. Every existing note starts uncollected. Leave collection
+off until switchover is complete. From the matching checkout on the Mini,
+open the [private operator tunnel](#create-or-suspend-an-account) and set
+`DEST` to the verified operator journal UUID.
+
+**Switch over once.** Stop any overlapping sender. For imported notes,
+check the last original number already delivered to the Inbox. Only use a
+number if **everything through it** was delivered. Skip this step when
+unsure or when all notes should be offered. For example, to exclude
+notes 1 through 42, preview first, check the journal and count, then apply.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts collect-through "$DEST" 42
+node --env-file=/etc/journal/migrator.env hosted/operator.ts collect-through "$DEST" 42 --apply
+```
+
+This starts retention for those notes. Repeating the command leaves their
+collection times unchanged. It sets no cutoff for future saves.
+
+**Issue a token.** For a first credential in the `csa` instance, run
+
+```sh
+tokens="$HOME/.shape-manipulator/csa/diagnostic-tokens.toml"
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection create "$DEST" sm_operator "$tokens"
+```
+
+Keep the printed connection ID. The command writes the `journal_operator`
+credential directly to a **new**, owner-only file (0600). It never prints
+the secret or overwrites a file. Use a private directory outside Git.
+If the file exists, use a new path such as `"$tokens.new"` and transfer
+just that key with a private editor. Preserve other keys, keep mode 0600
+and remove the temporary copy. Keep secrets out of commands, logs and chat.
+Close the tunnel.
+
+**Connect the collector.** Follow the [sm collection setup](https://github.com/swimj/shape-manipulator/blob/main/docs/collections.md#connect-the-project).
+Use a permanent name such as `dev-notes`, kind `collection` and credential
+`journal_operator`. Use the exact approved HTTPS Journal origin for both
+`read` (`/sm/reports`) and `confirm` (`/sm/reports/confirm`). Enable the
+name only after checking the declaration and the private origin approval.
+Issuing a token alone starts no deliveries. A manual collection can file
+and confirm real notes.
+
+**Replace or revoke.** List the operator's connections. Set `CONNECTION`
+to the old `sm_operator` ID. If it might have leaked, revoke it immediately.
+For routine rotation, issue a replacement in a new file, install it,
+check the next collection, then revoke the old ID. Use the private tunnel
+for each database command and close it afterwards.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection list "$DEST"
+node --env-file=/etc/journal/migrator.env hosted/operator.ts connection revoke "$DEST" "$CONNECTION"
+```
+
+Revocation, disabling the account or removing operator access stops
+collection. To retire it, also disable the collection in sm and remove the
+credential there. ChatGPT and Chrome use separate connections.
+
+**Retries and cleanup.** A read leaves the queue untouched. Confirm only
+the IDs saved with their files. Repeating a confirmation is safe. Web
+checks at startup and hourly for notes collected at least 30 days ago,
+even with the worker asleep. It removes only their developer screenshots
+that no remaining note uses. A fresh upload protects matching notes and
+bytes for a day. Cleanup leaves backups and Inbox copies alone.
+
+After a restore, check for revocations and switchover marks made after
+the backup before reconnecting. Revoke any superseded tokens again.
+Previously pending notes return under the same IDs, even when migrating
+a pre-006 backup. Keep the collection name so sm recognizes repeats.
+
 ## Connect Chrome
 
 Use the root of the matching checkout and the

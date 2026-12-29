@@ -9,8 +9,10 @@ import { journalResponse, jsonBodyLimit, jsonTooLarge } from '../src/server/http
 import type { PoolClient } from 'pg';
 import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../src/reading/extension-import.ts';
 import { learningMomentPath, learningMomentRequest } from '../src/tutor/external-learning-moment.ts';
-import { authenticate, authenticateConnection, InvalidToken } from './auth.ts';
+import { authenticate, authenticateConnection, connectionBearer, InvalidToken } from './auth.ts';
 import { browserConfig, start, webAddress } from './config.ts';
+import { operatorConnection } from './storage/connections.ts';
+import { confirmation, confirmationBytes, confirmReports, reportFile, reportRoute, reports } from './storage/reports.ts';
 import { requireSession, signOut } from './storage/sessions.ts';
 import { AccessDenied, scoped, type RequestScope } from './storage/transaction.ts';
 
@@ -128,8 +130,7 @@ async function readBody(req: IncomingMessage, limit: number) {
   return Buffer.concat(chunks, size);
 }
 
-// Only these exact POSTs bypass the browser origin check. The server
-// selects the required grant. Neither route accepts a browser session.
+// The server selects the grant for each exact intake POST.
 function connectionOperation(req: IncomingMessage) {
   if (req.method !== 'POST') return;
   if (req.url === learningMomentPath && req.headers.origin === undefined) return 'save_learning_moment';
@@ -152,25 +153,45 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.end(data);
   };
   const url = req.url ?? '', path = url.split('?')[0];
-  const intake = connectionOperation(req);
+  const report = reportRoute(req.method, url);
+  if (report && req.headers.origin !== undefined) return send(403);
+  const operation = report ? operatorConnection : connectionOperation(req);
   const probe = address.host === '::' && req.method === 'GET' && url === '/health' &&
     req.headers.host === 'healthcheck.railway.app';
   if (req.headersDistinct.host?.length !== 1 ||
       (!probe && req.headers.host !== new URL(config.origin).host) ||
-      (!intake && (req.method === 'POST' || req.headers.origin !== undefined) && req.headers.origin !== config.origin)) return send(403);
+      (!operation && (req.method === 'POST' || req.headers.origin !== undefined) && req.headers.origin !== config.origin)) return send(403);
   const length = Number(req.headers['content-length'] ?? 0);
-  if (intake) {
+  if (operation) {
     // No browser fallback and no caller-selected headers, query or scope.
     try {
-      const access = await authenticateConnection(pool, intake, req.headersDistinct.authorization);
+      const access = await authenticateConnection(pool, operation, req.headersDistinct.authorization);
       if (['x-journal-session', 'x-journal-view', 'x-learner-id', 'x-journal-learner'].some(name => name in req.headers))
         return send(400);
+      if (report && report.kind !== 'confirm') {
+        if (req.headers['transfer-encoding'] || length > 0) return send(400);
+        const file = await scoped(pool, access.scope, async (db, id) => {
+          await access.check(db);
+          if (report.kind === 'read') return { body: await reports(db, id), type: 'application/json; charset=utf-8' };
+          return reportFile(db, id, report.id, report.extension);
+        });
+        return file ? send(200, file.body, file.type) : send(404);
+      }
       if (req.headersDistinct['content-type']?.length !== 1 ||
           req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415);
-      const article = intake === 'import_article';
-      const limit = article ? jsonBodyLimit : 64 * 1024;
+      const article = operation === 'import_article';
+      const limit = report ? confirmationBytes : article ? jsonBodyLimit : 64 * 1024;
       const payload = length > limit ? undefined : await readBody(req, limit);
       if (!payload) return article ? send(413, JSON.stringify({ error: jsonTooLarge }), 'application/json') : send(413);
+      if (report) {
+        const input = confirmation.safeParse(parseJson(payload));
+        if (!input.success) return send(400);
+        await scoped(pool, access.scope, async db => {
+          await access.check(db);
+          await confirmReports(db, input.data.ids);
+        });
+        return send(204);
+      }
       const input = (article ? extensionImport : learningMomentRequest).safeParse(parseJson(payload));
       if (!input.success) return send(400);
       return await enqueue(req, res, access, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify(input.data)));
@@ -179,6 +200,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       throw error;
     }
   }
+  if (connectionBearer(req.headersDistinct.authorization)) return send(401);
   if (length > jsonBodyLimit) return send(413);
   if ((req.method !== 'POST' || path === '/api/sign-out') &&
       (req.headers['transfer-encoding'] || length > 0)) return send(400);
@@ -285,6 +307,13 @@ server.on('connection', socket => {
 });
 server.on('request', req => awaitingRequest.delete(req.socket));
 
+// Retention runs independently of collection traffic and worker wakeups.
+async function expireReports() {
+  try { await pool.query('select journal.expire_reports()'); }
+  catch { console.warn('Developer note cleanup failed. Will retry in one hour.'); }
+}
+void expireReports();
+setInterval(expireReports, 60 * 60 * 1000).unref();
 server.listen(address, () => { console.log('Journal web ready'); process.send?.({ type: 'listening' }); });
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   server.close(async () => { listener.release(true); await pool.end(); });
