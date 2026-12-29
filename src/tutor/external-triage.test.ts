@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { activeWithdrawals, isAdmission, type AdmissionBody } from '../intake/admission.ts';
-import { admittedOf } from '../../journal.ts';
+import { admittedOf } from '../journal.ts';
 import { catalogue, demoTutor } from '../practice/practice.ts';
 import { eventById, events, judgments, targetByForm, targets, upsertTarget } from '../storage/record.ts';
 import { signalsFrom } from '../practice/priority.ts';

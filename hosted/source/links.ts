@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { readingNotes, resolveAnchor } from '../../src/reading/annotations.ts';
-import type { State, TutorDelivery } from '../../journal.ts';
+import type { State, TutorDelivery } from '../../src/journal.ts';
 import { resolveLookupRange } from '../../src/reading/reader-lookup-input.ts';
 import { documentsFor, resolveReadingReference } from '../../src/reading/reading.ts';
 import type { RecordedEvent } from '../../src/storage/record.ts';

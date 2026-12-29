@@ -322,11 +322,11 @@ socket checks.
   too. Saving a word does not guarantee an immediate exercise. If Practice
   says **No practice ready yet**, ask Tutor directly, for example “Please
   queue typed recall for 迫不及待 in Practice.” A practice request
-  [starts selection](../journal.ts) without waiting for the
+  [starts selection](../src/journal.ts) without waiting for the
   [quiet period](../src/practice/curation-worker.ts). Once preparation finishes, choose
   **Check again**. Check provider usage and the account’s Model activity
   where available. Verify card preparation and grading separately. An
-  [accepted typed answer](../journal.ts) earns immediate rule credit.
+  [accepted typed answer](../src/journal.ts) earns immediate rule credit.
   To exercise model feedback on a synthetic card, submit a plausible
   alternative outside the accepted forms and check the recorded grade
   source and feedback call. Background comparisons can run independently.

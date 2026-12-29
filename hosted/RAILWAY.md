@@ -245,7 +245,7 @@ same digest and can finish work.
 
 1. On Home choose **A word**, enter 散场 and choose **Save word**. Try
    透透气 on the other device. For the second account use 图书馆 and 值得.
-   Stick to the [scripted examples](../word-intake-demo.ts). An “outside
+   Stick to the [scripted examples](../src/tools/word-intake-demo.ts). An “outside
    the offline examples” message means the word did not save.
 2. Use **Photo or screenshot** and **Just keep it** with a different
    nonpersonal image on each device. Reload, browse Scrapbook and reopen

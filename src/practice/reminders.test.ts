@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import { seedFinishedSession } from '../../test/queued.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { catalogue, demoTutor, practiceHistoryByForm } from './practice.ts';

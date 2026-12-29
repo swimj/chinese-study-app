@@ -1,5 +1,5 @@
 import { catalogReading } from '../practice/practice-reading.ts';
-import { demoPracticeLookup } from '../../demo-practice-lookup.ts';
+import { demoPracticeLookup } from '../tools/demo-practice-lookup.ts';
 import { activityStep } from '../activity/activity.ts';
 import { prepareProviderCall } from '../server/provider-dispatch.ts';
 import { createHash } from 'node:crypto';

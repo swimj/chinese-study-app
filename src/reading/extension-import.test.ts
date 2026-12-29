@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 
 const page = {
   sourceUrl: 'https://example.org/river#start', title: '河边',

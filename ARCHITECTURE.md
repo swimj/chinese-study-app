@@ -28,7 +28,7 @@ The [situation registry](src/tutor/situations/index.ts) defines each tutor task�
 
 The [hosted service](design/hosted-service.md) runs the Journal rules on a typed working set backed by its [PostgreSQL schema](hosted/storage/migrations/002_domain.sql).
 
-The following tables describe the local SQLite storage used for development and tests. `src/storage/storage.ts` selects the database path, by default `.local/fixture.sqlite`. [src/server/application.ts](src/server/application.ts) creates the model-activity store and `openJournal` reuses its SQLite connection. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](src/server/server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](src/storage/practice-storage.ts)
+The following tables describe the local SQLite storage used for development and tests. `src/storage/storage.ts` selects the database path, by default `.local/fixture.sqlite`. [src/server/application.ts](src/server/application.ts) creates the model-activity store and `openJournal` reuses its SQLite connection. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](src/server/server.ts) · [Journal reads and writes](src/journal.ts) · [Practice serialization](src/storage/practice-storage.ts)
 
 ```mermaid
 erDiagram
@@ -76,7 +76,7 @@ To follow the cost or latency of a lookup, open **Scrapbook → Developer tools 
 
 ```mermaid
 flowchart TD
-    A["src/server/server.ts or journal.ts<br/>activity.action"] --> S["src/activity/activity.ts<br/>activity_spans"]
+    A["src/server/server.ts or src/journal.ts<br/>activity.action"] --> S["src/activity/activity.ts<br/>activity_spans"]
     P["src/activity/agent-activity.ts · SDK runs and tools<br/>src/reading/reader-decision.ts / src/reading/reader-model.ts · calls"] --> S
     A --> L["activity_links<br/>job kind + reference"]
     L --> B["activity.background<br/>worker job and child spans"]
@@ -111,4 +111,4 @@ The design choice is what to group. `targets.form` identifies a spelling and a c
 
 ### When should the read-check cap reset?
 
-Daily mix limits read checks to three in the current waking-day portion of the deck. A learner who resumes a session after the 4 a.m. rollover can therefore get more than three across that session. Should the cap follow the deck for its lifetime or reset each waking day? [Daily mix selection](journal.ts) · [Deck rollover](src/practice/session.ts)
+Daily mix limits read checks to three in the current waking-day portion of the deck. A learner who resumes a session after the 4 a.m. rollover can therefore get more than three across that session. Should the cap follow the deck for its lifetime or reset each waking day? [Daily mix selection](src/journal.ts) · [Deck rollover](src/practice/session.ts)

@@ -11,7 +11,7 @@ import { pairKey } from './curation-eligibility.ts';
 import { recallIntroduction } from './curation-supply.ts';
 import { curationPool } from './curation-pool.ts';
 import { curationView, type CurationView } from './curation-view.ts';
-import { reportPath, saveReport } from '../../private-report.ts';
+import { reportPath, saveReport } from '../tools/private-report.ts';
 import { TUTOR_MODEL } from '../tutor/tutor.ts';
 
 export const version = 'curate-v18';

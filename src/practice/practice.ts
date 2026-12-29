@@ -4,11 +4,11 @@ import { demoCapture, requestsCaptureNote } from '../tutor/situations/capture.ts
 import type { NoticedCorrection, RecordedEvent } from '../storage/record.ts';
 import { choiceForms } from './contrast.ts';
 import { correctionForms } from './noticed-lessons.ts';
-import { demoIntake, demoStashGlosses, isDemoWord } from '../../word-intake-demo.ts';
-import { demoWordVariant } from '../../demo-word-variant.ts';
+import { demoIntake, demoStashGlosses, isDemoWord } from '../tools/word-intake-demo.ts';
+import { demoWordVariant } from '../tools/demo-word-variant.ts';
 import { demoContrastLesson } from '../tutor/situations/contrast-lesson.ts';
 import { demoCorrectionLesson } from '../tutor/situations/correction-lesson.ts';
-import { demoRefresh } from '../../demo-refresh.ts';
+import { demoRefresh } from '../tools/demo-refresh.ts';
 import { demoAdmission } from '../tutor/situations/admit.ts';
 import { demoChatNotice } from '../tutor/situations/chat-notice.ts';
 import { demoNotice } from '../tutor/situations/notice.ts';

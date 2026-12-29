@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { GRADUATION_VERSION } from './src/practice/lifecycle.ts';
+import { GRADUATION_VERSION } from '../practice/lifecycle.ts';
 import { priorityReport } from './priority-report.ts';
-import { addJudgment, appendEvent, createRecordTables, nextUnjudged, upsertTarget } from './src/storage/record.ts';
+import { addJudgment, appendEvent, createRecordTables, nextUnjudged, upsertTarget } from '../storage/record.ts';
 
 function reportFixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'journal-priority-'));

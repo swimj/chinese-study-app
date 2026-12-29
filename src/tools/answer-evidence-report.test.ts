@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows } from './src/activity/recall-shadow-activity.ts';
-import { addJudgment, appendEvent, createRecordTables } from './src/storage/record.ts';
+import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows } from '../activity/recall-shadow-activity.ts';
+import { addJudgment, appendEvent, createRecordTables } from '../storage/record.ts';
 
-const checkout = fileURLToPath(new URL('.', import.meta.url));
+const checkout = fileURLToPath(new URL('../../', import.meta.url));
 const run = (path: string, ...args: string[]) => execFileSync('npm', ['run', '--silent', 'journal:answer-evidence', '--', ...args], {
   cwd: checkout, encoding: 'utf8', env: { ...process.env, JOURNAL_DB: path },
 });

@@ -1,7 +1,7 @@
 // Run in a separate process to build a journal from before the pause.
 import './enable-open-writing.ts';
 import assert from 'node:assert/strict';
-import { openJournal } from '../journal.ts';
+import { openJournal } from '../src/journal.ts';
 import { demo, idle, start } from './curation.ts';
 import { scriptedQueued, seedQueued } from './queued.ts';
 

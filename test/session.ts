@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { openJournal } from '../journal.ts';
+import type { openJournal } from '../src/journal.ts';
 import { catalogue, demoFriend, demoTutor } from '../src/practice/practice.ts';
 import { newSession, type Purpose, type Session } from '../src/practice/session.ts';
 import type { TurnContext } from '../src/tutor/tutor.ts';

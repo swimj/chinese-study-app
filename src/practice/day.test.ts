@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { addDays, learnerZone, learningDay, practiceDay, serverZone } from './day.ts';
-import { actionSchema, openJournal, priorityOf, storedZone, zoneOf } from '../../journal.ts';
+import { actionSchema, openJournal, priorityOf, storedZone, zoneOf } from '../journal.ts';
 import { GRADUATION_VERSION, isDue, lifecycle, type Outcome } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { rank, type Signal } from './priority.ts';

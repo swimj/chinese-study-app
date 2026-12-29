@@ -1,4 +1,4 @@
-import type { State } from '../journal.ts';
+import type { State } from '../src/journal.ts';
 
 type Attempt = State['attempts'][number];
 export function answerParts(text: string, reading: { form: string; pinyin: string }): {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import { events, judgments, targetByForm } from '../storage/record.ts';
 import { promptVersions, validateTurn } from '../tutor/situations/index.ts';
 import { checkWriting } from '../../test/card-writing.ts';

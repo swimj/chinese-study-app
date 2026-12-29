@@ -7,28 +7,28 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
-import { createActivity } from './src/activity/activity.ts';
-import { CHAT_QUIET_MS } from './src/tutor/chat-notices.ts';
-import { idle } from './test/curation.ts';
-import { saveAttachment, saveJpeg } from './src/storage/attachments.ts';
-import { devNotes } from './src/server/dev-notes.ts';
-import { buildFixture } from './fixture.ts';
-import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './src/practice/practice.ts';
-import { openReaderCatalog } from './src/reading/reader-catalog.ts';
-import { openLanguageRelease } from './src/reading/reader-language-release.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
-import { appendEvent } from './src/storage/record.ts';
-import type { TurnContext } from './src/tutor/tutor.ts';
-import { seal, sha256 } from './hosted/source/manifest.ts';
-import { inventory, readSource } from './hosted/source/reader.ts';
-import { classification } from './hosted/source/tables.ts';
+import { createActivity } from '../../src/activity/activity.ts';
+import { CHAT_QUIET_MS } from '../../src/tutor/chat-notices.ts';
+import { idle } from '../../test/curation.ts';
+import { saveAttachment, saveJpeg } from '../../src/storage/attachments.ts';
+import { devNotes } from '../../src/server/dev-notes.ts';
+import { buildFixture } from '../../src/tools/fixture.ts';
+import { openJournal } from '../../src/journal.ts';
+import { demoFriend, demoTutor } from '../../src/practice/practice.ts';
+import { openReaderCatalog } from '../../src/reading/reader-catalog.ts';
+import { openLanguageRelease } from '../../src/reading/reader-language-release.ts';
+import { readerLedger } from '../../src/reading/reader-ledger.ts';
+import { appendEvent } from '../../src/storage/record.ts';
+import type { TurnContext } from '../../src/tutor/tutor.ts';
+import { seal, sha256 } from './manifest.ts';
+import { inventory, readSource } from './reader.ts';
+import { classification } from './tables.ts';
 
 const demo = { mode: 'demo' as const, tutor: async (ctx: TurnContext) => demoTutor(ctx),
   friend: async (ctx: TurnContext) => demoFriend(ctx) };
 const info = { revision: 'b'.repeat(40), timeZone: 'America/New_York', release: openLanguageRelease('seed').identity };
 const secret = 'PRIVATE_SYNTHETIC_不要打印';
-const image = readFileSync(new URL('./test/river-postcard.jpg', import.meta.url));
+const image = readFileSync(new URL('../../test/river-postcard.jpg', import.meta.url));
 function fixture(t: TestContext) {
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'journal-source-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -47,7 +47,7 @@ function hashes(dir: string) {
 
 function command(args: string[], env = {}) {
   const result = spawnSync(process.execPath, ['hosted/source/cli.ts', ...args], {
-    cwd: import.meta.dirname, encoding: 'utf8', timeout: 10_000, env: { ...process.env, ...env },
+    cwd: join(import.meta.dirname, '../..'), encoding: 'utf8', timeout: 10_000, env: { ...process.env, ...env },
   });
   assert.doesNotMatch(result.stderr + result.stdout, new RegExp(secret));
   return result;
@@ -384,8 +384,8 @@ test('size report counts stored bytes once, dates linked records and prints no p
   const sealed = f.seal();
   const original = hashes(f.dir);
   function report() {
-    const result = spawnSync(process.execPath, ['journal-size.ts', f.copy, f.manifest], {
-      cwd: import.meta.dirname, encoding: 'utf8', timeout: 10_000,
+    const result = spawnSync(process.execPath, ['src/tools/journal-size.ts', f.copy, f.manifest], {
+      cwd: join(import.meta.dirname, '../..'), encoding: 'utf8', timeout: 10_000,
     });
     for (const value of [secret, attachmentId, f.copy]) assert.ok(!(result.stdout + result.stderr).includes(value));
     return result;

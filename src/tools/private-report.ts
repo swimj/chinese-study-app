@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, type Stats } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { livePath } from './src/storage/storage.ts';
+import { livePath } from '../storage/storage.ts';
 
 function isLive(file: Stats) {
   // A profile override must not make the normal live journal a valid input.

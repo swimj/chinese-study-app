@@ -39,7 +39,8 @@ Use browser tests only for browser behavior or wiring you can't verify another w
   [src/tutor/situations/](src/tutor/situations/) defines tutor tasks.
 - [src/storage/](src/storage/) holds the learning record, SQLite, backups, attachments and their tests.
 - [src/server/](src/server/) holds the local server, startup, access checks, shared HTTP code and their tests.
-- The root holds the journal, commands, reports, demo data and remaining Node tests.
+- [src/tools/](src/tools/) holds commands, reports, demo data and their tests.
+- [src/journal.ts](src/journal.ts) holds the journal. The root holds configuration and guides.
   [ARCHITECTURE.md](ARCHITECTURE.md) traces lookups, tutor turns and practice.
 - [public/](public/) holds the browser UI. [extension/](extension/) imports readings from Chrome.
 - [language-assets/](language-assets/) supplies the lexicon and word catalog.

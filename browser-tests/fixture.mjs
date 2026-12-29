@@ -2,15 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { demoCuration } from '../demo-curation.ts';
-import { openJournal } from '../journal.ts';
+import { demoCuration } from '../src/tools/demo-curation.ts';
+import { openJournal } from '../src/journal.ts';
 import { demoFriend, demoTutor } from '../src/practice/practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
 import { upsertTarget } from '../src/storage/record.ts';
 import { scriptedQueued, seedCatalogue, seedQueued } from '../test/queued.ts';
 import { createActivity } from '../src/activity/activity.ts';
 import { preparePair, reviewWriter } from '../test/preparation-run.ts';
-import { buildFixture } from '../fixture.ts';
+import { buildFixture } from '../src/tools/fixture.ts';
 
 const demo = { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => demoTutor(ctx) };
 

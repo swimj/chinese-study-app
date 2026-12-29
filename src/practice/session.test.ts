@@ -7,10 +7,10 @@ import test from 'node:test';
 import { scriptedQueued, seedCatalogue, seedFinishedSession, seedQueued } from '../../test/queued.ts';
 import { collectCuration } from './curation-pool.ts';
 import { curationView } from './curation-view.ts';
-import { demoCuration } from '../../demo-curation.ts';
-import { buildFixture } from '../../fixture.ts';
-import { importHosted, type HostedExport } from '../../hosted-import.ts';
-import { openJournal, readJournal, type QueuedCard } from '../../journal.ts';
+import { demoCuration } from '../tools/demo-curation.ts';
+import { buildFixture } from '../tools/fixture.ts';
+import { importHosted, type HostedExport } from '../tools/hosted-import.ts';
+import { openJournal, readJournal, type QueuedCard } from '../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { appendEvent, eventById, events, judgments, skippedPracticeForms, upsertTarget } from '../storage/record.ts';
 import {

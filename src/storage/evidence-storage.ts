@@ -3,7 +3,7 @@
 // caller's transaction and leave eligibility and scheduling to the caller.
 import { isUnit, type Store, type Records } from './unit.ts';
 import type { AdmissionBody } from '../intake/admission.ts';
-import type { State } from '../../journal.ts';
+import type { State } from '../journal.ts';
 import type { EventKind, HostedSummary, JudgmentRecord, NewEvent, NoticedCorrection, RecordedEvent, Target,
   TargetKind, TargetOrigin } from './record.ts';
 

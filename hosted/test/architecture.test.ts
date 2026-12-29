@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 test('shared learning workflows depend on repository operations, never database drivers or raw statements', () => {
   for (const file of [
-    'journal',
+    'src/journal',
     'src/storage/record',
     'src/practice/teaching-events',
     'src/practice/read-checks',

@@ -1,4 +1,4 @@
-import { initial, type State } from '../../journal.ts';
+import { initial, type State } from '../../src/journal.ts';
 import { discardOldPictures } from '../../src/storage/legacy-pictures.ts';
 import { Unit, type Records } from '../../src/storage/unit.ts';
 import { evidence } from './relations.ts';

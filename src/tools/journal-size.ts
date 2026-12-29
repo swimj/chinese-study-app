@@ -1,8 +1,8 @@
 // Offline only. Read the sealed bytes on a disposable duplicate, never via openJournal.
-import type { State } from './journal.ts';
-import { parts, verifiedFiles } from './hosted/source/manifest.ts';
-import { readDatabase } from './hosted/source/sqlite.ts';
-import { readTables, tables } from './hosted/source/tables.ts';
+import type { State } from '../journal.ts';
+import { parts, verifiedFiles } from '../../hosted/source/manifest.ts';
+import { readDatabase } from '../../hosted/source/sqlite.ts';
+import { readTables, tables } from '../../hosted/source/tables.ts';
 
 function counts() {
   return { count: 0, bytes: 0, recentCount: 0, recentBytes: 0, undatedCount: 0, undatedBytes: 0 };

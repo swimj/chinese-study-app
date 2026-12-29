@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { activityStep, createActivity } from './activity.ts';
 import { devNotes } from '../server/dev-notes.ts';
-import { initial } from '../../journal.ts';
+import { initial } from '../journal.ts';
 import { beginRecallShadow, finishRecallShadowCall, recallShadowTrace } from './recall-shadow-activity.ts';
 import { Unit } from '../storage/unit.ts';
 

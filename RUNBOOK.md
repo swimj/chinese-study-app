@@ -174,7 +174,7 @@ anchor remain unknown. Unreferenced images remain in the set. Broken required
 links block import. Exclusions identify recovery-only and operational state,
 plus [counts of retired picture records](hosted/IMPORT.md#what-the-inventory-covers).
 
-Run `node --test journal-source.test.ts` for synthetic rehearsals. The command
+Run `node --test hosted/source/journal-source.test.ts` for synthetic rehearsals. The command
 starts no server, job or model and makes no PostgreSQL connection.
 
 ## Collect developer notes
@@ -202,7 +202,7 @@ Run the pull manually where `sm` is installed and the `csa` instance is configur
 
 From the repository root on the Mini, use the exact base URL of the local
 server with developer mode enabled. The example uses port 4317.
-For the default fixture substitute port 4320. The [pull script](pull-dev-notes.ts)
+For the default fixture substitute port 4320. The [pull script](src/tools/pull-dev-notes.ts)
 can’t authenticate to the hosted Journal. Starting a local server won’t
 retrieve hosted notes.
 
@@ -557,11 +557,11 @@ then **Wrap up** while the explanation is on screen. Answer the recall with
 **分心**. In a private terminal, run the following read-only reports.
 
 ```sh
-node journal-cli.ts trace --session latest
-node journal-cli.ts trace --pass latest
-node journal-cli.ts trace --form 分心
-node journal-cli.ts trace --target 分心
-node journal-cli.ts trace --session latest --json
+node src/tools/journal-cli.ts trace --session latest
+node src/tools/journal-cli.ts trace --pass latest
+node src/tools/journal-cli.ts trace --form 分心
+node src/tools/journal-cli.ts trace --target 分心
+node src/tools/journal-cli.ts trace --session latest --json
 ```
 
 - `--pass latest` shows supply, daily average, vacancies and counts kept,
@@ -670,7 +670,7 @@ report at that path with a mode `0600` file. Choose separate paths to compare
 passes. An invalid or incomplete result leaves the previous file intact.
 There is no apply mode, journal write or Model activity entry.
 
-Open a saved preview with `node journal-cli.ts trace --report FILE`. Add
+Open a saved preview with `node src/tools/journal-cli.ts trace --report FILE`. Add
 `--json` for the complete record. This reads versions 1–5 without contacting
 the model or opening the journal. Version 5 limits `input` to open subjects
 and requests and keeps eligibility reasons in `snapshot`. Version 4 includes
@@ -1018,10 +1018,10 @@ gloss, schedule, production-recall counts and latest wrong answers. The retired 
 answers are mostly single-word recall. The tutor can weigh them alongside
 journal encounters. Raw attempts stay in the retired app’s database.
 
-1. To export from a preserved study database, use the [read-only exporter](hosted-export.cjs)
+1. To export from a preserved study database, use the [read-only exporter](src/tools/hosted-export.cjs)
    on a private machine. Set `EXPORT_DB` to the database path and `EXPORT_LEARNER`
    to the learner ID (defaults to the dogfood learner). From the Journal directory run
-   `mkdir -p .local && node hosted-export.cjs > .local/hosted-export.json`.
+   `mkdir -p .local && node src/tools/hosted-export.cjs > .local/hosted-export.json`.
 
 2. Import into a private copy with `npm run journal:import-hosted -- .local/hosted-export.json --copy`,
    then `npm run journal:priority -- --copy` to inspect the target evidence. Importing again

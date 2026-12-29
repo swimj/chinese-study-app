@@ -4,20 +4,20 @@ The same sentence can become a Talk turn, a question for the journal tutor, or m
 
 ## Home, Talk and the tutor
 
-**New chat** opens a Talk thread in the bottom bar. **Tutor** opens the journal-wide tutor conversation. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../journal.ts)
+**New chat** opens a Talk thread in the bottom bar. **Tutor** opens the journal-wide tutor conversation. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../src/journal.ts)
 
 ```mermaid
 flowchart TD
     Q["public/chat-rail.js · New chat<br/>POST /api/action · newThread"] --> T["journal.body.threads"]
     K["Talk or quick chat<br/>POST /api/action · chat"] --> F["src/tutor/tutor.ts · friendTurn"] --> T
-    T -->|reflect on new turns| O["journal.ts · reflect<br/>observation in journal.body.tutor"]
+    T -->|reflect on new turns| O["src/journal.ts · reflect<br/>observation in journal.body.tutor"]
 ```
 
-A quick thread has a `quickChatAt` timestamp. Its first message gives it a title. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open in Talk** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window keeps conversations with learner messages in Talk. Empty threads are removed. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../journal.ts)
+A quick thread has a `quickChatAt` timestamp. Its first message gives it a title. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open in Talk** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window keeps conversations with learner messages in Talk. Empty threads are removed. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../src/journal.ts)
 
 ```mermaid
 flowchart TD
-    H["public/capture.js<br/>POST /api/action · capture"] -->|guided or free| C["journal.ts · handleHomeCapture"]
+    H["public/capture.js<br/>POST /api/action · capture"] -->|guided or free| C["src/journal.ts · handleHomeCapture"]
     H -->|free input with a bare URL| I["Reading importer"]
     H -->|Just keep it| S["Scrapbook note"]
     C -->|word| W["src/intake/word-intake.ts<br/>journal.body.wordIntakes"]
@@ -54,12 +54,12 @@ Each [situation](../../src/tutor/situations/index.ts) defines one tutor task. It
 
 ```mermaid
 flowchart TD
-    C["journal.ts · consult<br/>turn context and trigger"] --> B["Backend.tutor"]
+    C["src/journal.ts · consult<br/>turn context and trigger"] --> B["Backend.tutor"]
     B -->|live| L["src/tutor/tutor.ts · tutorTurn / runSituation<br/>src/tutor/situations/index.ts · situationFor"]
     B -->|demo| D["src/practice/practice.ts · demoTutor"]
     L --> V["src/tutor/situations/index.ts · validateTurn"]
     D --> V
-    V --> O["journal.ts<br/>apply validated reply, evidence or action"]
+    V --> O["src/journal.ts<br/>apply validated reply, evidence or action"]
 ```
 
 The [live runner](../../src/tutor/tutor.ts) uses the Agents SDK. Most situations default to `gpt-6.2-sol`. Vocabulary, correction and contrast lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`.
@@ -78,21 +78,21 @@ For a single character, the check requires a tone mark or number. “You” pass
 
 The browser keeps a disclosure open or closed with the draft. The pending submission and the final attempt keep `translationOpened` if reported, including when the learner closed it again. Absence means unknown. The flag stays out of model inputs. Both graders see the hint and sentence, plus the translation only when the learner saw it before submission. The completed card keeps all three fields for review. Older single strings and English-only cues still display as stored. Only the [comparison adapter](../../src/practice/practice-recall-shadow.ts) needs to split old bilingual prompts.
 
-A typed recall starts with a local comparison against the reference and accepted forms after normalization. A likely typo can trigger one pause so the learner can edit or submit anyway. A match can be graded immediately. For an unlisted answer, the journal durably records the pending submission before it asks the feedback tutor whether the wording sounds natural and meets the visible cue. The model work runs outside the write transaction. [Answer handling](../../journal.ts) · [Typo pause](../../src/practice/recall-typo.ts) · [Feedback contract](../../src/tutor/situations/feedback.ts)
+A typed recall starts with a local comparison against the reference and accepted forms after normalization. A likely typo can trigger one pause so the learner can edit or submit anyway. A match can be graded immediately. For an unlisted answer, the journal durably records the pending submission before it asks the feedback tutor whether the wording sounds natural and meets the visible cue. The model work runs outside the write transaction. [Answer handling](../../src/journal.ts) · [Typo pause](../../src/practice/recall-typo.ts) · [Feedback contract](../../src/tutor/situations/feedback.ts)
 
 ```mermaid
 flowchart TD
-    A["POST /api/action · answer<br/>journal.ts"] -->|listed match| G["Rule grade"]
+    A["POST /api/action · answer<br/>src/journal.ts"] -->|listed match| G["Rule grade"]
     A -->|unlisted submission| P["practice_state.practice.pendingRecall"]
     P --> T["src/tutor/situations/feedback.ts<br/>grade and explain the unlisted answer"]
-    G --> W["journal.ts · recordAttempt<br/>practice_attempts + events + judgments"]
+    G --> W["src/journal.ts · recordAttempt<br/>practice_attempts + events + judgments"]
     T -->|tutor verdict or rule fallback| W
-    W -->|events and judgments| R["answer-evidence-report.ts<br/>join on answer event ID"]
+    W -->|events and judgments| R["src/tools/answer-evidence-report.ts<br/>join on answer event ID"]
     W -->|eligible rule nonmatch| S["src/practice/practice-recall-shadow.ts<br/>activity_recall_shadows"]
     S --> R
 ```
 
-A validated `valid_alternative` earns credit. An `ambiguous_cue` records both readings of the cue. Ambiguity alone leaves the grade incorrect. The journal records a miss when neither interpretation applies. If feedback is unavailable, the journal records an incorrect grade with source `rule_fallback`. The answer event and attempt preserve the submission, cue, reference and grade source. Linked judgments carry bounded target grades and, when applicable, evidence for an alternative, an ambiguous cue, or a retry decision. The decision to keep, release or replace a retry affects the next exercise. The original grade remains on record. [Grading and evidence writes](../../journal.ts) · [Answer-evidence report](../../answer-evidence-report.ts)
+A validated `valid_alternative` earns credit. An `ambiguous_cue` records both readings of the cue. Ambiguity alone leaves the grade incorrect. The journal records a miss when neither interpretation applies. If feedback is unavailable, the journal records an incorrect grade with source `rule_fallback`. The answer event and attempt preserve the submission, cue, reference and grade source. Linked judgments carry bounded target grades and, when applicable, evidence for an alternative, an ambiguous cue, or a retry decision. The decision to keep, release or replace a retry affects the next exercise. The original grade remains on record. [Grading and evidence writes](../../src/journal.ts) · [Answer-evidence report](../../src/tools/answer-evidence-report.ts)
 
 For a small slip outside the [recall target](../../MODEL.md#typed-recall-and-choice), the tutor copies the submission unchanged into `valid_alternative.answer` and puts the brief fix in `reply`. Exact echo validation still applies. The [notice queue](../../src/storage/record.ts) excludes typed recall. If given exercise feedback directly, the [language notice](../../src/tutor/situations/notice.ts) treats a forgiven typing slip as insufficient evidence for a need, flawed use or confusion. The [synthetic comparison](../../docs/evaluation/trials/2026-12-19-recall-slips/README.md) exercises both prompts.
 
@@ -104,12 +104,12 @@ An ordinary [ask](../../src/tutor/situations/ask.ts) uses `ask-v8`. It can retur
 
 For “Is there already one?”, the [runner](../../src/tutor/tutor.ts) offers `lookup_practice` alongside journal recall. Only the tool reads waiting cues (including older pending cards and ready curated openings), remaining session cues and requests still awaiting preparation. Its result distinguishes those states without sending grades or reference answers. See the [synthetic trial](../../docs/evaluation/trials/2026-12-19-practice-requests/README.md).
 
-When a direct Tutor reply agrees to stash a word, save a note or record a practice request, the journal saves that promise before attempting the effect. The journal commits the dialogue, the `ask` event, the action fingerprint in `receipts` and the validated decision in `tutor_action_confirmations` together. The confirmation row shares the receipt's ID. “Pending” here means the journal owes delivery of its own decision. [Action schema](../../src/tutor/situations/core.ts) · [Delivery implementation](../../journal.ts)
+When a direct Tutor reply agrees to stash a word, save a note or record a practice request, the journal saves that promise before attempting the effect. The journal commits the dialogue, the `ask` event, the action fingerprint in `receipts` and the validated decision in `tutor_action_confirmations` together. The confirmation row shares the receipt's ID. “Pending” here means the journal owes delivery of its own decision. [Action schema](../../src/tutor/situations/core.ts) · [Delivery implementation](../../src/journal.ts)
 
 ```mermaid
 sequenceDiagram
     participant H as POST /api/action (tutor)
-    participant J as journal.ts
+    participant J as src/journal.ts
     participant DB as SQLite
     H->>J: Direct tutor turn
     J->>DB: Commit dialogue, receipts and events<br/>with pending tutor_action_confirmations
@@ -135,8 +135,8 @@ flowchart TD
     T -->|HTTPS| S["hosted/web.ts · verify connection"]
     S --> Q["Durable request for one learner"]
     Q -->|Worker| H
-    H --> N["journal.ts · externalLearningMoment<br/>journal.body.saved + events + receipts"]
-    N --> W["journal.ts · triageExternalNotes<br/>src/tutor/situations/external-triage.ts"]
+    H --> N["src/journal.ts · externalLearningMoment<br/>journal.body.saved + events + receipts"]
+    N --> W["src/journal.ts · triageExternalNotes<br/>src/tutor/situations/external-triage.ts"]
     W --> R["src/tutor/external-triage.ts · routeExternalMoment<br/>words, corrections or open-writing material"]
 ```
 

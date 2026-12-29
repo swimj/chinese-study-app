@@ -13,7 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import type { learningMomentSchema } from '../tutor/external-learning-moment.ts';
-import type { openJournal } from '../../journal.ts';
+import type { openJournal } from '../journal.ts';
 import { maxAttachmentBytes } from '../storage/attachments.ts';
 import { seedCatalogue } from '../../test/queued.ts';
 import { writeReleaseFixture } from '../../test/reader-release-fixture.ts';
@@ -30,7 +30,7 @@ before(() => {
   app = join(root, 'checkout');
   // A disposable primary checkout exercises the real live-profile startup guard.
   // Copy only app inputs. The repository root can also hold private data.
-  const inputs = ['*.ts', 'src/**/*.ts', 'package.json', 'src/server/start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
+  const inputs = ['src/**/*.ts', 'package.json', 'src/server/start-tutor-tunnel.zsh', 'public/*.{html,css,js}',
     'lookup-experiment/*.ts', 'lookup-experiment/*.sample.*'];
   for (const file of globSync(inputs, { cwd: checkout })) cpSync(join(checkout, file), join(app, file));
   writeReleaseFixture(join(app, 'language-assets'));

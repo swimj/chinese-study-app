@@ -1,27 +1,26 @@
 // Revisit earlier admissions and reading encounters with the current judge.
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, realpathSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   activeWithdrawals, admitted, admissionSource, EXPLICIT_SOURCE, isAdmission, legacyAdmissionEvent, legacySaves, withEncounterEvidence,
   type AdmissionBody, type AdmissionInput,
-} from './src/intake/admission.ts';
-import { hasPracticeSlice, invalidatePractice } from './src/storage/practice-storage.ts';
-import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
+} from '../intake/admission.ts';
+import { hasPracticeSlice, invalidatePractice } from '../storage/practice-storage.ts';
+import { engine, judgeAdmission, readAdmissionHistory } from '../journal.ts';
 import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
-} from './src/intake/lookup-admission.ts';
-import { describeLookupSources, readingEvidence } from './src/reading/lookup-encounters.ts';
-import { demoTutor, practiceHistoryByForm } from './src/practice/practice.ts';
+} from '../intake/lookup-admission.ts';
+import { describeLookupSources, readingEvidence } from '../reading/lookup-encounters.ts';
+import { demoTutor, practiceHistoryByForm } from '../practice/practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,
   type JudgmentRecord, type NewEvent, type RecordedEvent, type Target,
-} from './src/storage/record.ts';
-import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './src/storage/storage.ts';
-import { describeSaved, type WordIntake } from './src/intake/word-intake.ts';
+} from '../storage/record.ts';
+import { copyPath, fixturePath, isPrimaryCheckout, livePath } from '../storage/storage.ts';
+import { describeSaved, type WordIntake } from '../intake/word-intake.ts';
 
 type History = ReturnType<typeof readAdmissionHistory>;
 type Saved = History['saved'][number];
@@ -280,7 +279,7 @@ export async function rejudgeAdmissions(path: string, {
 }
 
 const usage = 'Usage: npm run journal:rejudge -- [--copy | --live] [--apply] [--demo]';
-const checkout = dirname(fileURLToPath(import.meta.url));
+const checkout = join(import.meta.dirname, '../..');
 function verifyPath(path: string, allowLive: boolean) {
   if (allowLive && !isPrimaryCheckout(checkout))
     throw new Error('Rejudge the live journal from the primary checkout. Use --copy or the default fixture in a worktree.');

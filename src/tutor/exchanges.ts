@@ -1,4 +1,4 @@
-import type { State } from '../../journal.ts';
+import type { State } from '../journal.ts';
 
 type Message = State['tutor'][number];
 type MessageEvent = { at: string | null; surface: string };

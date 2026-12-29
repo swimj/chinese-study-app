@@ -78,7 +78,7 @@ cannot reverse a withdrawal. **Undo** is available through the next card,
 and a later explicit save can reopen the spelling. Withdrawal and undo are
 events. Neither grades the card.
 
-The [hosted vocabulary importer](hosted-import.ts) keeps studied words and
+The [hosted vocabulary importer](src/tools/hosted-import.ts) keeps studied words and
 unstudied stash words as targets with a per-word summary of recall history,
 recent mistakes, schedule and dismissal. It excludes unstudied words outside
 the stash. [Target selection](src/practice/priority.ts) excludes dismissed targets and
@@ -417,7 +417,7 @@ the schedule, even after graduation. The first typed recall at least 14 days
 after graduation is the check-up. Passing ends the schedule. The journal brings
 back each due recall by rule until the schedule ends or the learner
 withdraws the expression. Mistakes remain evidence for the tutor.
-The [priority report](priority-report.ts) also replays
+The [priority report](src/tools/priority-report.ts) also replays
 each policy in shadow to compare check-up results and recalls to graduation.
 
 [Weakness tracking](src/practice/priority.ts) separately counts clean days after a need,

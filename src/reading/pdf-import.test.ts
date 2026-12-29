@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { actionSchema, openJournal } from '../../journal.ts';
+import { actionSchema, openJournal } from '../journal.ts';
 import { ImportError } from './article.ts';
 import type { TurnContext } from '../tutor/tutor.ts';
 

@@ -5,7 +5,7 @@ import { openLocal } from '../storage/unit.ts';
 import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from '../practice/card-writing.ts';
 import { reviewTriggerLabel } from '../practice/curation-history.ts';
 import { preparationWorkers, type Plan } from '../practice/curation-worker.ts';
-import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from '../../journal.ts';
+import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from '../journal.ts';
 
 const maxBytes = 64 * 1024;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;

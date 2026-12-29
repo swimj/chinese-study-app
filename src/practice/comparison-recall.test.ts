@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { traceReport } from './curation-history.ts';
-import { openJournal, practicePriorities } from '../../journal.ts';
+import { openJournal, practicePriorities } from '../journal.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../storage/record.ts';
 import { demo, fixture, idle, start, type Backend } from '../../test/curation.ts';
 import { cleanRecall, scheduledWord } from '../../test/preparation-run.ts';

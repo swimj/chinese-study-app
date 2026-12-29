@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { JournalConflict } from '../reading/annotations.ts';
-import type { QueuedCard, State } from '../../journal.ts';
+import type { QueuedCard, State } from '../journal.ts';
 import { answerParts, feedbackParts } from '../../public/practice-text.js';
 import { practiceVisit, validFocus } from '../reading/reader-lookup-input.ts';
 import { refreshNote, refreshTargetRanges } from '../tutor/situations/refresh.ts';

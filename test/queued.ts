@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import type { QueuedCard } from '../journal.ts';
+import type { QueuedCard } from '../src/journal.ts';
 import { catalogue, demoTutor } from '../src/practice/practice.ts';
 
 type QueuedFixture = Omit<QueuedCard, 'id' | 'source'> & Partial<Pick<QueuedCard, 'id' | 'source'>>;

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createActivity } from '../activity/activity.ts';
-import { actionSchema, openJournal } from '../../journal.ts';
+import { actionSchema, openJournal } from '../journal.ts';
 import { catalogue, demoFriend, demoTutor } from '../practice/practice.ts';
 import { upsertTarget } from '../storage/record.ts';
 import { seedFinishedSession, seedCatalogue, seedQueued } from '../../test/queued.ts';

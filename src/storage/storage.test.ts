@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { buildFixture } from '../../fixture.ts';
+import { buildFixture } from '../tools/fixture.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
 import { eventById, judgments } from './record.ts';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import { copyDatabase, resolveStorage, snapshot } from './storage.ts';
 
 function sandbox() {

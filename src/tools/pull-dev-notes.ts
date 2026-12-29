@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { maxAttachmentBytes } from './src/storage/attachments.ts';
-import { devNotePage, type DevNote } from './src/server/dev-notes.ts';
+import { maxAttachmentBytes } from '../storage/attachments.ts';
+import { devNotePage, type DevNote } from '../server/dev-notes.ts';
 
 function writeComplete(file: string, contents: string | Buffer) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });

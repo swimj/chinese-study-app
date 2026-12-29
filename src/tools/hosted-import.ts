@@ -3,13 +3,13 @@
 // answers. The hosted app's single-word recall is SRS evidence, a weaker input
 // to priority than what the learner does in the journal.
 import { readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { hasPracticeSlice, invalidatePractice } from './src/storage/practice-storage.ts';
-import { createRecordTables, setMeta, upsertTarget } from './src/storage/record.ts';
-import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './src/storage/storage.ts';
+import { hasPracticeSlice, invalidatePractice } from '../storage/practice-storage.ts';
+import { createRecordTables, setMeta, upsertTarget } from '../storage/record.ts';
+import { copyPath, fixturePath, isPrimaryCheckout, livePath } from '../storage/storage.ts';
 
 const nullable = z.string().nullable();
 export const hostedExportSchema = z.object({
@@ -75,7 +75,7 @@ export function importHosted(db: DatabaseSync, data: HostedExport) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const checkout = dirname(fileURLToPath(import.meta.url));
+  const checkout = join(import.meta.dirname, '../..');
   const file = args.find((a) => !a.startsWith('--'));
   try {
     if (!file) throw new Error('Usage: npm run journal:import-hosted -- <export.json> [--copy | --live]');

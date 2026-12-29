@@ -1,21 +1,20 @@
 // Journal housekeeping: where things are, snapshots, copies and the fixture.
 import { existsSync, statSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { answerEvidenceReport } from './answer-evidence-report.ts';
-import { traceReport } from './src/practice/curation-history.ts';
-import { curationReport } from './src/practice/curation-report.ts';
-import { dictionaryReport } from './src/reading/reader-catalog-report.ts';
-import { glossReport } from './src/reading/reader-gloss-report.ts';
-import { readerDecisionOutcomes } from './src/reading/reader-decision-report.ts';
-import { openReaderCatalog } from './src/reading/reader-catalog.ts';
-import { openLanguageRelease } from './src/reading/reader-language-release.ts';
-import { readerLedger } from './src/reading/reader-ledger.ts';
+import { traceReport } from '../practice/curation-history.ts';
+import { curationReport } from '../practice/curation-report.ts';
+import { dictionaryReport } from '../reading/reader-catalog-report.ts';
+import { glossReport } from '../reading/reader-gloss-report.ts';
+import { readerDecisionOutcomes } from '../reading/reader-decision-report.ts';
+import { openReaderCatalog } from '../reading/reader-catalog.ts';
+import { openLanguageRelease } from '../reading/reader-language-release.ts';
+import { readerLedger } from '../reading/reader-ledger.ts';
 import { buildFixture } from './fixture.ts';
-import { backupDir, copyDatabase, copyPath, fixturePath, isPrimaryCheckout, journalHome, livePath, snapshot } from './src/storage/storage.ts';
+import { backupDir, copyDatabase, copyPath, fixturePath, isPrimaryCheckout, journalHome, livePath, snapshot } from '../storage/storage.ts';
 
-const checkout = dirname(fileURLToPath(import.meta.url));
+const checkout = join(import.meta.dirname, '../..');
 const [command, ...args] = process.argv.slice(2);
 const force = args.includes('--force');
 
@@ -99,7 +98,7 @@ Live copy        ${copyPath(checkout)}${existsSync(copyPath(checkout)) ? '' : ' 
     console.log('Rebuilt ' + fixturePath(checkout));
     return;
   }
-  throw new Error('Usage: journal-cli.ts where | lookups | trace (--session ID | --pass ID | --form FORM | --target FORM | --report FILE) [--json] | curate --dry-run [--api] [--details] [--out FILE] | glosses [--api] [--limit N] [--out FILE] | decision-outcomes [--samples N | --band LOW-HIGH [--since YYYY-MM-DD] [--counts-only]] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
+  throw new Error('Usage: src/tools/journal-cli.ts where | lookups | trace (--session ID | --pass ID | --form FORM | --target FORM | --report FILE) [--json] | curate --dry-run [--api] [--details] [--out FILE] | glosses [--api] [--limit N] [--out FILE] | decision-outcomes [--samples N | --band LOW-HIGH [--since YYYY-MM-DD] [--counts-only]] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
 }
 main().catch((err) => {
   console.error(err.message);

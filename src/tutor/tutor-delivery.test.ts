@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice/practice.ts';
 import type { TurnContext } from './tutor.ts';
 

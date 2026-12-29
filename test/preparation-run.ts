@@ -1,7 +1,7 @@
 import type { Store } from '../src/storage/unit.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { openJournal } from '../journal.ts';
+import type { openJournal } from '../src/journal.ts';
 import { activityStep } from '../src/activity/activity.ts';
 import { catalogue, demoTutor } from '../src/practice/practice.ts';
 import { addJudgment, appendEvent, upsertTarget } from '../src/storage/record.ts';

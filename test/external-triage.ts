@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { TestContext } from 'node:test';
-import { openJournal } from '../journal.ts';
+import { openJournal } from '../src/journal.ts';
 import { demoFriend, demoTutor } from '../src/practice/practice.ts';
 
 export type Journal = ReturnType<typeof openJournal>;
