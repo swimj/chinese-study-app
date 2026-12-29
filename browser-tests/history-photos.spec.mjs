@@ -70,8 +70,17 @@ test('History opens the original with its mark and keeps Stash and keyboard posi
       await page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css' });
     };
     await capture('closed');
+    const original = Promise.withResolvers();
+    await page.route(/\/api\/attachments\/[a-f0-9]+$/, async route => {
+      await original.promise;
+      await route.continue();
+    }, { times: 1 });
     await row(question).click();
+    await expect(preview).toBeDisabled();
+    const reserved = await preview.boundingBox();
+    original.resolve();
     await checkMark(preview);
+    expect((await preview.boundingBox()).height).toBeCloseTo(reserved.height, 0);
     await capture('open');
     await row(question).click();
     await page.addStyleTag({ content: ':root { font-size: 135% }' });
@@ -86,6 +95,7 @@ test('History opens the original with its mark and keeps Stash and keyboard posi
       const panel = await preview.boundingBox();
       expect(picture.x + picture.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
     }
+    await capture('enlarged');
     await expect(preview).toHaveAccessibleName(/本月预算.*View full size/);
     await preview.evaluate(el => el.scrollIntoView({ block: 'center' }));
     const scroll = () => page.evaluate(() => scrollY);

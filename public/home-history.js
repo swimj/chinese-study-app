@@ -109,7 +109,7 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
       if (text === 'Photo') {
         const when = new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
         text = (photo.focus ? 'Marked photo' : 'Photo') + ' · ' + when;
-        image.alt = 'Thumbnail';
+        image.alt = 'Photo from ' + new Date(time).toLocaleString();
       }
       image.onerror = () => { image.style.visibility = 'hidden'; };
       showWhenVisible(image, photo.path + '?thumbnail');
@@ -162,6 +162,14 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     button.dataset.historyKey = entryKey(entry);
     button.setAttribute('aria-haspopup', 'dialog');
     const frame = node('span');
+    // Reserve the space before fetching the original. A thumbnail can
+    // already tell us this is a wide image, or even a tiny one.
+    const thumb = findRow(entryKey(entry))?.querySelector('img');
+    if (thumb?.naturalWidth) {
+      frame.style.aspectRatio = thumb.naturalWidth + ' / ' + thumb.naturalHeight;
+      if (Math.max(thumb.naturalWidth, thumb.naturalHeight) < 128)
+        frame.style.maxWidth = thumb.naturalWidth + 'px';
+    } else frame.style.height = 'var(--photo-max-height)';
     const image = node('img');
     image.alt = entry.text === 'Photo'
       ? 'Photo from ' + new Date(entry.time).toLocaleString()
@@ -177,7 +185,7 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
       button.disabled = false;
     };
     image.onerror = () => {
-      frame.hidden = true;
+      frame.style.visibility = 'hidden';
       caption.textContent = 'Photo unavailable';
     };
     button.onclick = () => {

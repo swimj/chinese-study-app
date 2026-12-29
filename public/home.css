@@ -413,14 +413,13 @@ body:not([data-view="home"]) .folding-question { display: none; }
   align-items: center;
 }
 .history-thumbnail {
-  grid-row: 1 / span 2;
   width: 3.25rem;
   height: 3.25rem;
-  object-fit: cover;
-  background: #f5f4f1;
+  object-fit: contain;
   color: transparent;
 }
 .history-entry:has(.history-thumbnail) { align-items: center; }
+.entry-with-photo:has(small) .history-thumbnail { grid-row: 1 / span 2; }
 .entry-with-photo small { grid-column: 2; }
 .history-photo {
   display: grid;
@@ -440,7 +439,9 @@ body:not([data-view="home"]) .folding-question { display: none; }
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   align-items: center;
-  height: var(--photo-max-height);
+  width: 100%;
+  min-height: 0;
+  max-height: var(--photo-max-height);
   margin-bottom: .25rem;
 }
 html:has(.history-viewer[open]) { overflow: hidden; }

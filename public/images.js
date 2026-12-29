@@ -24,10 +24,14 @@ async function photoUrl(path) {
   return url;
 }
 
+function photoLink(path) {
+  return session ? '/?photo#' + path.split('/').at(-1) : path;
+}
+
 // Transcripts can be built while their rooms are hidden.
 // Defer the request itself, including the authenticated fetch on hosted.
 export function showWhenVisible(image, path, link) {
-  if (link) link.href = session ? '/?photo#' + path.split('/').at(-1) : path;
+  if (link) link.href = photoLink(path);
   if (!globalThis.IntersectionObserver) return showScreenshot(image, path);
   const observer = new IntersectionObserver(entries => {
     if (!entries.some(entry => entry.isIntersecting)) return;
@@ -38,7 +42,7 @@ export function showWhenVisible(image, path, link) {
 }
 
 export function showScreenshot(image, path, link) {
-  if (link) link.href = session ? '/?photo#' + path.split('/').at(-1) : path;
+  if (link) link.href = photoLink(path);
   if (sources.get(image) === path) return;
   sources.set(image, path);
   image.removeAttribute('src');
