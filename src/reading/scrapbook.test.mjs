@@ -222,6 +222,11 @@ test('the Home offer banks a legacy bookmark and preserves a sub-percent advance
 test('Library follows archive and restore, and a missing bookmark leaves the reading available to start', () => {
   const state = journal({ board: { archivedGroups: ['read:encore'], deletedGroups: ['read:kiosk'] } });
   assert.deepEqual(libraryReadings(state), []);
+  const archived = () => scrapbook.libraryReadings(publicView(state), 'archived').map(r => r.id);
+  assert.deepEqual(archived(), ['encore']);
+  state.board = { archivedGroups: ['read:encore', 'chat:library', 'read:kiosk'] };
+  assert.deepEqual(archived(), ['kiosk', 'encore']);
+  state.board.deletedGroups = ['read:kiosk'];
   state.board.archivedGroups = [];
   state.reading.positions.encore = 'missing';
   assert.deepEqual(libraryReadings(state), [{ id: encore.id, title: encore.title }]);

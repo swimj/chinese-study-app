@@ -154,7 +154,9 @@ test('a learner can paste plain text after verification and reuse that reading a
     assert.notEqual(second.id, doc.id);
     assert.equal(second.title, '第二版');
     assert.equal(other.documentId, second.id);
+    await journal.act({ type: 'organizeReadings', id: randomUUID(), documentIds: [doc.id, second.id], disposition: 'archived' });
     const earlier = await journal.act({ ...paste, id: randomUUID() });
+    assert.deepEqual(earlier.board.archivedGroups, ['read:' + second.id]);
     assert.equal(earlier.reading.documents.length, 4);
     assert.equal(earlier.documentId, doc.id);
     assert.deepEqual(earlier.reading.documents.find(d => d.id === doc.id), doc);

@@ -304,6 +304,12 @@ fixtureTest('Library keeps a short first view and clears a run of readings in pl
     await page.reload();
     await activate(page.getByRole('button', { name: 'Archived', exact: true }));
     await expect(checks).toHaveCount(10);
+    const firstArchived = page.locator('#library-readings a').first();
+    await activate(firstArchived);
+    await expect(page.locator('.reader-disposition')).toHaveText('Archived');
+    await shot('archived-reader');
+    await activate(page.locator('.reader-library'));
+    await expect(page.locator('#library-views [value=archived]')).toHaveAttribute('aria-pressed', 'true');
     await select(checks.first());
     await expect(move).toHaveText('Restore');
     await activate(move);

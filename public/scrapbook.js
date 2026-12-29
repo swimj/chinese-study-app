@@ -30,12 +30,19 @@ function shelfDocuments({ reading, board }, shelf = 'visible') {
   return reading.documents.filter(doc => visibility(doc.id).shelf === shelf);
 }
 
-export function libraryReadings(state, shelf) {
+export function libraryReadings(state, shelf = 'visible') {
+  const documents = shelfDocuments(state, shelf);
+  // The last archive action is the easiest one to undo.
+  if (shelf === 'archived') {
+    const byKey = new Map(documents.map(doc => ['read:' + doc.id, doc]));
+    return (state.board?.archivedGroups || []).map(key => byKey.get(key)).filter(Boolean).reverse()
+      .map(doc => ({ id: doc.id, title: doc.title, ...readingPlace(state.reading, doc) }));
+  }
   const inProgress = [], notStarted = [], finished = [];
-  for (const doc of shelfDocuments(state, shelf).reverse()) {
+  for (const doc of documents.reverse()) {
     const place = readingPlace(state.reading, doc);
-    const shelf = place.progress ? inProgress : place.finished ? finished : notStarted;
-    shelf.push({ id: doc.id, title: doc.title, ...place });
+    const section = place.progress ? inProgress : place.finished ? finished : notStarted;
+    section.push({ id: doc.id, title: doc.title, ...place });
   }
   const recent = new Map(state.reading.recentIds?.map((id, index) => [id, index]));
   inProgress.sort((a, b) => (recent.get(a.id) ?? Infinity) - (recent.get(b.id) ?? Infinity));

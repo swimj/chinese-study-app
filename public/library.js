@@ -30,7 +30,8 @@ export function createLibrary({ get, node, link, href, submit }) {
     check.id = 'library-select-' + id;
     check.checked = selected.has(id);
     check.setAttribute('aria-label', 'Select ' + title);
-    check.onkeydown = event => {
+    // Moving focus on keydown would let the same Enter activate Archive.
+    check.onkeyup = event => {
       if (event.key === 'Enter' && selected.size) move.focus({ preventScroll: true });
     };
     check.onchange = () => {
@@ -83,6 +84,7 @@ export function createLibrary({ get, node, link, href, submit }) {
   for (const tab of views.children) tab.onclick = () => {
     view = tab.value;
     render(state);
+    window.scrollTo(0, 0);
     status.textContent = list.hidden ? empty.textContent : tab.textContent + ' readings shown.';
   };
 
@@ -116,7 +118,8 @@ export function createLibrary({ get, node, link, href, submit }) {
 
   move.onclick = () => organize(view === 'archived' ? 'visible' : 'archived');
   remove.onclick = () => {
-    const subject = selected.size === 1 ? '“' + list.querySelector('input:checked').closest('li').querySelector('.library-name').textContent + '”'
+    const subject = selected.size === 1
+      ? '“' + state.reading.documents.find(doc => selected.has(doc.id)).title + '”'
       : selected.size + ' readings';
     get('library-confirm-title').textContent = 'Delete ' + subject + '?';
     dialog.showModal();
