@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { checkWriting } from '../../test/card-writing.ts';
 import { materialPrompt } from '../tutor/situations/practice.ts';
 import test from 'node:test';
-import { demoCuration } from '../../demo-curation.ts';
+import { demoCuration } from '../tools/demo-curation.ts';
 import { demoTutor } from './practice.ts';
 import { appendEvent } from '../storage/record.ts';
 import { situations } from '../tutor/situations/index.ts';

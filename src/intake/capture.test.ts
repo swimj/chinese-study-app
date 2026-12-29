@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { readAttachment, saveAttachment } from '../storage/attachments.ts';
-import { actionSchema, openJournal } from '../../journal.ts';
+import { actionSchema, openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice/practice.ts';
 import { eventById, judgments } from '../storage/record.ts';
 import { situations } from '../tutor/situations/index.ts';

@@ -2,7 +2,7 @@ import { atomic } from './journal-repository.ts';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { initial } from '../../journal.ts';
+import { initial } from '../journal.ts';
 import { lookupRequest, lookupReviews, storeLookupReview } from '../intake/lookup-admission.ts';
 import { appendEvent, createRecordTables, targetByForm, targets, upsertTarget } from './record.ts';
 import { evidenceOfTeaching, initializeTeaching, syncTeaching } from '../practice/teaching-events.ts';

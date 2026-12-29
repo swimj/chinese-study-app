@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { activityStep, createActivity } from './activity.ts';
-import { demoCuration } from '../../demo-curation.ts';
-import { openJournal } from '../../journal.ts';
+import { demoCuration } from '../tools/demo-curation.ts';
+import { openJournal } from '../journal.ts';
 import { demoTutor } from '../practice/practice.ts';
 import { demo, idle } from '../../test/curation.ts';
 

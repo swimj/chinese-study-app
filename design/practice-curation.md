@@ -154,7 +154,7 @@ the explanation covered the selected distinction.
 ### Resuming an intention several sessions later
 
 The tutor chooses an introduction for recognition, production, refinement,
-contrast or a combination of objectives. [Preparation](../journal.ts) checks
+contrast or a combination of objectives. [Preparation](../src/journal.ts) checks
 that the selected form can teach or test that particular point.
 
 | Introduction | Example and limits |
@@ -367,7 +367,7 @@ the refresh opens. The ordinary preparation checks and single content
 retry apply. A failed review waits for a later routine check. The worker
 and server recheck the due stage and date, withdrawal and current holds.
 
-[Daily mix](../journal.ts) preserves the card in progress. Owed first
+[Daily mix](../src/journal.ts) preserves the card in progress. Owed first
 recalls, follow-ups and retries come first when their gap is filled, then
 ready learner requests. With both reviews and tutor picks available,
 a review can open the mix and the two then alternate. If one side has

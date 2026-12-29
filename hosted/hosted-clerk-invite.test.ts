@@ -4,7 +4,7 @@ import {
   HostedClerkInviteError,
   inviteHostedLearner,
   readInviteRedirectUrl,
-} from './hosted/hosted-clerk-invite.ts';
+} from './hosted-clerk-invite.ts';
 
 describe('hosted Clerk invitations', () => {
   test('creates an invitation that returns to the app origin and never prints the email', async () => {

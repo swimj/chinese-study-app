@@ -1,19 +1,20 @@
 // Prints what the journal would practice next and why, without opening the
 // journal for work. Reads the fixture by default; --copy or --live reads those.
 // Its output quotes the learner's words, so treat a report on real data like a copy.
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { copyPath, fixturePath, livePath } from './src/storage/storage.ts';
-import { isAdmission, type AdmissionBody } from './src/intake/admission.ts';
-import { lookupReviews } from './src/intake/lookup-admission.ts';
-import { CONTRAST_CORRECT_DAYS } from './src/practice/contrast.ts';
-import { learningDay } from './src/practice/day.ts';
-import { practicePriorities, storedZone, zoneOf } from './journal.ts';
-import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './src/practice/lifecycle.ts';
-import { practiceHistoryByForm } from './src/practice/practice.ts';
-import { signalsFrom, type Signal } from './src/practice/priority.ts';
-import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from './src/storage/record.ts';
-import type { Notice } from './src/tutor/situations/notice.ts';
+import { copyPath, fixturePath, livePath } from '../storage/storage.ts';
+import { isAdmission, type AdmissionBody } from '../intake/admission.ts';
+import { lookupReviews } from '../intake/lookup-admission.ts';
+import { CONTRAST_CORRECT_DAYS } from '../practice/contrast.ts';
+import { learningDay } from '../practice/day.ts';
+import { practicePriorities, storedZone, zoneOf } from '../journal.ts';
+import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from '../practice/lifecycle.ts';
+import { practiceHistoryByForm } from '../practice/practice.ts';
+import { signalsFrom, type Signal } from '../practice/priority.ts';
+import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from '../storage/record.ts';
+import type { Notice } from '../tutor/situations/notice.ts';
 
 /** One newly taught word in the graduation experiment, replayed under every policy. */
 export type ExperimentRow = { form: string; taughtAt: string; taughtOn: string; assigned: PolicyId; version: string; under: Record<PolicyId, Lifecycle> };
@@ -210,7 +211,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const limit = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1]) || 25;
     const profile = process.argv.includes('--live') ? 'live' : process.argv.includes('--copy') ? 'copy' : process.env.JOURNAL_PROFILE;
-    const checkout = import.meta.dirname;
+    const checkout = join(import.meta.dirname, '../..');
     const path = process.env.JOURNAL_DB || (profile === 'live' ? livePath() : profile === 'copy' ? copyPath(checkout) : fixturePath(checkout));
     const report = priorityReport(path, new Date(), limit);
     if (process.argv.includes('--json')) {

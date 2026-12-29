@@ -95,7 +95,7 @@ function builderFields(name: SituationName) {
   const input = fields(signature.getReturnType());
   // Some source strings carry another serialized object.
   if (name === 'ask' || name === 'feedback') {
-    const context = declaration('journal', name === 'ask' ? 'resolveReference' : 'feedbackContext');
+    const context = declaration('src/journal', name === 'ask' ? 'resolveReference' : 'feedbackContext');
     for (const call of find(context, ts.isCallExpression).filter(c => c.expression.getText() === 'JSON.stringify'))
       input.push(...shape(call.arguments[0]).map(k => 'source.' + k));
   }

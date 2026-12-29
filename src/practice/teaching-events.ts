@@ -9,7 +9,7 @@ import {
 } from '../storage/evidence-storage.ts';
 export { flaggedTeaching } from '../storage/evidence-storage.ts';
 import { z } from 'zod';
-import type { State } from '../../journal.ts';
+import type { State } from '../journal.ts';
 import { practiceContext } from '../storage/practice-storage.ts';
 import { eventById, meta, setMeta } from '../storage/record.ts';
 import { currentCard } from './session.ts';

@@ -7,10 +7,10 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { promptVersions } from '../tutor/situations/index.ts';
 import { checkWriting } from '../../test/card-writing.ts';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import { seedFinishedSession } from '../../test/queued.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { priorityReport } from '../../priority-report.ts';
+import { priorityReport } from '../tools/priority-report.ts';
 import { addJudgment, appendEvent, eventById, upsertTarget } from '../storage/record.ts';
 import type { TurnContext, TutorResult } from '../tutor/tutor.ts';
 

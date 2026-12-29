@@ -371,7 +371,7 @@ test('decision-outcomes CLI refuses the live profile and aliases to either live 
   symlinkSync(live + '.lookups', lookupAlias + '.lookups');
   symlinkSync(live + '.catalog.json', catalogAlias + '.catalog.json');
   for (const path of ['', lookupAlias, catalogAlias]) {
-    const result = spawnSync(process.execPath, ['journal-cli.ts', 'decision-outcomes', ...band, '--counts-only'], {
+    const result = spawnSync(process.execPath, ['src/tools/journal-cli.ts', 'decision-outcomes', ...band, '--counts-only'], {
       cwd: join(import.meta.dirname, '../..'), encoding: 'utf8',
       env: { ...process.env, JOURNAL_HOME: dir, JOURNAL_PROFILE: 'live', JOURNAL_DB: path },
     });

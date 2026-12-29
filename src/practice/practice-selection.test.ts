@@ -6,7 +6,7 @@ import { withEncounterEvidence } from '../intake/admission.ts';
 import { contrastEncounter } from './contrast-lessons.ts';
 import { collectCuration } from './curation-pool.ts';
 import { curationView } from './curation-view.ts';
-import { actionSchema, JournalConflict, openJournal } from '../../journal.ts';
+import { actionSchema, JournalConflict, openJournal } from '../journal.ts';
 import { lookupRequest } from '../intake/lookup-admission.ts';
 import { catalogue } from './practice.ts';
 import { recordOldReminder } from '../../test/legacy-reminders.ts';

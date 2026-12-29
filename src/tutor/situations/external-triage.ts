@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { learningMomentSchema } from '../external-learning-moment.ts';
 import type { TurnContext } from '../tutor.ts';
-import { recognizesDemoWord } from '../../../word-intake-demo.ts';
+import { recognizesDemoWord } from '../../tools/word-intake-demo.ts';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 
 export type ExternalMoment = z.infer<typeof learningMomentSchema>;

@@ -3,7 +3,7 @@ import { openWritingEnabled } from '../practice/open-writing.ts';
 import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from '../activity/agent-activity.ts';
 import { z } from 'zod';
-import type { State } from '../../journal.ts';
+import type { State } from '../journal.ts';
 import { chatTurn, partnerTurnLimit, savedView, tutorTurnView } from './history-view.ts';
 import type { Cue } from './situations/recall.ts';
 import type { ExerciseAction, OpenFormat } from './situations/core.ts';

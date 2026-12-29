@@ -31,7 +31,7 @@ PostgreSQL 17 holds the learner records, work queue, images and dictionary.
 The hosted and local schemas evolve independently.
 
 Both use [the screens](../public/index.html), [src/server/application.ts](../src/server/application.ts),
-[journal.ts](../journal.ts), the [practice rules](../ARCHITECTURE.md) and
+[src/journal.ts](../src/journal.ts), the [practice rules](../ARCHITECTURE.md) and
 the same reader and model clients. There are two ways to reach data.
 
 * A single [content read](../src/server/content.ts) asks for an image, a conversation
@@ -232,7 +232,7 @@ that scales with traffic. Include every learner's images, row and index
 sizes, and write traffic in the database budget. Use the measured size of
 the whole-database copy when planning transfer and storage. When estimating
 the size of a local journal before import, run
-[`node journal-size.ts COPY MANIFEST`](../journal-size.ts) on a
+[`node src/tools/journal-size.ts COPY MANIFEST`](../src/tools/journal-size.ts) on a
 [sealed copy](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import).
 The report separates file sizes from stored value bytes by category. Those
 value bytes describe the source content, and PostgreSQL has its own row and

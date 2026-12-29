@@ -10,7 +10,7 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { extractArticle, ImportError } from './article.ts';
 import { articleUrl, importArticle, publicDestination } from './import-reading.ts';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import type { TurnContext } from '../tutor/tutor.ts';
 
 const sample = `<title>刊物 · 周末</title><nav>首页</nav><main><article>

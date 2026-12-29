@@ -13,7 +13,7 @@ import type { ImageStore } from '../storage/attachments.ts';
 import { ImportError } from '../reading/article.ts';
 import { ReadingConflict } from '../reading/reading.ts';
 import { ZodError, type z } from 'zod';
-import { actionSchema, engine, isQuickPracticeAction, JournalConflict, openJournal } from '../../journal.ts';
+import { actionSchema, engine, isQuickPracticeAction, JournalConflict, openJournal } from '../journal.ts';
 import { extensionAuthorized, extensionImport, extensionImportPath } from '../reading/extension-import.ts';
 import { jsonBodyLimit, jsonTooLarge } from './http-response.ts';
 import { learningMomentPath, learningMomentRequest } from '../tutor/external-learning-moment.ts';

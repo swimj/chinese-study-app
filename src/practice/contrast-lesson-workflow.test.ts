@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
-import { openJournal, practicePriorities } from '../../journal.ts';
+import { openJournal, practicePriorities } from '../journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { dailyOpenings } from './curation-supply.ts';
 import { traceReport } from './curation-history.ts';

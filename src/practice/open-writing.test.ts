@@ -5,7 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { collectCuration } from './curation-pool.ts';
 import { decisions, instructions } from './curation-report.ts';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { awaitingPreparation, recordRequest } from './practice-requests.ts';
 import { appendEvent, events, upsertTarget } from '../storage/record.ts';

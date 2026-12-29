@@ -5,7 +5,7 @@ import type { Store } from '../storage/unit.ts';
 import { assignedOpenings } from './curation-storage.ts';
 import type { Plan, Selection } from './curation-worker.ts';
 import { practiceDay } from './day.ts';
-import type { QueuedCard } from '../../journal.ts';
+import type { QueuedCard } from '../journal.ts';
 import { scheduledOpening } from './session.ts';
 
 export const INITIAL_DAILY_OPENINGS = 10;

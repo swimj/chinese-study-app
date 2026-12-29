@@ -17,7 +17,7 @@ import { dailyOpenings, inventory, requested, scheduled, scheduledTarget, type S
 import { curationView, type CurationView } from './curation-view.ts';
 import { addDays, learningDay, practiceDay } from './day.ts';
 import { READ_CHECK_KNOWN_DAYS } from './read-checks.ts';
-import type { QueuedCard, State } from '../../journal.ts';
+import type { QueuedCard, State } from '../journal.ts';
 import type { CardKind } from './session.ts';
 import { TUTOR_MODEL, type PreparationRetry } from '../tutor/tutor.ts';
 

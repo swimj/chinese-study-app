@@ -5,7 +5,7 @@ import { isUnit, type Store, type Unit } from '../storage/unit.ts';
 import type { Pass as Comparison } from './curation-history.ts';
 import type { Candidate, collectCuration } from './curation-pool.ts';
 import type { Group } from './curation-report.ts';
-import type { QueuedCard } from '../../journal.ts';
+import type { QueuedCard } from '../journal.ts';
 import * as local from './curation-local.ts';
 import { hasPracticeSlice } from '../storage/practice-storage.ts';
 import type { PracticeRequest } from './practice-requests.ts';

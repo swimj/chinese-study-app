@@ -2,7 +2,7 @@ import {
   buildCanonicalWord,
   canonicalJoinKey,
   type CanonicalWord,
-} from '../../canonical-words.ts';
+} from './canonical-words.ts';
 
 export type CedictEntry = {
   traditional: string;

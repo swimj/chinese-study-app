@@ -4,7 +4,7 @@ Trace a card from stored evidence through admission, eligibility and assignment.
 
 ## The learning record
 
-[Journal actions](../../journal.ts) commit events with the corresponding state change. Use these keys to trace a card through the [record schema](../../src/storage/record.ts).
+[Journal actions](../../src/journal.ts) commit events with the corresponding state change. Use these keys to trace a card through the [record schema](../../src/storage/record.ts).
 
 | Table | How to follow a record |
 | --- | --- |
@@ -20,7 +20,7 @@ The [notice worker](../../src/tutor/situations/notice.ts) can append judgments a
 
 ## Admission and rejudge
 
-[Admission](../../src/intake/admission.ts) sends `admit-v3` the prepared forms and senses, request, clarification, save intent and independent encounters. The [judge](../../src/tutor/situations/admit.ts) returns a decision and reason per form in input order. [`practiceAdmission`](../../journal.ts) combines two paths.
+[Admission](../../src/intake/admission.ts) sends `admit-v3` the prepared forms and senses, request, clarification, save intent and independent encounters. The [judge](../../src/tutor/situations/admit.ts) returns a decision and reason per form in input order. [`practiceAdmission`](../../src/journal.ts) combines two paths.
 
 - **Intake.** Use the latest completed admission judgment per event. A grant
   from any event suffices. Legacy saves retain their grant until rejudged.
@@ -34,7 +34,7 @@ The [notice worker](../../src/tutor/situations/notice.ts) can append judgments a
 
 An active withdrawal overrides both paths until undo or a later explicit save. Losing the last grant retires the form and clears queued and owed work while preserving attempts.
 
-[`npm run journal:rejudge`](../../RUNBOOK.md#rejudge-saved-words) previews gains, losses and failures for legacy saves, explicit requests, asks with current or previously assessed lookup evidence, and one lookup batch. With `--apply`, [`appendPlan`](../../admission-rerun.ts) rechecks the snapshot fingerprint, appends results and invalidates practice in one transaction. A failed judgment preserves the previous completed decision on that evidence.
+[`npm run journal:rejudge`](../../RUNBOOK.md#rejudge-saved-words) previews gains, losses and failures for legacy saves, explicit requests, asks with current or previously assessed lookup evidence, and one lookup batch. With `--apply`, [`appendPlan`](../../src/tools/admission-rerun.ts) rechecks the snapshot fingerprint, appends results and invalidates practice in one transaction. A failed judgment preserves the previous completed decision on that evidence.
 
 ## Eligibility, lifecycle and contrasts
 
@@ -49,7 +49,7 @@ flowchart TD
     C --> T
     A["Targets, grants and exclusions"] --> T
     T --> P["src/practice/curation-pool.ts · collectCuration"]
-    T --> R["journal.ts · reviews"]
+    T --> R["src/journal.ts · reviews"]
     H["Teaching excerpts, encounters and writing material"] --> P
 ```
 
@@ -75,9 +75,9 @@ is open. Explicit learner requests can still use it.
 
 The [collector](../../src/practice/curation-pool.ts) combines these states with [confirmed teaching](../../src/practice/teaching-events.ts) and other evidence. The [practice list](../../src/practice/curation-eligibility.ts) keeps unpractised subjects, later mistakes and explicit requests. Preparation reserves each subject until the card is shown or retired. The [comparison](../../src/practice/curation-report.ts) proposes additions within [available space](../practice-curation.md#background-comparison-local-serving). The numeric `journal:priority` ranking is diagnostic only.
 
-Before [`appendPass`](../../src/practice/curation-history.ts) records decisions, the [worker](../../src/practice/curation-worker.ts) checks discretionary selections with the same [`supportedIntroduction`](../../journal.ts) rules used in preparation. For example, a lookup and a learner’s line can motivate a direct contrast without supplying a practice target. The worker records that group as deferred, keeps the tutor’s rationale, and supplies the journal’s reason as `prior.infeasibilityReason` on each returning member. The remaining selections keep their relative order. Withdrawal, lost support or a changed sense can retire a selection during comparison or writing. More activity alone leaves valid plans in place.
+Before [`appendPass`](../../src/practice/curation-history.ts) records decisions, the [worker](../../src/practice/curation-worker.ts) checks discretionary selections with the same [`supportedIntroduction`](../../src/journal.ts) rules used in preparation. For example, a lookup and a learner’s line can motivate a direct contrast without supplying a practice target. The worker records that group as deferred, keeps the tutor’s rationale, and supplies the journal’s reason as `prior.infeasibilityReason` on each returning member. The remaining selections keep their relative order. Withdrawal, lost support or a changed sense can retire a selection during comparison or writing. More activity alone leaves valid plans in place.
 
-[`preparePlan`](../../journal.ts) checks the introduction again and builds the selected card and any paired recall outside the deck. The worker also takes due recalls directly from target states and publishes [local schedule decisions](../practice-curation.md#scheduled-reviews) into the same pool. The worker retries a content rejection once with feedback and records deferral reasons. See the [curation design](../practice-curation.md) for preparation and recovery.
+[`preparePlan`](../../src/journal.ts) checks the introduction again and builds the selected card and any paired recall outside the deck. The worker also takes due recalls directly from target states and publishes [local schedule decisions](../practice-curation.md#scheduled-reviews) into the same pool. The worker retries a content rejection once with feedback and records deferral reasons. See the [curation design](../practice-curation.md) for preparation and recovery.
 
 An explicit request enters comparison under its learner event. The [collector](../../src/practice/curation-pool.ts) supplies the aim as `learnerRequest` and links the original message and source through the evidence. [`honorRequests`](../../src/practice/curation-report.ts) selects the request even if the tutor omits it or groups it with another candidate. Publication links the request to that preparation. Further passes leave the preparation and its grouped evidence together. A failed comparison leaves the request available for the next pass.
 
@@ -89,7 +89,7 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 **Read checks** require two [distinct lookup sources](../../src/reading/lookup-encounters.ts) for a sense or a vocabulary lesson within the last 14 local calendar days. Each reading, practice card or individual Tutor or Talk message counts once. Without a sense ID, lookup samples must agree on reading and meaning. [Selection](../../src/practice/read-checks.ts) offers the tutor each eligible open sense with a matching example when available. **Knew it** suppresses checks for that sense for seven local days, including after a new mistake. Older responses without a meaning cool the whole spelling. Expiry alone never reopens the subject. **Didn't know** adds no cooldown. A flag discounts the response. Daily mix allows up to three checks in the current deck per waking day.
 
-**Earlier reminders.** On startup the [journal](../../journal.ts) removes unanswered reminders from the deck and queue. In the same transaction the [worker](../../src/practice/curation-worker.ts) retires ready and unfinished reminders. Unanswered requests return to comparison without a failure notice. [Practice history](../../src/practice/practice.ts) counts unflagged past responses as exposure to the expressions shown. They carry no recall credit.
+**Earlier reminders.** On startup the [journal](../../src/journal.ts) removes unanswered reminders from the deck and queue. In the same transaction the [worker](../../src/practice/curation-worker.ts) retires ready and unfinished reminders. Unanswered requests return to comparison without a failure notice. [Practice history](../../src/practice/practice.ts) counts unflagged past responses as exposure to the expressions shown. They carry no recall credit.
 
 ### Counting active practice
 
@@ -101,12 +101,12 @@ The [server](../../src/practice/practice-time.ts) clips the start to the current
 
 [`openWork`](../../src/practice/session.ts) scans the completed deck prefix. Reserved follow-ups and retries match by card ID. An unreserved first recall matches by lesson form unless skipped. [Correction and contrast lessons](../../src/practice/noticed-lessons.ts) reconstruct waiting recalls and quizzes from events across sessions. Two intervening cards normally separate each pair. Wrap up and exhaustion can shorten the gap.
 
-On **Wrap up**, [the journal](../../journal.ts) saves the unanswered card’s ID in `session.releasedCardId` and keeps its original `shownAt`. This preserves the draft and identifies the showing that an answer belongs to. A scheduled review stays assigned. The scheduler leaves that card in front even if a background recall arrives or the journal restarts. Finishing or skipping clears the ID before the scheduler selects outstanding follow-ups. Unseen, unrelated cards stay parked. From feedback, Wrap up completes the card immediately.
+On **Wrap up**, [the journal](../../src/journal.ts) saves the unanswered card’s ID in `session.releasedCardId` and keeps its original `shownAt`. This preserves the draft and identifies the showing that an answer belongs to. A scheduled review stays assigned. The scheduler leaves that card in front even if a background recall arrives or the journal restarts. Finishing or skipping clears the ID before the scheduler selects outstanding follow-ups. Unseen, unrelated cards stay parked. From feedback, Wrap up completes the card immediately.
 
 For a long recall miss, [feedback](../../src/tutor/situations/feedback.ts) can return
 one or two clozes in `callback.parts`. Each expression must occur in the
 reference and reply. A malformed proposal drops out before scheduling.
-[`applyRetryChoice`](../../journal.ts) checks the current deck before a
+[`applyRetryChoice`](../../src/journal.ts) checks the current deck before a
 `focus` decision releases the full retry. An unavailable proposal falls
 back to `keep`. With an explicit `keep`, an expression already covered by
 the retry needs no duplicate reservation. The opener stores the new cards
@@ -114,7 +114,7 @@ in `followUp` and, when needed, `secondFollowUp`. Each has its own card ID
 and callback event. The source answer and form identify the individual
 Skip controls. The session tests cover [restart and dismissal](../../src/practice/phrase-parts.test.ts).
 
-[Daily mix](../../journal.ts) keeps the current card. When a slot opens, `deal` places ready reservations and prepared lesson follow-ups, then checks `nextQueued` and `owedRecall`. A due first recall takes precedence over requested practice. Existing pending exercises keep their original IDs and remain playable. The lesson event can restore its cue. Older lessons without one can require background generation.
+[Daily mix](../../src/journal.ts) keeps the current card. When a slot opens, `deal` places ready reservations and prepared lesson follow-ups, then checks `nextQueued` and `owedRecall`. A due first recall takes precedence over requested practice. Existing pending exercises keep their original IDs and remain playable. The lesson event can restore its cue. Older lessons without one can require background generation.
 
 [`takeReady`](../../src/practice/curation-worker.ts) checks ready requests first, then alternates eligible scheduled openings with tutor picks by batch age and then rank. Assignment binds the card to the deck. A request whose card disappears unseen returns to comparison. `planGap` checks validity. `planHold` checks cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
 

@@ -14,7 +14,7 @@ import { parse } from 'smol-toml';
 import { z } from 'zod';
 import { activityStep, createActivity } from '../activity/activity.ts';
 import { diagnostics, endpoints } from './diagnostics.ts';
-import { openJournal } from '../../journal.ts';
+import { openJournal } from '../journal.ts';
 import { catalogue, demoFriend, demoTutor } from '../practice/practice.ts';
 // @ts-expect-error The browser's plain JavaScript module has no TypeScript declarations.
 import { traceLayout } from '../../public/model-activity.js';

@@ -1,4 +1,4 @@
-import type { State } from '../../journal.ts';
+import type { State } from '../journal.ts';
 
 // The local Tutor sees the whole recorded history, independent of what
 // the board and quick chat bar currently display.

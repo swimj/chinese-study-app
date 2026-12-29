@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { createActivity } from '../src/activity/activity.ts';
-import { openJournal } from '../journal.ts';
+import { openJournal } from '../src/journal.ts';
 import { demoFriend, demoTutor } from '../src/practice/practice.ts';
 
 export type Journal = ReturnType<typeof openJournal>;

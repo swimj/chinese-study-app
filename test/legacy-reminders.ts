@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { QueuedCard, State } from '../journal.ts';
+import type { QueuedCard, State } from '../src/journal.ts';
 import { catalogue } from '../src/practice/practice.ts';
 import { appendEvent } from '../src/storage/record.ts';
 import { newSession } from '../src/practice/session.ts';

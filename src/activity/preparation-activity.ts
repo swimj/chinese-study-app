@@ -5,7 +5,7 @@ import { assignments, assignmentEvents, hasComparisons, decisionPass, comparison
 import type { ActivityRow } from './activity.ts';
 import { passDecisions, reviewTriggerLabel, tutorTriggers, type RecordedAttempt } from '../practice/curation-history.ts';
 import { pairedExercise, preparedWriting } from '../practice/card-writing.ts';
-import type { QueuedCard } from '../../journal.ts';
+import type { QueuedCard } from '../journal.ts';
 
 function writerHistory(attempts: RecordedAttempt[], jobs: ActivityRow[]) {
   // Reserve exact links first. A missing linked job must never consume a

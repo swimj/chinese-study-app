@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assignPolicy, CHECKUP_DAYS, GRADUATION_VERSION, lifecycle, type Outcome, type PolicyId } from './lifecycle.ts';
-import { graduationExperiment } from '../../priority-report.ts';
+import { graduationExperiment } from '../tools/priority-report.ts';
 import { rank, signalsFrom, type Signal } from './priority.ts';
 import type { RecordedEvent, Target } from '../storage/record.ts';
 import { dueAllowed } from './session.ts';

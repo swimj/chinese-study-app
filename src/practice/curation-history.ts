@@ -14,9 +14,9 @@ import type { inventory } from './curation-supply.ts';
 import type { Group } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import type { Plan } from './curation-worker.ts';
-import type { QueuedCard } from '../../journal.ts';
+import type { QueuedCard } from '../journal.ts';
 import { targetHistory } from './target-history.ts';
-import { requireJournalCopy } from '../../private-report.ts';
+import { requireJournalCopy } from '../tools/private-report.ts';
 
 type Snapshot = Pick<ReturnType<typeof curationPool>, 'input' | 'eventIds'>;
 type StockTrace = ReturnType<typeof inventory> & {

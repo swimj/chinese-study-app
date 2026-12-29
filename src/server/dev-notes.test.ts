@@ -186,7 +186,7 @@ console.log('hand-in-' + process.argv.at(-1));
     .map(line => JSON.parse(line) as { args: string[]; body: string });
   function pull({ failRef, destination = dir, attach = false }:
     { failRef?: string; destination?: string; attach?: boolean } = {}) {
-    const args = ['pull-dev-notes.ts', '--from', base];
+    const args = ['src/tools/pull-dev-notes.ts', '--from', base];
     if (destination) args.push('--to', destination);
     const result = spawnSync(process.execPath, args, {
       cwd: join(import.meta.dirname, '../..'), encoding: 'utf8',

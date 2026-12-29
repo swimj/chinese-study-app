@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyDay } from './public/home-history.js';
-import * as scrapbook from './public/scrapbook.js';
-import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, readingSummary } from './src/reading/reading.ts';
+import { historyDay } from '../../public/home-history.js';
+import * as scrapbook from '../../public/scrapbook.js';
+import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, readingSummary } from './reading.ts';
 
 // Project these editable journal fixtures the same way as a full-state response.
 function publicView(state) {
