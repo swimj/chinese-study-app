@@ -42,6 +42,8 @@ test('Just keep it preserves a line and a focused screenshot once, without askin
     assert.equal(savedRows(receipt).length, 2);
   }
   await app.restart();
+  assert.deepEqual(await app.json('/api/history?committed=' + photo.id), { committed: true });
+  assert.deepEqual(await app.json('/api/history?committed=' + crypto.randomUUID()), { committed: false });
   const reopened = await app.state();
   const restored = await savedDetails(app, reopened);
   assert.equal(restored.length, 2);
@@ -193,7 +195,14 @@ test('retry a failed word explanation and keep it even when the tutor declines p
   assert.ok(pending.wordIntakes[0].error);
   const retry = { type: 'retryWord', id: crypto.randomUUID(), intakeId: request.id };
   await app.act(retry);
+  const query = new URLSearchParams({ progress: pending.history.revision, turns: pending.tutor.length, words: 1, watch: '0' });
   await eventually('word ready', async () => (await app.state()).wordIntakes[0].status === 'ready');
+  const change = await app.json('/api/history?' + query);
+  assert.equal(change.wordIntakes[0][0], 0);
+  assert.equal(change.wordIntakes[0][1].status, 'ready');
+  assert.equal(change.tutor.at(-1).text, explanation);
+  assert.deepEqual(change.entries.map(row => row.text), [title]);
+  for (const field of ['attempts', 'practice', 'saved', 'reading', 'annotationThreads']) assert.ok(!(field in change));
   await app.restart();
   const state = await app.act(retry);
   assert.equal(state.wordIntakes.length, 1);
