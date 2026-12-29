@@ -1315,7 +1315,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const target = pick.target;
   const savedWord = target && !sense ? s.saved.find(item => item.kind === 'Word' &&
     item.title === target.form && (target.senseId ? item.dictionary?.senseId === target.senseId :
-      !item.dictionary || item.word?.meaning === target.gloss && item.word?.pinyin === target.pinyin)) : undefined;
+      !item.dictionary || item.word?.meaning === target.gloss && (!target.pinyin || item.word?.pinyin === target.pinyin))) : undefined;
   const wordNoteId = savedWord && !savedWord.reference ? sourceIntake(s, savedWord)?.externalNoteId : undefined;
   const previousPrompts = [...recentPracticePrompts(s), ...[...inputs.exerciseSkips().prompts].slice(-24)];
   if (pick.comparisonRecall) {
@@ -1384,7 +1384,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
         const common = {
           writing, purpose: pick.purpose, stage: pick.stage, targets: [target.form], ...fromEncounter(origin.encounter),
           choices: [], answer: target.form, refreshSource: basis,
-          ...(sense && { readingSense: sense }), ...(origin.saved && { savedWordId: origin.saved.id, externalNoteId: sourceIntake(s, origin.saved)?.externalNoteId }),
+          ...(sense && { readingSense: sense }), ...(origin.saved && { savedWordId: origin.saved.id,
+            savedSenseId: origin.saved.dictionary?.senseId ?? undefined, externalNoteId: sourceIntake(s, origin.saved)?.externalNoteId }),
         };
         return {
           ...common, id, kind: 'refresh', prompt: refresh.sentence, explanation: '',
@@ -4372,7 +4373,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   }
   function growWord(item: Item, intake: WordIntake) {
     if (!dictionary || !item.dictionary?.pending || !item.word || item.dictionary.intakeId !== intake.id) return;
-    const row = stashDecision(item.id, item.title, item.word, intake.context, intake.history.map(h => h.reply));
+    const context = [intake.context, intake.text !== item.title && intake.text].filter(Boolean).join('\n');
+    const row = stashDecision(item.id, item.title, item.word, context || undefined, intake.history.map(h => h.reply));
     activity?.link('Dictionary growth', row.id);
     dictionary.growth.stash({
       row,

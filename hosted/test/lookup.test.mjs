@@ -264,3 +264,27 @@ test('Stash survives a worker restart and shares a new sense only with this lear
   assert.equal((await other.state()).saved[0].dictionary.senseId, null);
   assert.equal(app.calls('reader_catalog_growth').length, 2);
 });
+
+test('a correction to the other v1 reading of 行 survives restart and replays as one save', async t => {
+  const app = await hostedJournal(t, {}, undefined, { models: 'off', release: 'v1' });
+  const id = crypto.randomUUID();
+  await app.act({ type: 'capture', captureKind: 'word', text: '行', id });
+  await eventually('v1 choice', async () => (await app.state()).wordIntakes.find(i => i.id === id)?.switchTo);
+  const first = await app.state();
+  const intake = first.wordIntakes.find(i => i.id === id);
+  const word = first.saved.find(item => item.id === intake.savedIds[0]);
+  assert.equal(word.word.pinyin, 'xíng');
+  assert.equal(intake.switchTo.pinyin, 'háng');
+  const change = { type: 'switchWordSense', intakeId: id, senseId: intake.switchTo.senseId, id: crypto.randomUUID() };
+  await app.act(change);
+  await app.restart();
+  const after = await app.act(change);
+  const corrected = after.saved.find(item => item.id === word.id);
+  assert.equal(after.saved.length, first.saved.length);
+  assert.equal(corrected.savedAt, word.savedAt);
+  assert.equal(corrected.dictionary.senseId, change.senseId);
+  assert.equal(corrected.word.meaning, intake.switchTo.meaning);
+  assert.equal(corrected.word.pinyin, 'háng');
+  assert.equal(after.wordIntakes.find(i => i.id === id).switchTo, undefined);
+  assert.equal((await app.json('/api/operator/activity')).catalog.learnedSenses, 0);
+});

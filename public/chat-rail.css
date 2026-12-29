@@ -316,12 +316,13 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
   display: block;
   max-width: 100%;
   margin-top: .4rem;
-  padding: .35rem .6rem;
+  padding: .35rem .5rem;
   border: 1px solid #c8c2d8;
   border-radius: .3rem;
   background: #f2eff9;
   color: var(--tutor-ink);
   text-align: start;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   font: 1rem/1.35 var(--serif);
 }
@@ -464,8 +465,11 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
 .done-label { display: none; }
 @media (max-width: 760px) {
   #tutor-announcement { max-width: min(21rem, 100% - 1.1rem); }
+  #tutor-announcement:has(.word-switch) { max-width: min(23rem, 100% - 1.1rem); }
+  .word-switch { min-height: 2.75rem; }
   #tutor-questions { min-height: 2.25rem; }
   #tutor-preview span { -webkit-line-clamp: 2; }
+  #tutor-bubble:has(.word-switch) #tutor-preview span { -webkit-line-clamp: 3; }
   .quick-resize, .quick-reset { display: none; }
   #rail-home { height: var(--rail-height); margin: 0; padding-inline: .6rem; }
   #rail-home span { display: none; }

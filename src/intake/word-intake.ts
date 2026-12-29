@@ -253,6 +253,8 @@ export function isExplicitSave(intake: Pick<WordIntake, 'intent' | 'history'>, d
 /** A reused word's explanation, from what was prepared when it was first saved. */
 export function describeSaved(item: SavedWordItem) {
   const w = item.word;
+  if (item.dictionary?.senseId && w)
+    return `${item.title} (${w.pinyin}) means “${w.meaning.replace(/\.$/, '')}”.\n${w.example} ${w.translation}`;
   return w ? `${item.title} (${w.pinyin}): ${w.meaning}\n${w.example} ${w.translation}` : `${item.title}: ${item.detail}`;
 }
 
@@ -313,7 +315,7 @@ export function finishWord(intake: WordIntake, saved: SavedWordItem[], decision:
     const item = previous ?? {
       id: randomUUID(), kind: 'Word', savedAt: new Date().toISOString(), title, detail, source, word,
       dictionary: { intakeId: intake.id, explanation: decision.explanation, senseId,
-        ...(sense === 'new' && { pending: true as const }), ...(option && { alternative: option }) },
+        ...(sense === 'new' && { pending: true as const }) },
     };
     if (!previous) saved.push(item);
     else previous.word ??= word;

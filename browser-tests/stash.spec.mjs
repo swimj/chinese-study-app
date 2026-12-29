@@ -122,8 +122,11 @@ test.describe('correcting a bare word', () => {
     const choice = page.getByRole('button', { name: /Switch to háng · trade/ });
     if (!isMobile) {
       await page.setViewportSize({ width: 980, height: 850 });
-      await page.addStyleTag({ content: 'html { font-size: 125% }' });
+      await page.addStyleTag({ content: ':root { font-size: 125% }' });
     }
+    const previewChoice = page.locator('#tutor-announcement .word-switch');
+    await expect(previewChoice).toBeInViewport();
+    expect(await previewChoice.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath('choice.png'), scale: 'css' });
     if (isMobile) {
       await preview.tap();

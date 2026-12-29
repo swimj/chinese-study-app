@@ -50,7 +50,7 @@ function fixture(t: TestContext, judge?: GrowthJudge, respond = (ctx: TurnContex
 }
 
 test('the tutor chooses among supplied senses once, then a single correction replaces even a prepared lesson', async t => {
-  const { j, db, catalog, growth, calls, stash, seed } = fixture(t);
+  const { j, path, db, catalog, growth, calls, stash, seed } = fixture(t);
   const [okay, trade] = seed();
   const intake = await stash('行');
   const [item] = j.get().saved;
@@ -81,6 +81,8 @@ test('the tutor chooses among supplied senses once, then a single correction rep
   assert.notEqual(next.practice.card?.id, first.practice.card?.id);
   assert.equal(judgments(db, 'admission').length, 1);
   assert.equal(targets(db).find(target => target.form === '行')?.gloss, 'trade');
+  const { evidence } = collectCuration(db, path, new Date()).input;
+  assert.match(evidence.find(e => e.kind === 'addWord')!.intake!.explanation!, /háng.*trade/);
   await j.curate();
   const corrected = await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   assert.equal(corrected.practice.card?.kind, 'lesson');
@@ -136,9 +138,14 @@ test('a popup adding a missing meaning during Stash growth causes a fresh compar
 });
 
 test('restart retries a failed check and replays a published receipt without judging or saving twice', async t => {
-  const { j, close, path, catalog, ledger, growth, backend, stash } = fixture(t, async () => { throw new Error('offline'); });
+  let attempts = 0;
+  const { j, close, path, catalog, ledger, growth, backend, stash } = fixture(t, async () => {
+    attempts++;
+    throw new Error('offline');
+  });
   const intake = await stash('报备', context);
-  await t.waitFor(() => assert.ok(growth.busy()));
+  await t.waitFor(() => assert.equal(attempts, 1));
+  assert.ok(growth.busy());
   assert.equal(j.get().saved[0].dictionary?.pending, true);
   close();
   let calls = 0;
@@ -197,4 +204,52 @@ test('ChatGPT notes reaching intake see the learner’s existing senses', async 
   assert.equal(j.get().saved.find(item => item.kind === 'Word')?.dictionary?.senseId, trade.senseId);
   assert.equal(calls.filter(c => c.wordIntake).length, 1);
   assert.equal(catalog.receipts().length, 2);
+});
+
+test('an uncertain reading waits for the learner and resolves against the supplied senses on the next turn', async t => {
+  const { j, catalog, calls, stash } = fixture(t, undefined, ctx => {
+    const request = ctx.wordIntake;
+    if (!request) return demoTutor(ctx);
+    if (!request.history.length) return { wordDecision: {
+      kind: 'clarify', question: 'Do you mean hái (still) or huán (give back)?', suggestions: ['still', 'give back'],
+    } };
+    const sense = request.senses.find(s => s.pinyin === 'huán')!;
+    return { wordDecision: { kind: 'ready', explanation: 'You’re giving back a book.', saveRequested: false, words: [{
+      title: '还', pinyin: 'huán', meaning: 'return', example: '我来还书。', translation: 'I came to return a book.',
+      sense: sense.senseId, alternative: null, reuseId: null,
+    }] } };
+  });
+  const intake = await stash('还');
+  assert.equal(intake.status, 'clarify');
+  assert.equal(j.get().saved.length, 0);
+  assert.equal(calls.filter(c => c.trigger === 'admit').length, 0);
+  await j.act({ type: 'clarifyWord', id: randomUUID(), intakeId: intake.id, reply: '我来还书。' });
+  await t.waitFor(() => assert.equal(j.get().saved[0]?.dictionary?.senseId, 'return'));
+  assert.equal(j.get().saved[0].word?.meaning, 'give something back');
+  assert.equal(catalog.receipts().length, 0);
+});
+
+test('a word saved before sense links keeps its wording, identity and lesson on reopening and reuse', async t => {
+  const { close, path, db, catalog, ledger, backend, stash, calls } = fixture(t);
+  const first = await stash('报备', context);
+  close();
+  // Simulate a stored word with only the previous release’s fields.
+  db.prepare("UPDATE journal SET body=json_remove(body, '$.saved[0].dictionary') WHERE id=1").run();
+  catalog.commit({ id: randomUUID(), form: '报备', instantMatch: false, expectedHash: catalog.snapshot().hash,
+    flagged: () => false, model: null, promptHash: null, choice: addition });
+  const reopened = openJournal(path, backend, undefined, undefined, undefined, {
+    catalog, growth: startReaderGrowth(ledger, catalog),
+  });
+  t.after(() => reopened.close());
+  const prior = reopened.get().saved[0];
+  const saved = await reopened.act({ type: 'addWord', id: randomUUID(), text: '报备' });
+  assert.deepEqual(saved.wordIntakes.at(-1)?.savedIds, first.savedIds);
+  assert.deepEqual(saved.saved, [prior]);
+  assert.equal(prior.dictionary, undefined);
+  assert.equal(calls.filter(c => c.wordIntake).length, 1);
+  await reopened.curate();
+  const state = await reopened.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
+  assert.equal(state.practice.card?.kind, 'lesson');
+  assert.equal(calls.findLast(c => c.teach)?.teach?.gloss, prior.word?.meaning);
+  assert.notEqual(prior.word?.meaning, addition.label);
 });

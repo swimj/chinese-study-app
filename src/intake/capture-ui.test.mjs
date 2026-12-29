@@ -19,7 +19,7 @@ test('each open tutor question carries its own reply target and resolved questio
   assert.equal(replyTarget(state, capture), undefined);
 });
 
-function openComposer(ui = {}, canSubmit = () => true, guide) {
+function openComposer(ui = {}, canSubmit = () => true, guide, refresh) {
   const { document } = new Window({ url: 'http://localhost/' });
   const html = readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
   document.body.innerHTML = html.slice(html.indexOf('<section class="capture"'), html.indexOf('</section>', html.indexOf('<section class="capture"'))) + '</section>';
@@ -27,7 +27,7 @@ function openComposer(ui = {}, canSubmit = () => true, guide) {
   const actions = [];
   const form = get('word-form');
   form.requestSubmit = () => form.onsubmit({ preventDefault() {} });
-  const capture = createCapture({ get, ui, canSubmit, guide, persist() {}, submit: action => actions.push(action) });
+  const capture = createCapture({ get, ui, canSubmit, guide, refresh, persist() {}, submit: action => actions.push(action) });
   if (!get('stash-choices').hidden) get('stash-anything').click();
   function type(id, value) {
     get(id).value = value;
@@ -37,7 +37,7 @@ function openComposer(ui = {}, canSubmit = () => true, guide) {
     get(id).focus();
     form.onkeydown({ target: get(id), key, preventDefault() {}, ...extra });
   }
-  return { actions, get, type, key, focused: () => document.activeElement.id, send: form.requestSubmit, restore: capture.restore };
+  return { actions, get, type, key, focused: () => document.activeElement.id, send: form.requestSubmit, restore: capture.restore, watch: capture.watch };
 }
 test('the first step buffers Han text even while the server is unavailable; reload resumes the same draft', () => {
   const ui = {};
@@ -203,4 +203,25 @@ test('a late guide cannot interrupt a switch to free input or overwrite its draf
   send();
   send();
   assert.deepEqual(actions, [{ type: 'capture', captureKind: 'anything', text }]);
+});
+
+test('a ready word can refresh its later dictionary label without polling indefinitely on failure', async t => {
+  const pending = [{ id: 'new', dictionary: { pending: true } }];
+  let polls = 0;
+  const { watch, get } = openComposer({}, () => true, undefined, async () => { polls++; });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  async function advance() {
+    t.mock.timers.tick(30000);
+    await Promise.resolve();
+  }
+  watch([], pending, 'live');
+  await advance();
+  assert.equal(polls, 1);
+  watch([], [{ id: 'new', dictionary: { senseId: 'matched' } }], 'live');
+  await advance();
+  assert.equal(polls, 1);
+  watch([], pending, 'live');
+  for (let i = 0; i < 6; i++) await advance();
+  assert.equal(polls, 4);
+  assert.equal(get('word-refresh-error').hidden, true);
 });

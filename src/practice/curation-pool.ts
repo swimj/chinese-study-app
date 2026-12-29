@@ -239,6 +239,19 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     link(item, trained ? 'admitted' : 'admitted-unpractised');
   }
   const context = practiceContext(db);
+  // Keep the historical admission judgment intact. When the learner has
+  // corrected a save, show the curator what the word means now.
+  const savedWords = new Map(context.saved?.filter(item => item.dictionary).map(item => [item.id, item]));
+  for (const intake of context.wordIntakes ?? []) {
+    if (intake.savedIds?.length !== 1) continue;
+    const item = savedWords.get(intake.savedIds[0]);
+    const admission = admissions.get(intake.id);
+    const request = admission?.request;
+    if (!item?.dictionary || !item.word || !admission || !request) continue;
+    const original = request.forms.find(f => f.form === item.title);
+    if (original && (original.pinyin !== item.word.pinyin || original.gloss !== item.word.meaning))
+      admissions.set(intake.id, { ...admission, request: { ...request, explanation: item.dictionary.explanation } });
+  }
   const threads = new Map((context.annotationThreads ?? []).map(thread => [thread.id, thread]));
   const documents = new Map(context.reading ? documentsFor(context.reading).map(doc => [doc.id, doc]) : []);
   const cooling = coolingReadForms(db, now, zone);

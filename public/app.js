@@ -310,7 +310,7 @@ const capture = createCapture({
 });
 function watchIntakeProgress() {
   const hiddenInPractice = page === 'practice' && !ui.tutorOpen;
-  capture.watch(hiddenInPractice ? [] : state.wordIntakes, hiddenInPractice ? [] : state.saved);
+  capture.watch(hiddenInPractice ? [] : state.wordIntakes, hiddenInPractice ? [] : state.saved, state.mode);
 }
 async function refreshIntakeProgress() {
   const revision = requestRevision;
