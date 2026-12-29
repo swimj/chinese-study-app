@@ -180,7 +180,9 @@ starts no server, job or model and makes no PostgreSQL connection.
 ## Collect developer notes
 
 On the hosted Journal, only the [operator](hosted/RUNBOOK.md#create-or-suspend-an-account)
-can use developer notes, and only for their own account.
+can use developer notes, and only for their own account. Hosted saves wait
+for a server receipt. Follow the [hosted collection steps](hosted/RUNBOOK.md#collect-developer-notes-on-the-mini)
+to connect Shape Manipulator. The device queue and manual pull below cover the fixture.
 
 On the fixture, developer mode is off by default. Enabling it lets **anyone who can reach the journal** read and write feedback and screenshots. Use it only on a trusted network. The snapshot can include private conversations and the image can show unfinished answers or drafts.
 

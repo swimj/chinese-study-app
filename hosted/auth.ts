@@ -30,14 +30,19 @@ export async function authenticate(pool: Pool, config: ReturnType<typeof browser
   return { view, sid, scope: verifiedRequest(binding) };
 }
 
-// Limit failed database lookups for this small intake independently of
-// browser traffic. Don't trust client-supplied forwarding addresses or keep
+export function connectionBearer(authorization?: string[]) {
+  const token = authorization?.length === 1 && authorization[0].startsWith('Bearer ') && authorization[0].slice(7);
+  return token && connectionTokenPattern.test(token) ? token : undefined;
+}
+
+// Limit failed connection lookups independently of browser traffic.
+// Don't trust client-supplied forwarding addresses or keep
 // attacker-controlled keys. Reserve before awaiting SQL, refund on success.
 const burst = 30;
 let remaining = burst, last = performance.now();
 export async function authenticateConnection(pool: Pool, operation: Operation, authorization?: string[]) {
-  const token = authorization?.length === 1 && authorization[0].startsWith('Bearer ') && authorization[0].slice(7);
-  if (!token || !connectionTokenPattern.test(token)) throw new InvalidToken();
+  const token = connectionBearer(authorization);
+  if (!token) throw new InvalidToken();
   const now = performance.now();
   remaining = Math.min(burst, remaining + (now - last) / 1000);
   last = now;

@@ -9,7 +9,7 @@ export async function bootstrap(admin: Pool) {
   await transaction(admin, async client => { await client.query(setup); });
 }
 
-export const versions = ['001_journal','002_domain','003_language','004_content','005_connections'];
+export const versions = ['001_journal','002_domain','003_language','004_content','005_connections','006_dev_reports'];
 
 export async function migrate(migrator: Pool) {
   await transaction(migrator, async client => {
@@ -52,5 +52,21 @@ export function setEnabled(migrator: Pool, learnerId: string, enabled: boolean):
       where learner_id = $1 returning learner_id as "learnerId", generation`, [learnerId, enabled]);
     if (!rows.length) throw new Error('Unknown learner');
     return rows[0];
+  });
+}
+
+export function collectThrough(pool: Pool, learner: string, through: number, apply: boolean,
+                               preview: (count: number) => void) {
+  return transaction(pool, async db => {
+    await db.query('set local role journal_owner');
+    await bind(db, learner);
+    const operator = await db.query(`select from control.learners l join journal.settings s using(learner_id)
+      where learner_id=$1 and s.operator for update of l`, [learner]);
+    if (!operator.rowCount) throw new Error('Expected an operator journal');
+    const pending = 'learner_id=$1 and id <= $2 and collected_at is null';
+    const { rows } = await db.query<{ count: number }>(
+      'select count(*)::int from journal.dev_notes where ' + pending, [learner, through]);
+    preview(rows[0].count);
+    if (apply) await db.query('update journal.dev_notes set collected_at=now() where ' + pending, [learner, through]);
   });
 }

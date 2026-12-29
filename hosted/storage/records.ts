@@ -26,8 +26,10 @@ function readStatement(audit: boolean) {
             'vacancies', input_json->'vacancies',
             'ids', array(select c->>'id' from json_array_elements(input_json->'candidates') c)
           ) end as "openList"`);
+        // Retention can leave holes in the worker's positional sequence.
+        const order = name === 'dev_notes' ? 'id as sequence' : 'sequence';
         return `select '${name}' as name, v.sequence, row_to_json(v) as value from
-      (select sequence,${select.join()} from journal.${name} where learner_id=$1) v`;
+      (select ${order},${select.join()} from journal.${name} where learner_id=$1) v`;
       })
       .join(' union all ') + ' order by name, sequence'
   );
@@ -100,7 +102,20 @@ function changes(previous: Baseline, current: Baseline, insertOnly: boolean): Sa
         );
       });
     }
-    const updated = [...after.rows].filter(([id, row]) => before?.rows.get(id) !== row).map(([, row]) => row);
+    const updated: string[] = [];
+    for (const [id, row] of after.rows) {
+      const prior = before?.rows.get(id);
+      if (prior === row) continue;
+      if (name === 'dev_notes' && prior) {
+        // The only edit is a replay supplying a missing screenshot. Never
+        // upsert an old note that retention may already have removed.
+        const note = JSON.parse(row) as Unit['rows']['dev_notes'][number];
+        work.push(async (client, owner) => {
+          await client.query(`update journal.dev_notes set attachment_id=$3
+            where learner_id=$1 and id=$2 and attachment_id is null`, [owner, note.id, note.attachment_id]);
+        });
+      } else updated.push(row);
+    }
     if (!updated.length) continue;
     // Only fields declared by the codec are columns. The codec places any
     // open-ended data under a fixed JSON field.
@@ -110,7 +125,7 @@ function changes(previous: Baseline, current: Baseline, insertOnly: boolean): Sa
     const values = columns.map((key) => (serialized.includes(key) ? `(v.item->>'${key}')::json` : 'r.' + quote(key)));
 
     const conflict =
-      insertOnly || appendOnly.has(name)
+      insertOnly || appendOnly.has(name) || name === 'dev_notes'
         ? ''
         : `on conflict (${['learner_id', ...keys.map(quote)].join()})
       do update set (${cols}) = row(${columns.map((key) => 'excluded.' + quote(key)).join()})`;
@@ -129,7 +144,7 @@ function changes(previous: Baseline, current: Baseline, insertOnly: boolean): Sa
 export type Workspace = JournalWorkspace & {
   version: number;
   before: Baseline;
-  knownImages: Set<string>;
+  knownImages: Map<string, Buffer>;
   knownReceipts: Set<string>;
 };
 export async function hydrate(
@@ -156,19 +171,24 @@ export async function hydrate(
       options.version ??
       Number((await client.query('select version from journal.settings where learner_id=$1', [owner])).rows[0].version),
     before: initialized ? snapshot(db, undefined, true) : new Map(),
-    knownImages: new Set(db.images.keys()),
+    knownImages: new Map(db.images),
     knownReceipts: new Set(db.lookupReceipts.keys()),
   };
 }
 
-function appendImages(db: Unit, known: Set<string>): Save[] {
+function appendImages(db: Unit, known?: Map<string, Buffer>): Save[] {
   const writes: Save[] = [];
   for (const [key, bytes] of db.images) {
-    if (known.has(key)) continue;
     const [kind, id] = key.split('/');
-    known.add(key);
+    // A new developer upload can have the same content ID within one burst.
+    const previous = known?.get(key);
+    if (previous && (kind !== 'developer' || previous === bytes)) continue;
+    known?.set(key, bytes);
     writes.push(async (client, owner) => {
-      await client.query('insert into journal.images values ($1,$2,$3,$4) on conflict do nothing', [
+      const upload = known && kind === 'developer';
+      await client.query(upload ? `insert into journal.images (learner_id,kind,id,bytes,uploaded_at) values ($1,$2,$3,$4,now())
+        on conflict (learner_id,kind,id) do update set uploaded_at=excluded.uploaded_at`
+        : 'insert into journal.images (learner_id,kind,id,bytes) values ($1,$2,$3,$4) on conflict do nothing', [
         owner,
         kind,
         id,
@@ -185,8 +205,7 @@ export function detach(ws: Workspace): Save | undefined {
   const { db } = ws;
   if (db.isTransaction) throw new Error('Cannot publish an incomplete action');
   const after = snapshot(db, ws.before);
-  const writes = changes(ws.before, after, false);
-  writes.push(...appendImages(db, ws.knownImages));
+  const writes = [...appendImages(db, ws.knownImages), ...changes(ws.before, after, false)];
   for (const [id, { fingerprint, status, result }] of db.lookupReceipts) {
     if (ws.knownReceipts.has(id)) continue;
     ws.knownReceipts.add(id);
@@ -217,6 +236,6 @@ export function detach(ws: Workspace): Save | undefined {
 }
 
 export async function insertJournal(client: PoolClient, owner: string, db: Unit) {
-  for (const write of [...changes(new Map(), snapshot(db), true), ...appendImages(db, new Set())])
+  for (const write of [...appendImages(db), ...changes(new Map(), snapshot(db), true)])
     await write(client, owner);
 }

@@ -34,7 +34,9 @@ Run the [checks](#checks) in another terminal. For an explicitly offline start, 
 
 ## Leave developer feedback
 
-On the hosted Journal, developer notes are available to the [operator](hosted/RUNBOOK.md#create-or-suspend-an-account) for their own journal. To try them on the fixture, start with `JOURNAL_DEV_NOTES=1 npm start` and reload. On desktop, click **Dev** on the left edge or press **Ctrl+Shift+Y**. **Enter** saves on this device and returns to the previous control. The browser retries uploads in the background and when you reopen the same journal with developer mode enabled. **Escape** discards the open draft. No tutor or model receives the note. Anyone with access to the fixture can read its notes and screenshots while this mode is on.
+On the hosted Journal, the operator can leave notes in their own journal and [connect Shape Manipulator on the Mini](hosted/RUNBOOK.md#collect-developer-notes-on-the-mini) to collect them with screen context and optional screenshots. On desktop, click **Dev** on the left edge or press **Ctrl+Shift+Y**. **Enter** waits for a server receipt. **Escape** discards the open draft. The Journal keeps developer notes out of tutor conversations and model calls.
+
+To try the editor on the fixture, start with `JOURNAL_DEV_NOTES=1 npm start` and reload. **Enter** saves on this device and returns to the previous control. The browser retries uploads in the background and when you reopen the same journal with developer mode enabled. Anyone with access to the fixture can read its notes and screenshots while this mode is on.
 
 The [developer notes runbook](RUNBOOK.md#send-observations-to-the-chief-for-review) covers pulling notes from a local server into the chief’s **pending** inbox.
 
