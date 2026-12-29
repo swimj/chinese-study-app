@@ -85,10 +85,19 @@ Calendar days follow the device time zone, including when the learner travels.
 - **Read** shows each visited reading once, at its last recorded visit.
   Preview the passage and choose **Continue reading**. Lookups and questions in
   the reader stay with the reading.
-- **Saved** can show a word in place or link to its message or saved item, including a quiet save,
-  a practice save or a ChatGPT note. A saved word takes the place of
-  its Stash request. Archived groups and deleted pieces follow
-  [Scrapbook visibility](../public/scrapbook.js).
+- **Saved** gathers the day’s words at the most recent word save, across
+  visits. One word keeps its own title. For several, the row names up to
+  three and gives the total. Open it to read the words, pronunciations,
+  meanings and learner notes without leaving Stash. A source link can
+  reopen a message, practice answer, passage or saved item.
+- Stash words replace their intake requests. For popup selections and
+  plain text kept without analysis, History treats up to eight letters,
+  digits or middle dots containing Mandarin characters as a short expression.
+  A popup save uses the last matching answer at save time from the learner’s
+  own lookup record. If it’s missing, ambiguous or flagged, show the sentence
+  instead. Longer passages stay with the reading.
+- Photos, lines and ChatGPT notes keep individual rows. Archived groups
+  and deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
 - **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat
   closed from the bar. The first learner message supplies the date and
   up to 200 characters of text. A photo can use the selected action.
@@ -108,9 +117,7 @@ Undated saves stay in Saved items. No dates come from nearby entries.
 
 The phone keeps one column and full-screen chats. Recent entries can start below
 the first screen. Leave touch navigation for a separate decision.
-Try one expandable entry for all words saved during a day, even across
-many visits. Consider a theme only if it helps someone find a word.
-This layout keeps the existing entries, grouping and dates. How a longer
+How a longer
 conversation might be distilled, when the tutor should volunteer a next
 step and how to share memory across chats remain open.
 Completed sessions, tutor descriptions, exercise explanations and goal

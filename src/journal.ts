@@ -82,6 +82,7 @@ import {
   OfflineWordUnavailable, type WordIntake, type WordContent, type WordDecision,
 } from './intake/word-intake.ts';
 import { activeWithdrawals, admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './intake/admission.ts';
+import { historyWords } from './reading/history-words.ts';
 import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './reading/lookup-encounters.ts';
 import {
   admittedWithLookups, retiredAdmissionForms, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
@@ -706,6 +707,7 @@ function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: 
     mode,
     pending: pendingCards(s),
     ...exchangeHistory(s, messageEvents(db)),
+    historyWords: historyWords(s, repository.lookupSource(db)),
     board: s.board,
     wordIntakes: s.wordIntakes,
     tutor: s.tutor,

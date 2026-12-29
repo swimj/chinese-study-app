@@ -210,6 +210,16 @@ test('lost lookup replies are one encounter, and lookup evidence belongs only to
   await b.json('/api/reader-lookup', {previousDecisionId:first.id}, 404);
   assert.equal(a.calls('reading_lookup').length, 1);
   assert.equal(a.calls('reader_catalog_growth').length, 1);
+
+  const capture = ownerId => ({ type: 'captureReading', anchor: { surface: 'read', ownerId,
+    startId: 'p1', endId: 'p1', startOffset: 2, endOffset: 4, quote: '绕路' } });
+  const saved = await a.act(capture(documentId));
+  assert.deepEqual(Object.values(saved.historyWords), [{ pinyin: 'rào lù', meaning: 'detour' }]);
+  const other = await b.act({ type:'importReading', url:'https://example.org/route', pastedText:'今天绕路回家。' });
+  const fallback = [{ sentence: '今天绕路回家。' }];
+  assert.deepEqual(Object.values((await b.act(capture(other.documentId))).historyWords), fallback);
+  await a.json('/api/reader-lookup/feedback', { id: first.id });
+  assert.deepEqual(Object.values((await a.state()).historyWords), fallback);
 });
 
 test('the sealed private journal reopens through HTTP after import and restart', async t => {

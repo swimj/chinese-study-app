@@ -95,11 +95,12 @@ test('pointing supports keyboard selection and cancellation without following a 
 
 test('piece links survive reload and a missing piece keeps the learner in the Scrapbook', async ({ page, fixtureURL }) => {
   await page.goto(fixtureURL);
-  await page.locator('.history-entry').filter({ hasText: '分心' }).click();
-  await expect(page.locator('.history-preview')).toContainText('fēnxīn');
-  await expect(page.locator('.history-preview a')).toHaveCount(0);
   await page.locator('.history-entry').filter({ hasText: '屠龙之技' }).click();
-  await page.locator('.history-preview a[href^="#scrapbook/piece/"]').click();
+  const words = page.locator('.history-words li');
+  const standalone = words.filter({ hasText: '分心' });
+  await expect(standalone).toContainText('fēnxīn');
+  await expect(standalone.locator('a')).toHaveCount(0);
+  await words.filter({ hasText: '屠龙之技' }).locator('a[href^="#scrapbook/piece/"]').click();
   const focused = page.locator('.scrap:focus');
   await expect(focused).toBeInViewport();
   const key = await focused.evaluate(el => el.closest('[data-piece]').dataset.piece);

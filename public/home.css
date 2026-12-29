@@ -394,3 +394,14 @@ body:not([data-view="home"]) .folding-question { display: none; }
   font: 1.1rem/1.4 var(--serif);
   overflow-wrap: anywhere;
 }
+
+.history-words { list-style: none; }
+.history-words li { padding: .42rem 0; }
+.history-words li + li { border-top: 1px solid var(--rule); }
+.history-words strong { margin-right: .55rem; font-size: 1.12em; }
+.history-words p { margin: .15rem 0 0; }
+.history-words .history-note { font-style: italic; }
+.history-words a { display: block; width: fit-content; padding: .28rem 0; }
+@container record (max-width: 26rem) {
+  .history-words { margin-left: 0; }
+}

@@ -62,6 +62,7 @@ test('History sits beside Stash and follows the compact offers as Home narrows',
 test('a word without another source can be read in History without leaving Stash', async ({ page, fixtureURL }) => {
   await page.route('**/api/state', async route => {
     const state = await (await route.fetch()).json();
+    for (const piece of state.saved) piece.savedAt = '2020-01-01T00:00:00Z';
     state.saved.push({ kind: 'Word', id: 'standalone', title: '散步', detail: 'sànbù · take a walk',
       word: { pinyin: 'sànbù', meaning: 'take a walk' }, savedAt: new Date().toISOString() });
     await route.fulfill({ json: state });
@@ -260,3 +261,89 @@ test('expanded History keeps focus and place across updates and navigation', asy
   await expect(entry).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
 });
+
+test('daily words keep the exact link, place and draft through a new save and a passage visit',
+  { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+    const response = await page.request.post(fixtureURL + '/api/action', { data: {
+      type: 'captureReading', id: crypto.randomUUID(), note: 'When the audience leaves',
+      anchor: { surface: 'read', ownerId: 'after-the-show', startId: 'opening', endId: 'opening',
+        startOffset: 3, endOffset: 5, quote: '散场' },
+    } });
+    await expect(response).toBeOK();
+    const state = await response.json();
+    const passage = state.annotationThreads.at(-1);
+    const when = Date.parse(passage.capturedAt);
+    const words = [
+      ['改天', 'gǎitiān', 'another day'], ['顺便', 'shùnbiàn', 'while you’re at it'],
+      ['凑巧', 'còuqiǎo', 'by coincidence'], ['来得及', 'láidejí', 'have time to spare'],
+      ['撑开', 'chēngkāi', 'open out'], ['折回去', 'zhé huíqù', 'turn back'],
+      ['正好', 'zhènghǎo', 'just right'], ['敲门', 'qiāomén', 'knock on the door'],
+      ['难怪', 'nánguài', 'no wonder'], ['认领', 'rènlǐng', 'claim'],
+      ['闷', 'mēn', 'stuffy'], ['散步', 'sànbù', 'take a walk'],
+      ['附近', 'fùjìn', 'nearby'], ['不过', 'búguò', 'however'],
+      ['走廊', 'zǒuláng', 'corridor'], ['窗台', 'chuāngtái', 'windowsill'],
+      ['一群', 'yì qún', 'a group'], ['随手', 'suíshǒu', 'in passing'],
+      ['钥匙', 'yàoshi', 'key'], ['雨伞', 'yǔsǎn', 'umbrella'],
+      ['门口', 'ménkǒu', 'doorway'], ['干脆', 'gāncuì', 'simply'],
+      ['一会儿', 'yíhuìr', 'a little while'], ['借', 'jiè', 'borrow'],
+    ];
+    for (const item of state.saved) item.savedAt = new Date(when - 86400000).toISOString();
+    passage.capturedAt = new Date(when + 5000).toISOString();
+    for (const [i, [title, pinyin, meaning]] of words.entries()) {
+      state.saved.push({ kind: 'Word', id: 'day-' + i, title, word: { pinyin, meaning },
+        savedAt: new Date(when + (24 - i) * 1000).toISOString(),
+        source: i === 2 ? '凑巧在车站遇见了老朋友。' : '' });
+    }
+    const pending = { id: 'pending', kind: 'Note', title: 'Waiting', triage: { status: 'pending' } };
+    state.saved.push(pending);
+    const update = Promise.withResolvers();
+    let first = true;
+    await page.route('**/api/state', async route => {
+      if (!first) await update.promise;
+      first = false;
+      await route.fulfill({ json: state });
+    });
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 920 });
+    await page.goto(fixtureURL);
+    const row = page.getByRole('button', { name: /Saved.*改天.*25 words/ });
+    await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    if (!isMobile) await page.screenshot({ path: info.outputPath('words-closed.png') });
+    if (isMobile) await row.tap();
+    else await row.press('Enter');
+    const list = page.locator('.history-words');
+    await expect(list.getByRole('listitem')).toHaveCount(25);
+    await expect(list).toContainText('sànchǎng · The show ends');
+    await expect(list).toContainText('When the audience leaves');
+    await expect(list).toContainText('凑巧在车站');
+    await row.evaluate(el => el.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: info.outputPath(isMobile ? 'words-phone.png' : 'words-open.png'),
+      fullPage: !isMobile, scale: 'css' });
+    await page.locator('#stash-word').click();
+    const field = page.locator('#word-text');
+    await field.fill('难得');
+    const passageLink = list.getByRole('link', { name: 'Open passage · 散场' });
+    await passageLink.focus();
+    await passageLink.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const y = (await passageLink.boundingBox()).y;
+    pending.triage.status = 'failed';
+    state.saved.push({ kind: 'Word', id: 'extra', title: '下次', word: { pinyin: 'xiàcì', meaning: 'next time' },
+      savedAt: new Date(when + 30000).toISOString() });
+    update.resolve();
+    await expect(list.getByRole('listitem')).toHaveCount(26);
+    await expect(passageLink).toBeFocused();
+    expect((await passageLink.boundingBox()).y).toBeCloseTo(y, 0);
+    if (isMobile) await passageLink.tap();
+    else await passageLink.press('Enter');
+    await expect(page.locator('.reader-scroll')).toBeVisible();
+    await expect(page).toHaveURL(/#read\/annotation\//);
+    await page.goBack();
+    await expect(passageLink).toBeFocused();
+    await expect(field).toHaveValue('难得');
+    await expect.poll(async () => (await passageLink.boundingBox()).y).toBeCloseTo(y, 0);
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    await expectHomeFits(page);
+    await page.screenshot({ path: info.outputPath('words-large.png'), scale: 'css' });
+    await passageLink.press('Escape');
+    await expect(page.getByRole('button', { name: /Saved.*26 words/ })).toBeFocused();
+  });
