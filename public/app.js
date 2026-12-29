@@ -1792,19 +1792,15 @@ function focusScrapbookTarget(target) {
   const destination = target.querySelector('.saved-photo') || target;
   focusTarget(target, destination);
   let scrollTop = window.scrollY;
-  const documentTop = () => target.getBoundingClientRect().top + window.scrollY;
-  let pieceTop = documentTop();
   const observer = new ResizeObserver(() => {
-    // Reflow can move both the piece and the browser's scroll anchor, by
-    // different amounts. A manual scroll leaves the piece at its document offset.
-    const scrolledAway = window.scrollY !== scrollTop && Math.abs(documentTop() - pieceTop) <= 1;
-    if (document.activeElement !== target || scrolledAway) {
+    // Previews and photos above the link can load late. Once the viewport
+    // moves independently, leave it alone even if the layout changed too.
+    if (document.activeElement !== target || window.scrollY !== scrollTop) {
       observer.disconnect();
       return;
     }
     destination.scrollIntoView({ block: 'nearest' });
     scrollTop = window.scrollY;
-    pieceTop = documentTop();
   });
   observer.observe(get('scrapbook'));
   target.addEventListener('blur', () => observer.disconnect(), { once: true });
