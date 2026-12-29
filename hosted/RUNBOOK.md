@@ -236,13 +236,34 @@ just that key with a private editor. Preserve other keys, keep mode 0600
 and remove the temporary copy. Keep secrets out of commands, logs and chat.
 Close the tunnel.
 
-**Connect the collector.** Follow the [sm collection setup](https://github.com/swimj/shape-manipulator/blob/main/docs/collections.md#connect-the-project).
-Use a permanent name such as `dev-notes`, kind `collection` and credential
-`journal_operator`. Use the exact approved HTTPS Journal origin for both
-`read` (`/sm/reports`) and `confirm` (`/sm/reports/confirm`). Enable the
-name only after checking the declaration and the private origin approval.
-Issuing a token alone starts no deliveries. A manual collection can file
-and confirm real notes.
+**Connect the collector.** Issuing a token alone starts no deliveries.
+Keep collection off until you upgrade sm to a release that accepts paths.
+The current version rejects them, and the [sm setup guide](https://github.com/swimj/shape-manipulator/blob/main/docs/collections.md#connect-the-project)
+may still ask for full addresses until that release.
+
+Keep the Journal address private. The public [project declaration](../ops/diagnostics.toml)
+gives sm only the read and confirm paths and the credential name for
+`dev-notes`. Keep that name permanent so sm can recognize repeats.
+
+Before enabling `dev-notes`, follow **Switch over once** above to mark
+notes the old script already delivered as collected. The first read takes
+everything still offered. Even a manual collection can file and confirm
+real notes.
+
+In sm's private config, replace the example address under
+`[diagnostics.origins]` with the Journal's exact HTTPS origin and bind it
+to `journal_operator`. Check the binding, then enable collection by adding
+`dev-notes` to `collections` under `[diagnostics]`. Preserve existing entries
+when merging this example.
+
+```toml
+[diagnostics]
+declaration = "ops/diagnostics.toml"
+collections = ["dev-notes"]
+
+[diagnostics.origins]
+"https://app.example.org" = ["journal_operator"]
+```
 
 **Replace or revoke.** List the operator's connections. Set `CONNECTION`
 to the old `sm_operator` ID. If it might have leaked, revoke it immediately.
