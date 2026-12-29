@@ -341,9 +341,12 @@ test('daily words keep the exact link, place and draft through a new save and a 
     await expect(page.locator('.reader-scroll')).toBeVisible();
     await expect(page).toHaveURL(/#read\/annotation\//);
     await page.goBack();
+    // The opening visit can refresh the Read row after Back, replacing
+    // the list. Check the final focus and position after that render.
+    await expect(page.locator('#wall-read .offer')).toHaveText('散场以后');
     await expect(passageLink).toBeFocused();
     await expect(field).toHaveValue('难得');
-    await expect.poll(async () => (await passageLink.boundingBox()).y).toBeCloseTo(y, 0);
+    await expect.poll(() => passageLink.evaluate(el => el.getBoundingClientRect().y)).toBeCloseTo(y, 0);
     await page.addStyleTag({ content: ':root { font-size: 150% }' });
     await expectHomeFits(page);
     await page.screenshot({ path: info.outputPath('words-large.png'), scale: 'css' });
