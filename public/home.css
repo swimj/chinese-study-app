@@ -366,7 +366,7 @@ body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [dat
 .entry-label, #history-entries small, #history-undated { color: var(--quiet); font: 1rem/1.4 var(--serif); }
 #history-entries small { display: block; }
 .history-preview {
-  margin: 0 0 .8rem 4.25rem;
+  margin: .55rem 0 .8rem 4.25rem;
   padding-left: .85rem;
   border-left: 2px solid var(--line);
   font: 1rem/1.5 var(--serif);
@@ -379,7 +379,6 @@ body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [dat
 @container record (max-width: 18rem) {
   .history-entry { grid-template-columns: minmax(0, 1fr) 1rem; row-gap: 0; }
   .entry-label { grid-column: 1 / -1; }
-  .history-preview { margin-left: 0; }
 }
 
 body:not([data-view="home"]) .folding-question { display: none; }
@@ -396,14 +395,14 @@ body:not([data-view="home"]) .folding-question { display: none; }
 }
 
 .history-words { list-style: none; }
-.history-words li { padding: .42rem 0; }
-.history-words li + li { border-top: 1px solid var(--rule); }
+.history-words > li { padding: .42rem 0; }
+.history-words > li + li { border-top: 1px solid var(--rule); }
 .history-words strong { margin-right: .55rem; font-size: 1.12em; }
 .history-words p { margin: .15rem 0 0; }
 .history-words .history-note { font-style: italic; }
 .history-words a { display: block; width: fit-content; padding: .28rem 0; }
 @container record (max-width: 26rem) {
-  .history-words { margin-left: 0; }
+  .history-preview { margin-left: 0; }
 }
 
 .entry-with-photo {
@@ -479,3 +478,15 @@ html:has(.history-viewer[open]) { overflow: hidden; }
 .history-stage .photo-frame { margin: auto; flex: none; }
 .history-stage.actual-size .photo-frame,
 .history-stage.actual-size .photo-frame img { max-inline-size: none; max-block-size: none; }
+
+.history-preview h4 { margin: .9rem 0 .15rem; font: italic 1rem/1.5 var(--serif); color: var(--quiet); }
+.history-preview .history-words { padding: 0; margin: 0; }
+.history-preview > a, #history-undated a { display: inline-block; padding-block: .35rem; }
+.history-preview summary { color: var(--solid); padding-block: .35rem; cursor: pointer; }
+.history-preview .history-full[open] > summary { margin-bottom: .25rem; }
+.history-excerpt:has(+ details[open]) { display: none; }
+.history-preview .external-triage { font-size: 1rem; }
+.history-preview .external-triage a { display: inline-block; padding-block: .3rem; }
+.history-source, .history-translation { color: var(--quiet); }
+.history-reply { color: var(--tutor-ink); }
+.history-words li, .history-entry { scroll-margin-block: 1.5rem; }

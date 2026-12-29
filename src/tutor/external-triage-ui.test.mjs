@@ -7,7 +7,8 @@ import { initialReading } from '../reading/reading.ts';
 
 const noteId = 'external-note';
 const wordId = 'saved-word';
-const noteHref = '#scrapbook/piece/saved%3A' + noteId;
+const noteHref = '#home/save/saved%3A' + noteId;
+const legacyHref = '#scrapbook/piece/saved%3A' + noteId;
 const detail = '“我刚才再去了。”\n\n又 came up in our chat.\n\nChatGPT feedback · Use 又 for an action that already happened.';
 
 async function until(check) {
@@ -20,7 +21,7 @@ async function until(check) {
 }
 
 test('the saved note updates in place through retry and links its destinations and original wording', async t => {
-  const window = new Window({ url: 'http://localhost/' + noteHref, settings: { disableCSSFileLoading: true } });
+  const window = new Window({ url: 'http://localhost/' + legacyHref, settings: { disableCSSFileLoading: true } });
   const { document } = window;
   const html = readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8');
   document.write(html);
@@ -114,7 +115,9 @@ test('the saved note updates in place through retry and links its destinations a
   outcome().querySelector('a').click();
   await until(() => document.activeElement === wordCard());
   wordCard().querySelector('a').click();
-  await until(() => document.activeElement === noteCard());
+  await until(() => document.activeElement.matches('.history-entry[aria-expanded="true"]'));
+  assert.equal(document.querySelector('.history-preview .external-quote').textContent, detail);
+  assert.equal(document.querySelector('.history-preview a').hash, '#home/save/saved%3A' + wordId);
   const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
   assert.equal(ids.length, new Set(ids).size);
   assert.equal(document.querySelectorAll('[data-piece]').length, 2);
@@ -199,13 +202,13 @@ test('the saved note updates in place through retry and links its destinations a
   const backToNotes = () => [...document.querySelectorAll('#saved-items [data-piece="saved:' + bankId + '"] a')];
   await until(() => forward().some(a => a.textContent === '银行'));
   assert.deepEqual(forward().map(a => a.textContent), ['银行', '行业']);
-  assert.deepEqual(backToNotes().map(a => a.hash), [noteHref, '#scrapbook/piece/saved%3A' + secondNoteId]);
+  assert.deepEqual(backToNotes().map(a => a.hash), [noteHref, '#home/save/saved%3A' + secondNoteId]);
   assert.deepEqual(backToNotes().map(a => a.textContent), ['Repeat visits (1) ↗', 'Repeat visits (2) ↗']);
 
   state.board.deletedPieces.push({ kind: 'saved', pieceId: secondNoteId }, { kind: 'saved', pieceId: industryId });
   await revisitScrapbook();
-  window.location.hash = noteHref;
-  await until(() => window.location.hash === noteHref && document.activeElement === noteCard());
+  window.location.hash = legacyHref;
+  await until(() => window.location.hash === legacyHref && document.activeElement === noteCard());
   assert.deepEqual(forward().map(a => a.textContent), ['银行']);
   assert.deepEqual(backToNotes().map(a => a.textContent), ['Original tutor note ↗']);
 });

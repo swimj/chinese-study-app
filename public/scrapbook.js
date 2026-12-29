@@ -11,8 +11,12 @@ const LOOSE = 'loose';
 const pieceKinds = { note: 'annotation', takeaway: 'annotation', word: 'saved', saved: 'saved', line: 'line', observation: 'observation' };
 const pieceLabels = { note: 'note', takeaway: 'takeaway', word: 'word', saved: 'saved item', line: 'chat line', observation: 'observation' };
 
+function saveHref(key) {
+  return '#home/save/' + encodeURIComponent(key);
+}
+
 export function savedPieceHref(id) {
-  return '#scrapbook/piece/' + encodeURIComponent('saved:' + id);
+  return saveHref('saved:' + id);
 }
 
 function pieceTarget(scrap) {
@@ -286,71 +290,205 @@ export function practiceOffer(view) {
   return { practice: 'Start a session', practiceTime, start: true };
 }
 
-// Use the same pieces that Saved items can focus, including individual deletions.
+// Use the scrapbook's visible pieces for deletion and conversation rules.
+// Its text matches are for browsing related material, never provenance.
 export function homeEntries(state, clusters) {
-  const entries = [];
+  const entries = [], undated = [];
   const saved = new Map(state.saved.map(item => [item.id, item]));
   const notes = new Map(state.annotationThreads.map(thread => [thread.id, thread]));
-  function add(at, label, text, href, more = 0, details) {
-    const time = Date.parse(at);
-    if (Number.isFinite(time)) entries.push({ time, label, text, href, more, ...details });
+  const readings = new Map(state.reading.documents.map(doc => [doc.id, { title: doc.title, saves: [] }]));
+  const visibility = readingVisibility(state.board);
+  const deleted = new Set((state.board?.deletedPieces || []).map(p => p.kind + ':' + p.pieceId));
+  // A routed word may carry a copy of its source note. A reused word
+  // keeps its own original context, even if a later note was deleted.
+  const hiddenContext = new Set();
+  for (const intake of state.wordIntakes || []) {
+    if (!intake.externalNoteId || !deleted.has('saved:' + intake.externalNoteId)) continue;
+    for (const id of intake.savedIds || []) {
+      if (saved.get(id)?.source === intake.context) hiddenContext.add(id);
+    }
   }
   function photo({ attachmentId, focus }) {
     const path = attachmentUrl(attachmentId);
     if (path) return { photo: { path, focus } };
   }
-  const visibility = readingVisibility(state.board);
-  for (const doc of state.reading.documents) {
-    if (visibility(doc.id).inHistory)
-      add(state.reading.bookmarkedAt[doc.id], 'Read', doc.title, '#read/source/' + encodeURIComponent(doc.id));
+  function record(save, at, documentId) {
+    const time = Date.parse(at);
+    const reading = readings.get(documentId);
+    if (reading) {
+      save.article = reading.title;
+      reading.saves.push({ ...save, time });
+    }
+    // Longer selections and discussions live under the reading. If its
+    // row is hidden, the saved passage still has a home of its own.
+    if (save.messages && reading && visibility(documentId).inHistory && Number.isFinite(time) && !save.word) return;
+    const label = save.messages && !save.word ? 'Noted' : 'Saved';
+    const row = { key: save.key, label, text: save.title, time, more: 0,
+      href: save.href || saveHref(save.key), ...photo(save) };
+    if (save.word) row.word = save;
+    else row.save = save;
+    (Number.isFinite(time) ? entries : undated).push(row);
   }
   for (const group of clusters) {
     for (const piece of group.scraps) {
       const key = pieceKey(piece);
       const lookup = state.historyWords?.[key];
-      if (piece.kind === 'note' && lookup) {
-        const thread = notes.get(piece.id);
-        const note = thread.messages.filter((m, i) => m.role === 'user' && thread.messages[i + 1]?.role !== 'assistant')
-          .map(m => m.text).join('\n');
-        add(thread.capturedAt, 'Saved', piece.quote, piece.href, 0, {
-          word: { key, ...lookup, note, action: 'Open passage', href: piece.href },
-        });
+      if (piece.kind === 'note') {
+        const { anchor, capturedAt, messages } = notes.get(piece.id);
+        const read = anchor.surface === 'read';
+        record({ key, title: anchor.quote, word: Boolean(lookup), ...lookup, messages,
+          href: piece.href, action: read ? 'Open passage' : 'Open discussion' },
+          capturedAt || messages[0]?.at, read ? anchor.ownerId : undefined);
+        continue;
       }
       if (pieceKinds[piece.kind] !== 'saved') continue;
       const item = saved.get(piece.id);
-      const href = savedPieceHref(item.id);
-      if (lookup && (item.message || item.practice)) {
-        const action = item.message ? 'Open message' : piece.href ? 'Open answer' : 'Open saved item';
-        add(item.savedAt, 'Saved', item.title, piece.href || href, 0, {
-          word: { key, ...lookup, action, href: piece.href || href, from: piece.from,
-            sentence: piece.context, note: piece.text },
-        });
-      } else if ((item.kind === 'Word' || lookup) && !item.attachmentId) {
-        const context = piece.context && piece.context !== item.detail ? piece.context : '';
-        const extra = !item.word || context || item.reference || piece.externalNotes;
-        add(item.savedAt, 'Saved', item.title, href, 0, {
-          word: { key, pinyin: piece.pinyin, meaning: piece.meaning, example: piece.example,
-            translation: piece.translation, context, href, action: extra ? 'Open saved item' : undefined },
-        });
-      } else if (item.message) {
-        add(item.savedAt, 'Saved', item.title, piece.href, 0, { saveId: item.id, from: piece.from, sentence: piece.context, note: piece.text });
+      const save = { key, title: item.title, word: !item.attachmentId && (item.kind === 'Word' || Boolean(lookup)),
+        ...lookup, ...item.word, attachmentId: item.attachmentId, focus: item.focus,
+        triage: piece.triage, wordDestinations: piece.wordDestinations, externalNotes: piece.externalNotes, id: item.id };
+      if (item.attachmentId && item.title === 'Photo' && item.source) save.title = item.source;
+      if (item.message || item.practice) {
+        save.from = piece.from || 'Practice';
+        save.sentence = item.source || piece.context;
+        save.note = item.detail;
+        save.href = piece.href;
+        if (piece.href) save.action = item.message ? 'Open message' : 'Open answer';
       } else {
-        const title = item.attachmentId && item.title === 'Photo' && item.source ? item.source : item.title;
-        add(item.savedAt, 'Saved', title, href, 0, photo(item));
+        if (!item.word) save.detail = item.detail;
+        if (!hiddenContext.has(item.id) && item.source !== save.title && item.source !== item.detail)
+          save.context = item.source;
       }
+      const ref = item.reference;
+      let documentId;
+      if (ref?.kind === 'reading') {
+        const [ownerId, paragraph, annotation] = ref.id.split('/');
+        documentId = ownerId;
+        const hidden = annotation && deleted.has('annotation:' + annotation);
+        if (hidden) delete save.context;
+        save.href = '#read/source/' + encodeURIComponent(hidden ? ownerId + '/' + paragraph : ref.id);
+        save.action = 'Open passage';
+      } else if (ref?.kind === 'annotation') {
+        const note = notes.get(ref.id);
+        if (!note || deleted.has('annotation:' + ref.id)) delete save.context;
+        else {
+          if (note.anchor.surface === 'read') documentId = note.anchor.ownerId;
+          save.href = '#' + note.anchor.surface + '/annotation/' + encodeURIComponent(ref.id);
+          save.action = documentId ? 'Open passage' : 'Open message';
+        }
+      } else if (ref?.kind === 'reflection') {
+        // Tutor context here is serialized JSON including all takeaways.
+        save.context = ref.label;
+      } else if (ref?.kind === 'attempt') {
+        save.context = [ref.label, ref.quote].filter(Boolean).join(' · ');
+        save.href = '#practice/attempt/' + encodeURIComponent(ref.id);
+        save.action = 'Open answer';
+      }
+      record(save, item.savedAt, documentId);
     }
+  }
+  for (const [id, { title, saves }] of readings) {
+    if (!visibility(id).inHistory) continue;
+    saves.sort((a, b) => (b.time || 0) - (a.time || 0));
+    const visit = Date.parse(state.reading.bookmarkedAt[id]);
+    const time = Number.isFinite(visit) ? visit : saves[0]?.time;
+    if (!Number.isFinite(time) && !saves.length) continue;
+    (Number.isFinite(time) ? entries : undated).push({
+      time, label: 'Read', text: title, href: '#read/source/' + encodeURIComponent(id), more: 0, saves,
+    });
   }
   for (const exchange of state.historyExchanges ?? []) {
     const chat = Boolean(exchange.threadId);
     const path = chat ? '#chat/line/' : '#home/exchange/';
-    add(exchange.at, chat ? 'Chatted' : 'Asked', exchange.text, path + encodeURIComponent(exchange.id), exchange.more, photo(exchange));
+    const time = Date.parse(exchange.at);
+    if (Number.isFinite(time)) entries.push({ time, label: chat ? 'Chatted' : 'Asked', text: exchange.text,
+      href: path + encodeURIComponent(exchange.id), more: exchange.more || 0, ...photo(exchange) });
   }
-  return entries.sort((a, b) => b.time - a.time);
+  return { entries: entries.sort((a, b) => b.time - a.time), undated };
 }
 
 function pieceKey(piece) {
   const { kind, pieceId } = pieceTarget(piece);
   return kind + ':' + pieceId;
+}
+
+export function createNoteDetails({ node, link, retryControl, wordHref = savedPieceHref }) {
+  function wordDestination({ form, intakeId, status, words }, scrap) {
+    const entry = node('li', 'Word intake · ');
+    const formLabel = node('span', form);
+    formLabel.lang = 'zh';
+    if (words.length === 1 && words[0].title === form) {
+      const word = link(form, wordHref(words[0].id));
+      word.lang = 'zh';
+      entry.append(word);
+      return entry;
+    }
+    entry.append(formLabel);
+    if (status === 'pending') entry.append(node('span', 'Preparing…', 'external-intake-status'));
+    if (status === 'clarify') {
+      entry.append(link('Reply to tutor', '#home/words/' + encodeURIComponent(intakeId), 'external-intake-status'));
+    }
+    if (status === 'failed') {
+      entry.append(node('span', 'Couldn’t prepare this word.', 'external-intake-status'),
+        retryControl('Retry word intake', { type: 'retryWord', intakeId }, scrap));
+    }
+    if (status === 'ready') {
+      if (!words.length) entry.append(node('span', 'Word is no longer in your saved items.', 'external-intake-status'));
+      for (const word of words) {
+        const destination = link(word.title, wordHref(word.id), 'external-intake-status');
+        destination.lang = 'zh';
+        entry.append(destination);
+      }
+    }
+    return entry;
+  }
+
+  function triageDetails(scrap) {
+    const triage = scrap.triage;
+    const details = node('div', undefined, 'external-triage');
+    details.tabIndex = -1;
+    if (triage.status === 'pending') {
+      details.append(node('p', 'Checking where this note fits…'));
+    } else if (triage.status === 'failed') {
+      details.append(node('p', 'Couldn’t review this note.'),
+        retryControl('Retry note review', { type: 'retryExternalTriage', noteId: scrap.id }, scrap));
+    } else {
+      const choices = node('ul');
+      for (const intake of scrap.wordDestinations) choices.append(wordDestination(intake, scrap));
+      for (const form of triage.corrections) {
+        const entry = node('li', 'Noticed correction · ');
+        const label = node('span', form);
+        label.lang = 'zh';
+        entry.append(label);
+        choices.append(entry);
+      }
+      if (triage.material) choices.append(node('li', 'Practice material'));
+      if (!choices.childElementCount) choices.append(node('li', 'Saved note'));
+      details.append(choices);
+      if (triage.reason) details.append(node('p', triage.reason));
+    }
+    return details;
+  }
+
+  function appendOriginalNotes(el, notes) {
+    if (notes.length === 1) {
+      el.append(link('Original tutor note ↗', savedPieceHref(notes[0].id), 'text-button'));
+      return;
+    }
+    const choices = node('ul', undefined, 'external-notes');
+    const seen = new Map();
+    for (const note of notes) {
+      const occurrence = (seen.get(note.title) || 0) + 1;
+      seen.set(note.title, occurrence);
+      const duplicateTitle = notes.some(other => other.id !== note.id && other.title === note.title);
+      const label = duplicateTitle ? note.title + ' (' + occurrence + ')' : note.title;
+      const entry = node('li');
+      entry.append(link(label + ' ↗', savedPieceHref(note.id), 'text-button'));
+      choices.append(entry);
+    }
+    el.append(node('p', 'Original tutor notes', 'small'), choices);
+  }
+
+  return { triageDetails, appendOriginalNotes };
 }
 
 export function createScrapbook({ host, list, node, link, openThread, submit }) {
@@ -434,81 +572,8 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
     return retry;
   }
 
-  function wordDestination({ form, intakeId, status, words }, scrap) {
-    const entry = node('li', 'Word intake · ');
-    const formLabel = node('span', form);
-    formLabel.lang = 'zh';
-    if (words.length === 1 && words[0].title === form) {
-      const word = link(form, savedPieceHref(words[0].id));
-      word.lang = 'zh';
-      entry.append(word);
-      return entry;
-    }
-    entry.append(formLabel);
-    if (status === 'pending') entry.append(node('span', 'Preparing…', 'external-intake-status'));
-    if (status === 'clarify') {
-      entry.append(link('Reply to tutor', '#home/words/' + encodeURIComponent(intakeId), 'external-intake-status'));
-    }
-    if (status === 'failed') {
-      entry.append(node('span', 'Couldn’t prepare this word.', 'external-intake-status'),
-        retryControl('Retry word intake', { type: 'retryWord', intakeId }, scrap));
-    }
-    if (status === 'ready') {
-      if (!words.length) entry.append(node('span', 'Word is no longer in your saved items.', 'external-intake-status'));
-      for (const word of words) {
-        const destination = link(word.title, savedPieceHref(word.id), 'external-intake-status');
-        destination.lang = 'zh';
-        entry.append(destination);
-      }
-    }
-    return entry;
-  }
-
-  function triageDetails(scrap) {
-    const triage = scrap.triage;
-    const details = node('div', undefined, 'external-triage');
-    details.tabIndex = -1;
-    if (triage.status === 'pending') {
-      details.append(node('p', 'Checking where this note fits…'));
-    } else if (triage.status === 'failed') {
-      details.append(node('p', 'Couldn’t review this note.'),
-        retryControl('Retry note review', { type: 'retryExternalTriage', noteId: scrap.id }, scrap));
-    } else {
-      const choices = node('ul');
-      for (const intake of scrap.wordDestinations) choices.append(wordDestination(intake, scrap));
-      for (const form of triage.corrections) {
-        const entry = node('li', 'Noticed correction · ');
-        const label = node('span', form);
-        label.lang = 'zh';
-        entry.append(label);
-        choices.append(entry);
-      }
-      if (triage.material) choices.append(node('li', 'Practice material'));
-      if (!choices.childElementCount) choices.append(node('li', 'Saved note'));
-      details.append(choices);
-      if (triage.reason) details.append(node('p', triage.reason));
-    }
-    return details;
-  }
-
-  function appendOriginalNotes(el, notes) {
-    if (notes.length === 1) {
-      el.append(link('Original tutor note ↗', savedPieceHref(notes[0].id), 'text-button'));
-      return;
-    }
-    const choices = node('ul', undefined, 'external-notes');
-    const seen = new Map();
-    for (const note of notes) {
-      const occurrence = (seen.get(note.title) || 0) + 1;
-      seen.set(note.title, occurrence);
-      const duplicateTitle = notes.some(other => other.id !== note.id && other.title === note.title);
-      const label = duplicateTitle ? note.title + ' (' + occurrence + ')' : note.title;
-      const entry = node('li');
-      entry.append(link(label + ' ↗', savedPieceHref(note.id), 'text-button'));
-      choices.append(entry);
-    }
-    el.append(node('p', 'Original tutor notes', 'small'), choices);
-  }
+  const { triageDetails, appendOriginalNotes } = createNoteDetails({ node, link, retryControl,
+    wordHref: id => '#scrapbook/piece/' + encodeURIComponent('saved:' + id) });
 
   function scrapElement(scrap) {
     const tag = scrap.href ? 'a' : 'article';

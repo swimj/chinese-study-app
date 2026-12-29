@@ -126,7 +126,7 @@ test('History opens the original with its mark and keeps Stash and keyboard posi
     await expect(page.locator('#tutor-history .selected-exchange')).toContainText(question);
   });
 
-test('a page of photos waits for visibility, not for bytes, and missing photos keep their links',
+test('a page of photos waits for visibility, not for bytes, and missing photos keep their captions',
   async ({ page, fixtureURL }, info) => {
     for (let i = 0; i < 15; i++) {
       const attachmentId = await photo(page, fixtureURL, 1200 + i, 800);
@@ -163,5 +163,6 @@ test('a page of photos waits for visibility, not for bytes, and missing photos k
     await expect(rows.first().locator('img')).toHaveCSS('visibility', 'hidden');
     await rows.first().click();
     await expect(page.locator('.history-preview')).toContainText('Photo unavailable');
-    await expect(page.getByRole('link', { name: 'Open saved item' })).toBeVisible();
+    await expect(rows.first()).toContainText('Photo number');
+    await expect(page.locator('.history-preview a')).toHaveCount(0);
   });

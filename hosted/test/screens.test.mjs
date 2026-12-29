@@ -17,8 +17,7 @@ test('a phone can reopen the ChatGPT original and see its review from History', 
   const page = await app.openPage({ viewport: { width: 390, height: 844 } });
   const original = (await app.state()).saved[0];
   await page.locator('.history-entry').filter({ hasText: original.title }).click();
-  await page.getByRole('link', { name: 'Open saved item' }).click();
-  const list = page.locator('#saved-items');
+  const list = page.locator('.history-preview');
   await expect(list.getByText('External tutor · ChatGPT', { exact: true })).toBeVisible();
   await expect(list.locator('.external-quote')).toContainText('昨天再下雨了。');
   await expect(list.locator('.external-triage')).toContainText('Noticed correction · 又');
@@ -40,10 +39,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await page.locator('#stash-keep').click();
     await page.locator('#stash-receipt a').click();
     await page.reload();
-    const photo = page.locator('.saved-photo img').first();
+    const photo = page.locator('.history-photo img').first();
     await expect(photo).toHaveAttribute('src', /^blob:/);
     await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-    await expect(page.locator('.saved-photo .photo-mark').first()).toBeVisible();
+    await expect(page.locator('.history-photo .photo-mark').first()).toBeVisible();
 
     await page.goto(new URL('/#library', page.url()).href);
     await page.locator('#library-reading-after-the-show').click();

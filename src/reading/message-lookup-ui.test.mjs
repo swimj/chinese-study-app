@@ -375,7 +375,7 @@ test('History opens saved chat, tutor and practice words together without anothe
   query('.history-entry').click();
   const list = query('.history-words');
   assert.equal(list.children.length, 3);
-  assert.match(list.children[0].textContent, /chēzhàn · bus stopAt the bus stop/);
+  assert.match(list.children[0].textContent, /chēzhàn · bus stopYou in chat · 车站在哪儿？At the bus stop/);
   assert.match(list.children[1].textContent, /车站在哪儿？/);
   assert.match(list.children[2].textContent, /chēzhàn · station/);
   assert.deepEqual([...list.querySelectorAll('a')].map(a => a.hash),

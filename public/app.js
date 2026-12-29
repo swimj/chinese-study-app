@@ -491,7 +491,7 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
-const homeHistory = createHomeHistory({ get, node, link, loadReadingPreviews });
+const homeHistory = createHomeHistory({ get, node, link, submit, loadReadingPreviews });
 function renderWall(clusters) {
   renderPracticeTicket();
   const reading = readingOffer(state);
@@ -1911,7 +1911,9 @@ async function navigate(initial = false) {
   if (page !== 'scrapbook') scrapbook.stopPicking();
   else scrapbook.showPhotos();
   // A restored full-screen chat would make the linked destination inert on a phone.
-  if (get('content').inert && ((page === 'scrapbook' && target.kind) || (page === 'chat' && target.kind === 'line'))) {
+  const historyLink = page === 'home' && (target.kind === 'save' || target.kind === 'undated');
+  const returningToHistory = page === 'home' && history.state?.historyReturn;
+  if (get('content').inert && (historyLink || returningToHistory || (page === 'scrapbook' && target.kind) || (page === 'chat' && target.kind === 'line'))) {
     ui.quickOpen = [];
     ui.tutorOpen = false;
   }
@@ -1921,7 +1923,7 @@ async function navigate(initial = false) {
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
   persist();
-  const restored = page === 'home' && !target.kind && homeHistory.restore();
+  const restored = page === 'home' && (!target.kind || historyLink) && homeHistory.restore(target);
   if (!initial && !restored && (previous !== page || page === 'scrapbook') && !target.kind) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
