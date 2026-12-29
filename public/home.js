@@ -116,6 +116,10 @@ function saveLinks(visibleSaved, wordIntakes) {
   const intakes = new Map((wordIntakes || []).map(intake => [intake.id, intake]));
   const externalNotesByWord = new Map();
   for (const intake of intakes.values()) {
+    if (intake.switchTo && intake.savedIds?.length === 1) {
+      const word = visibleSaved.get(intake.savedIds[0]);
+      if (word) word.offer = { id: intake.id, switchTo: intake.switchTo };
+    }
     const note = visibleSaved.get(intake.externalNoteId);
     if (!note) continue;
     for (const id of intake.savedIds || []) {
@@ -202,7 +206,7 @@ export function homeEntries(state) {
     const key = 'saved:' + item.id;
     const lookup = state.historyWords?.[key];
     const save = { key, title: item.title, word: !item.attachmentId && (item.kind === 'Word' || Boolean(lookup)),
-      ...lookup, ...item.word, attachmentId: item.attachmentId, focus: item.focus,
+      ...lookup, ...item.word, offer: item.offer, attachmentId: item.attachmentId, focus: item.focus,
       triage: item.triage, wordDestinations: item.wordDestinations, externalNotes: item.externalNotes, id: item.id };
     if (item.attachmentId && item.title === 'Photo' && item.source) save.title = item.source;
     if (item.message || item.practice) {

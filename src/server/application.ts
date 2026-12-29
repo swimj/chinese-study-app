@@ -37,9 +37,9 @@ export function createApplication(storage: JournalStorage, release: LanguageRele
   const catalog = openReaderCatalog(storage, release);
   catalog.snapshot();
   const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot, fixturePracticeExamples });
-  const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings, catalog.historyLookup);
   const ledger = readerLedger(storage);
   const growth = startReaderGrowth(ledger, catalog, activity);
+  const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings, { catalog, growth });
   const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, growth,
     activity, journal.recordPracticeLookup, journal.messageText);
   const imageRoutes: { url: string; directory: ImageStore }[] = [
@@ -75,7 +75,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   importPdf: 'Import PDF', captureReading: 'Save passage', capturePractice: 'Save from practice',
   captureMessage: 'Save from a conversation',
   annotate: 'Annotate reading', annotationPost: 'Post margin note',
-  addWord: 'Add word',
+  addWord: 'Add word', switchWordSense: 'Switch word sense',
   timeZone: 'Set learning time zone', flagExercise: 'Flag practice exercise',
   lessOfThisTopic: 'Less of this topic',
   clarifyWord: 'Clarify word', retryWord: 'Retry word preparation',

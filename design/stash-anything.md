@@ -41,6 +41,18 @@ Home offers **Photo or screenshot**, **A word**, **A phrase or line**,
 someone can recognize the difference between learning a word and keeping a
 quote. A photo can be the start of a question or the whole contribution.
 
+### A word with two common readings
+
+For 行 on its own, lead with “I took 行 (xíng) as ‘okay’. It’s a quick,
+casual way to agree to a plan.” Offer **Switch to háng · trade, profession,
+line of work** just below it. One tap changes the word, its example and
+what practice will teach. Keep that choice available when a bare repeat
+reuses the save. Ask first when the tutor has no reasonable default.
+
+With 她在这行干了十年, explain that she has worked in this field for ten
+years. A previous save for xíng is a different use. Look for háng in the
+learner’s dictionary and keep the sentence with this save.
+
 ### A line from a friend
 
 With 你可真行 on screen, offer likely next steps

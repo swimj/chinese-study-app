@@ -1,5 +1,5 @@
 import { trackDisplay } from './display.js';
-import { replyTarget } from './capture.js';
+import { replyTarget, wordForTurn } from './capture.js';
 
 export function captureForReply(turns, index) {
   const turn = turns[index];
@@ -10,21 +10,25 @@ export function captureForReply(turns, index) {
   if (origin?.role === 'user' && origin.captureKind) return origin;
 }
 
-export function createTutorPreviews({ get, ui, persist, openExchange }) {
+export function createTutorPreviews({ get, ui, persist, openExchange, wordSwitch }) {
+  const bubble = get('tutor-bubble');
   const preview = get('tutor-preview');
   const announcement = get('tutor-announcement');
   const toggle = get('tutor-toggle');
   const questions = get('tutor-questions');
   const queue = [];
   let timer;
+  let state;
+  let turns;
+  let shown;
   let questionIds = [];
   let lastQuestion;
 
   function position() {
-    if (preview.hidden || announcement.parentElement.id === 'home-reply') return;
+    if (bubble.hidden || announcement.parentElement.id === 'home-reply') return;
     const form = get('word-form').getBoundingClientRect();
     const rail = get('chat-rail').getBoundingClientRect();
-    const top = rail.bottom - toggle.offsetHeight - preview.offsetHeight - 12;
+    const top = rail.bottom - toggle.offsetHeight - bubble.offsetHeight - 12;
     announcement.classList.toggle('raised', form.bottom > top && form.top < rail.bottom);
   }
   window.addEventListener('scroll', position, { passive: true });
@@ -32,27 +36,36 @@ export function createTutorPreviews({ get, ui, persist, openExchange }) {
 
   function pause() {
     clearTimeout(timer);
-    preview.classList.remove('fading');
+    bubble.classList.remove('fading');
   }
   function schedule() {
     pause();
-    if (preview.hidden || preview.matches(':focus, :hover')) return;
+    if (bubble.hidden || bubble.matches(':focus-within, :hover')) return;
     timer = setTimeout(() => {
-      preview.classList.add('fading');
+      bubble.classList.add('fading');
       timer = setTimeout(() => {
         queue.shift();
         showNext();
       }, 250);
     }, 7750);
   }
-  preview.onfocus = preview.onpointerenter = pause;
-  preview.onblur = preview.onpointerleave = schedule;
-  preview.onclick = () => openExchange(queue[0].id);
+  bubble.addEventListener('focusin', pause);
+  bubble.addEventListener('focusout', schedule);
+  bubble.onpointerenter = pause;
+  bubble.onpointerleave = schedule;
+  preview.onclick = () => openExchange(queue[0]);
 
   function showNext() {
-    const turn = queue[0];
-    preview.hidden = !turn;
+    // A correction can arrive while a preview is on screen or waiting in line.
+    const turn = queue.length && turns.find(turn => turn.id === queue[0]);
+    const item = turn && wordForTurn(state, turn);
+    const stamp = JSON.stringify([turn?.id, turn?.text, item?.switchTo]);
+    if (stamp === shown) return;
+    shown = stamp;
+    bubble.hidden = !turn;
     preview.firstElementChild.textContent = turn?.text || '';
+    preview.nextElementSibling?.remove();
+    if (item?.switchTo) preview.after(wordSwitch(item, () => preview));
     if (turn) trackDisplay(preview.firstElementChild, { kind: 'tutor', id: turn.id });
     position();
     schedule();
@@ -76,7 +89,9 @@ export function createTutorPreviews({ get, ui, persist, openExchange }) {
     ui.waitingForTutor ??= [];
     if (!ui.waitingForTutor.includes(result.id)) ui.waitingForTutor.push(result.id);
   }
-  function render(state, turns) {
+  function render(updated, conversation) {
+    state = updated;
+    turns = conversation;
     questionIds = turns.filter(turn => replyTarget(state, turn)).map(turn => turn.id).reverse();
     questions.hidden = !questionIds.length;
     questions.textContent = questionIds.length > 1 ? 'Next question' : 'View question';
@@ -103,13 +118,13 @@ export function createTutorPreviews({ get, ui, persist, openExchange }) {
           : turns[index + 1];
         if (!reply || reply.role !== 'assistant' || !reply.id || ui.tutorOpen) continue;
         if (needsAttention(reply)) unread.push(reply.id);
-        queue.push(reply);
+        queue.push(reply.id);
       }
       ui.waitingForTutor = pending;
       ui.newTutorQuestions = unread;
       persist();
-      if (preview.hidden && queue.length) showNext();
     }
+    showNext();
     toggle.classList.toggle('needs-reply', unread.length > 0);
   }
   return { track, render, opened };

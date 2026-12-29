@@ -14,6 +14,7 @@ import { previewSupply } from './curation-supply.ts';
 import { learningDay } from './day.ts';
 import { admittedOf, practicePriorities, zoneOf } from '../journal.ts';
 import { lookupOutcomes, lookupReviews } from '../intake/lookup-admission.ts';
+import { readGrowthReceipts } from '../reading/reader-catalog.ts';
 import { readingEvidence, type LookupEncounter } from '../reading/lookup-encounters.ts';
 import { requestsForCuration, type PracticeRequest } from './practice-requests.ts';
 import { practiceHistoryByForm } from './practice.ts';
@@ -217,6 +218,7 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     const row = status.get(form);
     if (!row) throw new Error('Missing practice state for active target ' + id);
     item.target = row.target;
+    if (row.target.senseId) item.key = 'lookup:' + JSON.stringify([form, row.target.senseId]);
     if (correction && flagged.has(correction.eventId)) item.target = { ...row.target, correction: undefined };
     item.practice = {
       due: row.life?.due ?? row.comparisonRecall?.due, stage: row.stage, newLesson: !!row.fresh,
@@ -237,12 +239,26 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     link(item, trained ? 'admitted' : 'admitted-unpractised');
   }
   const context = practiceContext(db);
+  // Keep the historical admission judgment intact. When the learner has
+  // corrected a save, show the curator what the word means now.
+  const savedWords = new Map(context.saved?.filter(item => item.dictionary).map(item => [item.id, item]));
+  for (const intake of context.wordIntakes ?? []) {
+    if (intake.savedIds?.length !== 1) continue;
+    const item = savedWords.get(intake.savedIds[0]);
+    const admission = admissions.get(intake.id);
+    const request = admission?.request;
+    if (!item?.dictionary || !item.word || !admission || !request) continue;
+    const original = request.forms.find(f => f.form === item.title);
+    if (original && (original.pinyin !== item.word.pinyin || original.gloss !== item.word.meaning))
+      admissions.set(intake.id, { ...admission, request: { ...request, explanation: item.dictionary.explanation } });
+  }
   const threads = new Map((context.annotationThreads ?? []).map(thread => [thread.id, thread]));
   const documents = new Map(context.reading ? documentsFor(context.reading).map(doc => [doc.id, doc]) : []);
   const cooling = coolingReadForms(db, now, zone);
-  const checks = readCheckCandidates(db, encounters, now, zone, (form, id) =>
-    context.saved?.find(piece => piece.id === id && piece.title === form)?.word,
-    new Set(), retired, 'allSenses');
+  const checks = readCheckCandidates(db, encounters, now, zone, (form, id) => {
+    const piece = context.saved?.find(item => item.id === id && item.title === form);
+    if (piece?.word) return { ...piece.word, senseId: piece.dictionary?.senseId };
+  }, new Set(), retired, 'allSenses');
   const selections = new Map(context.saved?.filter(item => item.practice || item.message).map(item => [item.id, item]));
   // A selection can be the only record of interest. It need not have a target.
   for (const e of ledger) {
@@ -294,22 +310,29 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
   const senses = new Map<string, Candidate[]>();
   const senseCounts = new Map<string, number>();
   for (const { form } of encounters) senseCounts.set(form, (senseCounts.get(form) ?? 0) + 1);
+  // Growth can identify a contextual answer after the gesture. Join only
+  // for comparison here, keeping the original sample for admission and grading.
+  const receipts = encounters.some(e => !e.acceptedSenseId && byForm.get(e.form)?.target?.senseId)
+    ? (typeof path === 'string' ? readGrowthReceipts(path) : path.db.catalog?.receipts) : undefined;
+  const linked = new Map(receipts?.filter(r => !r.flagged).map(r => [r.decisionId, r.senseId]));
   for (const encounter of encounters) {
     const { form, acceptedSenseId, gloss, pinyin } = encounter;
     if (excluded.has(form)) continue;
     const related = byForm.get(form);
-    const anchored = related && !related.lookups && (
+    const subject = related?.target?.senseId;
+    const identity = acceptedSenseId ?? (subject && linked.get(reading.decisionId(encounter)!));
+    const anchored = related && (subject && identity ? subject === identity : !related.lookups && (
       (related.target && sameGloss(related.target.gloss, related.target.pinyin)(encounter)) ||
-      (!related.target?.gloss && senseCounts.get(form) === 1));
+      (!related.target?.gloss && senseCounts.get(form) === 1)));
     const sense = acceptedSenseId ?? [pinyin, gloss];
     const key = 'lookup:' + JSON.stringify([form, sense]);
     const item = anchored ? related : create(key, form, [form]);
     // Admission creates a target for the same lookup, not a new encounter.
     if (item.target?.origin === 'lookup') item.key = key;
     const alternatives = senses.get(form) ?? [];
-    alternatives.push(item);
+    if (!alternatives.includes(item)) alternatives.push(item);
     senses.set(form, alternatives);
-    item.lookups = [encounter];
+    (item.lookups ??= []).push(encounter);
     link(item, 'lookup');
     // Feedback on a different target can explain the expression the learner
     // tapped. Link the card as context without counting its grade for this form.

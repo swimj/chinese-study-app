@@ -33,12 +33,15 @@ flowchart TD
     R["src/reading/reader-workflow.ts<br/>lookup or recheck"] --> E["src/reading/reader-ledger.ts · *.lookups/<br/>decision JSON and separate flags"]
     F["POST /api/reader-lookup/feedback"] --> E
     E --> W["src/reading/reader-growth-queue.ts<br/>replay unprocessed decisions"]
+    S["Stash save · pending new meaning"] --> W
     W --> J["src/reading/reader-growth.ts · processReaderDecision<br/>link, add or keep occurrence only"]
     J --> C["src/reading/reader-catalog.ts · *.catalog.json<br/>entries and receipts by decision ID"]
     E --> P["src/reading/lookup-encounters.ts<br/>evidence for admission and read checks"]
 ```
 
 The diagram shows local storage. The ledger doubles as the worker's to-do list, and a catalog receipt records its progress. The worker uses the lookup route to decide whether to call the growth judge. An accepted catalog card can link directly to the chosen sense. For other eligible answers the judge sees the passage with its focus, gesture, displayed answer and candidates. It can link an existing sense, add a reusable sense attested by this occurrence, or keep the explanation local to the passage. The worker checks for concurrent catalog changes before publishing and scans the ledger again at startup. An answered, unflagged contextual recheck supersedes the original decision’s support. A wrong-answer flag withdraws the flagged decision’s support, which can hide a learned sense or restore the original decision as evidence. The release databases stay read-only throughout. [Growth queue](../../src/reading/reader-growth-queue.ts) · [Growth judge](../../src/reading/reader-growth.ts) · [Catalog publication and visibility](../../src/reading/reader-catalog.ts)
+
+[Word intake](../../src/intake/word-intake.ts) can link a supplied sense immediately or keep an explanation with one save. Only a proposed new meaning sets a pending flag on the saved word. The same queue checks it against the current dictionary using the submitted form, context and clarification replies. The worker records a receipt keyed by `stash:<save ID>` and applies it to the pending save. Startup resumes pending saves, including a receipt published just before a crash. No popup gesture is created. Practice can join a contextual popup to the same saved sense by its receipt while keeping the original gesture for admission.
 
 Rewording a sense keeps its ID. A split, merge or replacement gets fresh IDs. Receipts stay with the original sense so successors do not inherit its evidence. [Release transitions](../../src/reading/reader-language.ts)
 

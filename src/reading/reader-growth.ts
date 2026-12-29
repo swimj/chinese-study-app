@@ -5,7 +5,8 @@ import type { LookupAnswer, LookupInput } from './reader-dictionary.ts';
 import { modelIds, runReaderModel } from './reader-model.ts';
 
 export type GrowthDecision = {
-  id: string; previousDecisionId?: string; feedback: object | null; input: LookupInput;
+  id: string; previousDecisionId?: string; feedback: object | null;
+  input: LookupInput | { kind: 'stash'; text: string; context?: string; replies: string[] };
   result: { route: string; start: number; end: number; answer: LookupAnswer | null; evidence: object };
 };
 export type GrowthJudge = (row: GrowthDecision, candidates: readonly ReaderSense[]) => Promise<GrowthChoice>;
@@ -22,6 +23,21 @@ Assess lexical ownership before adding or linking. 有所 contributes an unspeci
 
 Choose occurrence if the focus is poorly bounded, its apparent sense belongs only to a larger lexical item, the passage does not establish one defensible reading and use, or the explanation only applies here. Do not force the closest existing sense. Never substitute a different span; the ledger keeps the exact answer that the reader saw. Return the decision and a short linguistic reason.`;
 
+// The learner can supply a situation without quoting a sentence. Never turn
+// the tutor's illustrative example into an attestation of its own proposal.
+const stashPrompt = growthPrompt + `
+
+For gesture "stash", focus is the exact word submitted. The learner may have given context or clarification replies instead of a passage. Treat those as evidence, including wording from ChatGPT. The proposed reading and gloss are a tutor’s hypothesis. Look for an existing match first. For a bare form, add only if the word itself unambiguously establishes a conventional standalone reading and meaning. For a novel, figurative or ambiguous use require independent support in the supplied situation. If in doubt choose occurrence.`;
+
+export function stashDecision(id: string, title: string, word: { pinyin: string; meaning: string },
+  context: string | undefined, replies: string[]): GrowthDecision {
+  return {
+    id: 'stash:' + id, feedback: null, input: { kind: 'stash', text: title, context, replies },
+    result: { route: 'stash', start: 0, end: title.length, evidence: {},
+      answer: { span: title, pinyin: word.pinyin, gloss: word.meaning } },
+  };
+}
+
 const description = z.string().trim().min(1);
 const output = z.strictObject({ decision: z.union([
   z.strictObject({ kind: z.literal('link'), senseId: description, reason: description }),
@@ -29,15 +45,17 @@ const output = z.strictObject({ decision: z.union([
   z.strictObject({ kind: z.literal('occurrence'), reason: description }),
 ]) });
 const { $schema, ...schema } = z.toJSONSchema(output, { target: 'draft-7' });
-const promptHash = createHash('sha256').update(growthPrompt).digest('hex');
+const promptFor = (row: GrowthDecision) => row.input.kind === 'stash' ? stashPrompt : growthPrompt;
 
 export const judgeReaderGrowth: GrowthJudge = async (row, candidates) => {
   const { start, end, answer } = row.result;
   const text = row.input.text;
   const { answer: choice } = await runReaderModel('strong', {
-    prompt: growthPrompt, format: { name: 'reader_catalog_growth', strict: true, schema }, maxTokens: 1536,
+    prompt: promptFor(row), format: { name: 'reader_catalog_growth', strict: true, schema }, maxTokens: 1536,
     message: JSON.stringify({
-      before: text.slice(0, start), focus: text.slice(start, end), after: text.slice(end),
+      ...(row.input.kind === 'stash' ? { context: row.input.context, replies: row.input.replies } :
+        { before: text.slice(0, start), after: text.slice(end) }),
+      focus: text.slice(start, end),
       gesture: row.input.kind, displayedAnswer: answer,
       candidates: candidates.map(({ wordRev, senseRev, ...card }) => card),
     }),
@@ -93,7 +111,7 @@ export async function processReaderDecision(store: ReaderCatalogStore, row: Grow
     }
     const result = store.commit({
       id: row.id, previousDecisionId: row.result.route === 'context' && answer ? row.previousDecisionId : undefined,
-      selected: recordedSelection, form, instantMatch, expectedHash: snapshot.hash, flagged: isFlagged, choice, model, promptHash: model ? promptHash : null,
+      selected: recordedSelection, form, instantMatch, expectedHash: snapshot.hash, flagged: isFlagged, choice, model, promptHash: model ? createHash('sha256').update(promptFor(row)).digest('hex') : null,
     }, options.onPublished);
     if (result !== 'retry') return result;
   }

@@ -131,6 +131,11 @@ Calendar days follow the device time zone, including when the learner travels.
   A popup save uses the last matching answer at save time from the learner’s
   own lookup record. If it’s missing, ambiguous or flagged, show the sentence
   instead. Longer passages stay with the reading.
+- A new Stash word shows its linked dictionary reading and meaning with
+  the example from intake. Show the explanation’s wording while a new
+  meaning is pending or if it stays local to this save. Offer the same
+  switch here as in Tutor. Update the expanded row in place and keep
+  its date. Older words retain their saved wording.
 - When the Journal links a popup lookup to an existing or new sense in the
   learner’s dictionary, History shows that sense’s current pinyin and meaning
   on the next refresh. A check in context can replace the link if it still

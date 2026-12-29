@@ -31,7 +31,7 @@ export const promptVersions: Record<SituationName, string> = {
   guidedAsk: 'guided-ask-v1',
   capture: 'capture-v2',
   externalTriage: 'external-triage-v3',
-  wordIntake: 'wordIntake-v3',
+  wordIntake: 'wordIntake-v4',
   reflect: 'reflect-v2',
   feedback: FEEDBACK_PROMPT,
   reveal: 'reveal-v4',

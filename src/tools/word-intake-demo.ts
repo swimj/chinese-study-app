@@ -120,7 +120,10 @@ export function recognizesDemoWord(text: string) {
 }
 
 export function demoIntake(request: WordRequest): WordDecision {
-  const { text, context, history, localWords } = request;
+  const { text, context, history, localWords, senses } = request;
+  const match = (word: typeof demoWords[string]) => senses.find(s => s.title === word.title &&
+    s.pinyin.replaceAll(' ', '') === word.pinyin.replaceAll(' ', '') &&
+    (word.title !== '行' || (word.pinyin === 'xíng' ? /acceptable|okay/i : /profession|trade/i).test(s.label)));
   const reply = history.at(-1)?.reply ?? '';
   const examples = context?.includes('Screenshot: ' + demoBudgetSign.description)
     ? { ...demoWords, [screenshotWord.title]: screenshotWord } : demoWords;
@@ -141,7 +144,11 @@ export function demoIntake(request: WordRequest): WordDecision {
             w.title === word.title &&
             (w.detail.includes(word.meaning) || w.detail === demoStashGlosses[word.title]),
         );
-        return { ...word, reuseId: previous?.id ?? null };
+        const sense = match(word);
+        const other = word.title === '行' ? examples[word.pinyin === 'xíng' ? '行（行业）' : '行（可以）'] : undefined;
+        const option = other && match(other);
+        return { ...word, reuseId: previous?.id ?? null, sense: sense?.senseId ?? 'new',
+          alternative: sense && option ? { senseId: option.senseId, example: other.example, translation: other.translation } : null };
       }),
     };
   }
@@ -158,6 +165,11 @@ export function demoIntake(request: WordRequest): WordDecision {
     const clue = reply || context || '';
     if (/可以|行吗|可行|第一|first|workable|okay/i.test(clue)) return ready('行（可以）');
     if (/行业|这行|第二|second|trade|profession/i.test(clue)) return ready('行（行业）');
+    if (!clue && match(examples['行（可以）']) && match(examples['行（行业）'])) {
+      const decision = ready('行（可以）');
+      if (decision.kind === 'ready') decision.explanation = 'I took 行 (xíng) as “okay”. It’s a quick, casual way to agree to a plan.';
+      return decision;
+    }
     return {
       kind: 'clarify',
       question: 'Did you meet 行 as xíng, meaning something works or is OK, or háng, a line of work?',

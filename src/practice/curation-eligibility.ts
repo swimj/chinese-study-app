@@ -37,7 +37,8 @@ type RecordOfLearning = {
 };
 
 function sense(c: Candidate) {
-  return { id: c.lookups?.[0]?.acceptedSenseId,
+  if (c.target?.senseId) return { id: c.target.senseId, gloss: c.target.gloss, pinyin: c.target.pinyin };
+  return { id: c.lookups?.[0]?.acceptedSenseId ?? null,
     gloss: c.lookups?.[0]?.gloss ?? c.readCheck?.meaning ?? c.target?.gloss,
     pinyin: c.lookups?.[0]?.pinyin ?? c.readCheck?.pinyin ?? c.target?.pinyin };
 }
@@ -175,7 +176,8 @@ export function practiceList(db: Store, candidates: Candidate[], record: RecordO
       const reading = (context.readingSense as ReadingSense | undefined) ?? attempt?.card.readingSense;
       const hint = context.kind === 'read' && typeof context.meaning === 'string'
         ? { gloss: context.meaning, pinyin: context.pinyin as string | undefined }
-        : reading && { id: reading.acceptedSenseId, gloss: reading.gloss, pinyin: reading.pinyin };
+        : reading ? { id: reading.acceptedSenseId, gloss: reading.gloss, pinyin: reading.pinyin }
+        : typeof context.savedSenseId === 'string' ? { id: context.savedSenseId } : undefined;
       for (const form of forms) {
         if (!plan?.members.some(m => !m.request && m.forms.includes(form))) add(word(form, hint));
       }

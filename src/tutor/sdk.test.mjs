@@ -281,7 +281,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   replies = [structured({ topicDescription: 'Taking walks' })];
   assert.equal(validateTurn('topicPreference', await tutorTurn(nudge), nudge), 'Taking walks');
   assert.deepEqual(userPayload(requests.at(-1)), { selectedPrompt: nudge.source, earlierOpenPrompts: nudge.previousPrompts });
-  const wordIntake = { text: '蜘', context: '蜘蛛', history: [], localWords: [] };
+  const wordIntake = { text: '蜘', context: '蜘蛛', history: [], localWords: [], senses: [] };
   const wordDecision = { kind: 'clarify', question: 'Study the whole word 蜘蛛?', suggestions: ['蜘蛛'] };
   replies = [structured({ wordDecision })];
   const intake = { ...input, trigger: 'wordIntake', message: wordIntake.text, source: wordIntake.context, wordIntake };
@@ -292,7 +292,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.doesNotMatch(JSON.stringify(requests.at(-1).text.format.schema), /"oneOf"/);
   const clarified = { ...wordIntake, history: [{ question: wordDecision.question, suggestions: wordDecision.suggestions, reply: 'Yes' }] };
   const ready = { kind: 'ready', words: [{ title: '蜘蛛', pinyin: 'zhīzhū', meaning: 'spider', example: '有蜘蛛。',
-    translation: 'There is a spider.', reuseId: null }], explanation: '蜘蛛 means spider.', saveRequested: false };
+    translation: 'There is a spider.', reuseId: null, sense: 'occurrence', alternative: null }], explanation: '蜘蛛 means spider.', saveRequested: false };
   replies = [structured({ wordDecision: ready })];
   assert.deepEqual((await tutorTurn({ ...intake, wordIntake: clarified })).wordDecision, ready);
   assert.deepEqual(userPayload(requests.at(-1)), { wordIntake: clarified });

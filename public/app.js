@@ -310,7 +310,7 @@ const capture = createCapture({
 });
 function watchIntakeProgress() {
   const hiddenInPractice = page === 'practice' && !ui.tutorOpen;
-  capture.watch(hiddenInPractice ? [] : state.wordIntakes, hiddenInPractice ? [] : state.saved);
+  capture.watch(hiddenInPractice ? [] : state.wordIntakes, hiddenInPractice ? [] : state.saved, state.mode);
 }
 async function refreshIntakeProgress() {
   const revision = requestRevision;
@@ -407,7 +407,24 @@ get('jump-to-tools').onclick = () => {
   (tool?.checkVisibility({ visibilityProperty: true }) ? tool : get('new-quick-chat')).focus({ preventScroll: true });
 };
 const tutorToggle = get('tutor-toggle');
-const tutorPreviews = createTutorPreviews({ get, ui, persist, openExchange });
+const tutorPreviews = createTutorPreviews({ get, ui, persist, openExchange, wordSwitch });
+
+function wordSwitch({ id, switchTo }, updated) {
+  const { senseId, pinyin, meaning } = switchTo;
+  const choice = button('Switch to ' + pinyin + ' · ' + meaning, async event => {
+    const focused = !event.detail && document.activeElement === choice;
+    const changed = await submit({ type: 'switchWordSense', intakeId: id, senseId });
+    // The button disappears. Keep keyboard focus on the correction unless the learner moved on.
+    if (!changed || !focused || document.activeElement !== document.body) return;
+    const answer = updated();
+    if (!answer) return;
+    if (!answer.matches('button')) answer.tabIndex = -1;
+    answer.focus({ preventScroll: true });
+  }, 'word-switch', true);
+  choice.dataset.lookupIgnore = '';
+  return choice;
+}
+
 // Keep the same composer, selection and pending turn when moving between
 // the Home page, a room chat, and a full-screen phone conversation.
 const desktop = window.matchMedia('(min-width: 761px)');
@@ -492,7 +509,7 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
-const homeHistory = createHomeHistory({ get, node, link, submit, loadReadingPreviews });
+const homeHistory = createHomeHistory({ get, node, link, submit, loadReadingPreviews, wordSwitch });
 function renderWall() {
   renderPracticeTicket();
   const reading = readingOffer(state);
@@ -910,7 +927,7 @@ function renderTutor(reading = Boolean(get('tutor-history').dataset.reading)) {
   turns.forEach((message, i) => {
     const item = wordForTurn(state, message);
     const originalNote = visibleTutorNoteId(item?.externalNoteId);
-    const stamp = JSON.stringify([message, item?.status, originalNote, message.reference && sourceHref(message.reference)]);
+    const stamp = JSON.stringify([message, item?.status, item?.switchTo, originalNote, message.reference && sourceHref(message.reference)]);
     if (existing[i]?.dataset.turn === stamp) return;
     const el = messageNode(message);
     if (originalNote) {
@@ -919,6 +936,7 @@ function renderTutor(reading = Boolean(get('tutor-history').dataset.reading)) {
       el.append(original);
     }
     const reply = replyTarget(state, message);
+    if (item?.switchTo) el.append(wordSwitch(item, () => log.children[i]?.querySelector('.message-text')));
     const origin = captureForReply(turns, i);
     if (origin && !reply && item?.status !== 'failed') {
       el.append(button('Follow up', () => primeTutor(captureContext(origin, message)), 'text-button capture-follow-up'));

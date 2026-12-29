@@ -1,4 +1,5 @@
 // Whether a saved word earns practice is derived from the append-only record.
+import type { WordIntake, SavedWordItem } from './word-intake.ts';
 import type { Store } from '../storage/unit.ts';
 import type { MessageAuthor } from '../tutor/message-selection.ts';
 import type { LookupEncounter } from '../reading/lookup-encounters.ts';
@@ -75,6 +76,24 @@ function latestCompleted(judgments: JudgmentRecord[], matches: (source: string) 
     if (!seen || seen.at <= j.at) latest.set(j.eventId, j);
   }
   return latest;
+}
+
+// Scheduling still has one target per spelling. When several saves share it,
+// use the most recent admitted intake's saved word. Following the save ID
+// keeps a later correction separate from the immutable admission evidence.
+export function admittedWords(judgments: JudgmentRecord[], intakes: WordIntake[], saved: SavedWordItem[]) {
+  const words = new Map<string, SavedWordItem>();
+  const latest = latestCompleted(judgments, isAdmission);
+  const byId = new Map(saved.map(item => [item.id, item]));
+  for (const intake of intakes) {
+    const admission = latest.get(intake.id)?.body as AdmissionBody | undefined;
+    if (!admission) continue;
+    for (const id of intake.savedIds ?? []) {
+      const item = byId.get(id);
+      if (item && admission.decisions.some(d => d.admit && d.form === item.title)) words.set(item.title, item);
+    }
+  }
+  return words;
 }
 
 /** The learner's latest withdrawal of each exact spelling, in ledger order.

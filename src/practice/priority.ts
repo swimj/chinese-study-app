@@ -59,7 +59,7 @@ const clean = (s: Signal) => s.role === 'correct' || (s.role === 'used' && !s.pr
 export type Signal = {
   form: string; role: Role; at: string | null; eventId: string; evidence?: string; gloss?: string; practice?: boolean;
   seq?: number; choiceForms?: string[]; confusedForms?: string[];
-  exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[]; readingSense?: ReadingSense;
+  exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[]; readingSense?: ReadingSense; savedSenseId?: string;
 };
 
 /** The final binary grade for a bounded practice answer. */
@@ -120,7 +120,8 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
       const sentences = event.context.sentences as string[] | undefined;
       const readingSense = event.context.readingSense as ReadingSense | undefined;
       for (const form of event.targets) out.push({ form, role: 'taught', at: event.at, eventId: event.id, practice: true,
-        graduation, sentences, ...(readingSense ? { readingSense } : {}) });
+        graduation, sentences, ...(typeof event.context.savedSenseId === 'string' && { savedSenseId: event.context.savedSenseId }),
+        ...(readingSense ? { readingSense } : {}) });
     }
   }
   return out;
@@ -309,7 +310,7 @@ export function targetStates(targetList: Target[], signals: Signal[], nowDate: D
         ...(pairs && { contrasts: pairs }),
         ...(contrast && purpose !== 'settle' ? { contrast } : {}),
         ...(stage ? { stage } : {}),
-        ...(life ? { life, taughtWith: lesson!.sentences ?? [] } : {}),
+        ...(life ? { life, taughtWith: lesson!.savedSenseId && lesson!.savedSenseId !== t.senseId ? [] : lesson!.sentences ?? [] } : {}),
         ...(purpose === 'settle' && lesson?.readingSense ? { readingSense: lesson.readingSense } : {}),
         // Retain the source while waiting without offering a refresh early.
         ...(refresh && (life && !stage ? { refreshWhenDue: refresh } : { refresh })),

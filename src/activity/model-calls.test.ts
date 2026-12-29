@@ -250,7 +250,7 @@ test('serialized SDK messages, tools and selected schemas', async t => {
     chatHistory: [chatTurn], tutorHistory: [tutorTurn], recentReadings: [text], learnerRequests: [{ title: text, detail: text, message: text }],
     captureFollowUp: { text, question: text, previousReply: text }, reflectionTurns: [{ id: '1', role: 'user', text }],
     externalMoment: { title: text, forms: [text], learnerQuote: text, difficulty: text, tutorFeedback: text, explicitSave: true },
-    wordIntake: { text, context: text, history: [], localWords: [] },
+    wordIntake: { text, context: text, history: [], localWords: [], senses: [] },
     admission: { origin: 'lookup', forms: [{ ...word, encounters: { ...encounters, lookups } }], sent: text, context: text, replies: [], explanation: text, explicit: true },
     chatNotice: [{ turn: 1, partner: '怎么了？', learner: [text] }],
     notice: { kind: 'answer', text, respondingTo: text, tutorSaid: text, intended: [], knownInText: [],

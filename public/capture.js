@@ -52,6 +52,11 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   let pollTimer;
   let polling = false;
   let hasPendingProgress = false;
+  // A save can finish before its dictionary label arrives. Refresh quietly
+  // while the check runs, without polling a failed background job forever.
+  const dictionaryDelays = [2000, 5000, 12000];
+  let pendingWord;
+  let dictionaryPoll = 0;
 
   const choices = get('stash-choices');
   const switcher = get('stash-free');
@@ -486,16 +491,21 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   renderHandoffs();
   function schedule() {
     clearTimeout(pollTimer);
-    if (hasPendingProgress && !polling) pollTimer = setTimeout(poll, error.hidden ? 1250 : 5000);
+    if (polling) return;
+    if (hasPendingProgress) pollTimer = setTimeout(poll, error.hidden ? 1250 : 5000);
+    else if (pendingWord && dictionaryPoll < dictionaryDelays.length)
+      pollTimer = setTimeout(poll, dictionaryDelays[dictionaryPoll]);
   }
   async function poll() {
     polling = true;
     try {
       if (canSubmit()) {
+        if (!hasPendingProgress) dictionaryPoll++;
         await refresh();
         error.hidden = true;
       }
     } catch {
+      if (!hasPendingProgress) return;
       error.textContent = 'Could not refresh journal progress. Trying again…';
       error.hidden = false;
     } finally {
@@ -503,7 +513,10 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
       schedule();
     }
   }
-  function watch(words, saved = []) {
+  function watch(words, saved = [], mode) {
+    const pending = mode === 'live' && saved.findLast(item => item.dictionary?.pending)?.id;
+    if (pending !== pendingWord) dictionaryPoll = 0;
+    pendingWord = pending;
     hasPendingProgress = words.some(item => item.status === 'pending') || saved.some(item => item.triage?.status === 'pending');
     if (!hasPendingProgress) error.hidden = true;
     schedule();

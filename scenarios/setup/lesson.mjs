@@ -1,7 +1,7 @@
 // A synthetic encounter, then two different prompts on the same meaning.
 export const encounter = '地铁上有人打电话，我写报告时总是分心。';
 export const word = { title: '分心', pinyin: 'fēn xīn', meaning: 'get distracted',
-  example: '我一听见音乐就分心。', translation: 'Music distracts me.', reuseId: null };
+  example: '我一听见音乐就分心。', translation: 'Music distracts me.', reuseId: null, sense: 'occurrence', alternative: null };
 export const first = { prompt: '上课看手机容易____。', hint: 'get distracted',
   translation: 'Looking at your phone in class makes it easy to get distracted.' };
 export const review = { prompt: '开车的时候别____。', hint: 'lose focus',

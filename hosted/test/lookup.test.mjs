@@ -212,3 +212,79 @@ test('grading sees the committed answer and both shadow deadlines start after th
   await app.act(answer);
   for (const kind of ['feedback', 'shadow-binary', 'shadow-graded']) assert.equal(app.calls(kind).length, 1, kind);
 });
+
+test('Stash survives a worker restart and shares a new sense only with this learner’s popup and intake', async t => {
+  const gate = Promise.withResolvers();
+  const title = '绕路';
+  const context = '今天绕路回家。';
+  const add = { decision: { kind: 'add', pinyin: 'rào lù', label: 'take a detour', notes: [], reason: 'Reusable.' } };
+  const app = await hostedJournal(t, {
+    wordDecision({ wordIntake }) {
+      const sense = wordIntake.senses[0]?.senseId ?? (wordIntake.context ? 'new' : 'occurrence');
+      return { wordDecision: { kind: 'ready', explanation: 'You took the long way home.', saveRequested: true,
+        words: [{ title, pinyin: 'ràolù', meaning: 'go the long way', example: context, translation: 'We took a detour home today.',
+          sense, alternative: null, reuseId: null }] } };
+    },
+    admission: { admission: { decisions: [{ form: title, admit: false, reason: 'Already familiar.' }] } },
+    reader_catalog_growth() { return app.calls('reader_catalog_growth').length === 1 ? gate.promise : add; },
+    decision: quick,
+  });
+  const request = { type: 'capture', id: crypto.randomUUID(), captureKind: 'word', text: title, context };
+  await app.act(request);
+  await eventually('a growth proposal', () => app.calls('reader_catalog_growth').length);
+  const pending = await app.state();
+  assert.equal(pending.saved[0].dictionary.pending, true);
+  assert.match(pending.tutor.at(-1).text, /long way home/);
+  assert.equal(app.calls('reader_catalog_growth')[0].input.context, context);
+  await app.restart('worker');
+  gate.resolve(add);
+  await eventually('recovered link', async () => (await app.state()).saved[0]?.dictionary.senseId);
+  const state = await app.act(request);
+  const senseId = state.saved[0].dictionary.senseId;
+  assert.equal(state.saved.length, 1);
+  assert.equal(state.saved[0].id, pending.saved[0].id);
+  assert.equal(state.saved[0].word.meaning, add.decision.label);
+  assert.equal(app.calls('wordDecision').length, 1);
+  assert.equal(app.calls('admission').length, 1);
+  assert.equal(app.calls('reader_catalog_growth').length, 2);
+
+  const { documentId } = await app.act({ type: 'importReading', url: 'https://example.org/route', pastedText: '我们绕路去学校。' });
+  const popup = await app.json('/api/reader-lookup', { documentId, blockId: 'p1', kind: 'selection', start: 2, end: 4 });
+  assert.equal(popup.route, 'catalog');
+  assert.equal(popup.answer.gloss, add.decision.label);
+  await app.act({ ...request, id: crypto.randomUUID(), context: '明天也要绕路。' });
+  await eventually('new sentence ready', async () => (await app.state()).wordIntakes[1]?.status === 'ready');
+  assert.deepEqual(app.calls('wordDecision')[1].input.wordIntake.senses.map(s => s.senseId), [senseId]);
+  assert.equal((await app.state()).saved.length, 1);
+  assert.equal((await app.json('/api/operator/activity')).catalog.learnedSenses, 1);
+  const other = await app.account('B');
+  await other.act({ type: 'capture', captureKind: 'word', text: title });
+  await eventually('other learner’s answer', async () => (await other.state()).wordIntakes[0]?.status === 'ready');
+  assert.deepEqual(app.calls('wordDecision')[2].input.wordIntake.senses, []);
+  assert.equal((await other.state()).saved[0].dictionary.senseId, null);
+  assert.equal(app.calls('reader_catalog_growth').length, 2);
+});
+
+test('a correction to the other v1 reading of 行 survives restart and replays as one save', async t => {
+  const app = await hostedJournal(t, {}, undefined, { models: 'off', release: 'v1' });
+  const id = crypto.randomUUID();
+  await app.act({ type: 'capture', captureKind: 'word', text: '行', id });
+  await eventually('v1 choice', async () => (await app.state()).wordIntakes.find(i => i.id === id)?.switchTo);
+  const first = await app.state();
+  const intake = first.wordIntakes.find(i => i.id === id);
+  const word = first.saved.find(item => item.id === intake.savedIds[0]);
+  assert.equal(word.word.pinyin, 'xíng');
+  assert.equal(intake.switchTo.pinyin, 'háng');
+  const change = { type: 'switchWordSense', intakeId: id, senseId: intake.switchTo.senseId, id: crypto.randomUUID() };
+  await app.act(change);
+  await app.restart();
+  const after = await app.act(change);
+  const corrected = after.saved.find(item => item.id === word.id);
+  assert.equal(after.saved.length, first.saved.length);
+  assert.equal(corrected.savedAt, word.savedAt);
+  assert.equal(corrected.dictionary.senseId, change.senseId);
+  assert.equal(corrected.word.meaning, intake.switchTo.meaning);
+  assert.equal(corrected.word.pinyin, 'háng');
+  assert.equal(after.wordIntakes.find(i => i.id === id).switchTo, undefined);
+  assert.equal((await app.json('/api/operator/activity')).catalog.learnedSenses, 0);
+});

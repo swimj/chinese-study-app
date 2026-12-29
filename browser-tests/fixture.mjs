@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { demoCuration } from '../src/tools/demo-curation.ts';
 import { openJournal } from '../src/journal.ts';
+import { openReaderCatalog } from '../src/reading/reader-catalog.ts';
 import { demoFriend, demoTutor } from '../src/practice/practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
 import { upsertTarget } from '../src/storage/record.ts';
@@ -149,6 +150,15 @@ if (process.argv[2] === 'preparation') {
   deck.cards.unshift({ ...scriptedQueued('让人觉得'), id: crypto.randomUUID(),
     hint: 'makes you feel', translation: 'The empty station makes you feel a little uneasy.' });
   db.prepare('UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1').run(JSON.stringify(deck));
+} else if (process.argv[2] === 'word-senses') {
+  const catalog = openReaderCatalog(process.env.JOURNAL_DB);
+  for (const [pinyin, label] of [['xíng', 'to be fine, acceptable, or capable'], ['háng', 'trade, profession, line of work']]) {
+    catalog.commit({
+      id: crypto.randomUUID(), form: '行', instantMatch: false, expectedHash: catalog.snapshot().hash,
+      flagged: () => false, model: null, promptHash: null,
+      choice: { kind: 'add', pinyin, label, notes: [], reason: 'Fixture dictionary' },
+    });
+  }
 } else if (process.argv[2] !== 'first-visit') await buildFixture(process.env.JOURNAL_DB);
 if (process.argv[2] === 'practice-history') {
   // Keep the week's current deck and feedback links, with older synthetic history behind them.
