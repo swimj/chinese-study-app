@@ -150,7 +150,13 @@ of 30, replenishing one per second. All connection routes share that limit.
    verifies access. Row security is forced for all journal tables. Offline
    migration and import roles have separate privileges. Database roles are
    trusted service credentials. End users never get a database login.
-2. For commands, PostgreSQL commits a request before web waits for the
+   [Invitations](../hosted/invitations.ts) are instance-wide. With the
+   [optional web key](../hosted/RAILWAY.md#enable-invitations-on-web), any
+   signed-in browser operator can see invited addresses and send or cancel
+   invitations. Web calls Clerk directly after releasing the transaction.
+   Addresses stay out of worker jobs and journal records. A compromised web
+   process could use the key to manage all users in that Clerk instance.
+2. For journal commands, PostgreSQL commits a request before web waits for the
    result or starts streaming. Request IDs, fields and attachments come
    from the caller. Account selection always comes from the binding.
    For a connection, web rechecks the binding under lock in this transaction
@@ -215,7 +221,7 @@ of 30, replenishing one per second. All connection routes share that limit.
    The [browser boundary](../public/sign-in.js) uses a fresh document per
    sign-in, per-view tab drafts, authenticated image bytes and private
    operator modules. Developer notes wait for a server receipt. A learner
-   cannot read another account's records through operator tools, even
+   cannot read another account's journal records through operator tools, even
    if both accounts have the operator flag.
 
 Provision each account with its IANA time zone. The browser reports changes

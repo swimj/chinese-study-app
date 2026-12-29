@@ -218,7 +218,8 @@ from the root of the matching operator checkout.
    | web | Its own `JOURNAL_DB_PASSWORD`, `CLERK_ISSUER`, `CLERK_PUBLISHABLE_KEY`, `CLERK_PUBLIC_DER`, `CLERK_KEY_SHA256` |
    | worker | Its own `JOURNAL_DB_PASSWORD` |
 
-   Keep the Clerk secret key and shared credentials out of both services.
+   Keep shared credentials out of both services. Leave the Clerk secret key
+   absent until [web is running](#enable-invitations-on-web).
    Leave model settings absent for the synthetic smoke test. An offline
    worker refuses to open enabled accounts without the synthetic flag.
    The graph supplies
@@ -235,6 +236,43 @@ from the root of the matching operator checkout.
    uses `/health`. For standard complete the DNS records shown in the web
    service's domain settings. Check that only web is public, the port is
    8080, TLS works and no edge cache retains responses.
+
+## Enable invitations on web
+
+Optional. Without a key the Journal works and **Developer tools → Invitations**
+shows setup guidance. Adding one lets an operator list, send and cancel
+invitations across the Clerk instance. A compromised web process could use
+that key to manage **every user**. Sealing hides the value in Railway but
+the running process can still read it.
+
+1. With no key or pending Railway changes, [update the Journal](UPDATE.md)
+   to the published release containing `web/CLERK_SECRET_KEY` in
+   [the definition](../.railway/railway.ts). Check both services are healthy.
+   The [variable policy](https://docs.railway.com/infrastructure-as-code/reference#variables-policy)
+   leaves this exact web setting alone whether present or absent. An unused
+   ignore warning is OK. The updater still permits only image changes.
+2. In the Journal's Clerk instance create a dedicated secret key for web.
+   Match the publishable key's instance. Trial uses development (`sk_test_`),
+   standard uses production (`sk_live_`). The page refuses a mismatched
+   mode. Check the instance yourself if you have several in the same mode.
+3. In Railway open **web → Variables** in the target environment. Add
+   `CLERK_SECRET_KEY`, then use **⋯ → Seal**. Keep it out of shared variables,
+   worker, source, terminal output and support screenshots. Review and deploy
+   just the web change. Wait for health and zero staged changes.
+4. Open **Developer tools → Invitations** and refresh. Check the expected list
+   or empty state. Run `npm run update:hosted -- --preview COMMIT` on the Mini
+   with the deployed main SHA. Stop on any variable change. Follow the
+   [account steps](RUNBOOK.md#create-or-suspend-an-account) before inviting anyone.
+
+**Rotate** by creating a new key on the same instance. Use **⋯ → Edit** on
+the [sealed variable](https://docs.railway.com/variables#sealed-variables),
+deploy web and verify the list and new key usage before revoking the old key
+in Clerk. Revoke a suspected leak immediately.
+
+**Remove** the web variable, deploy web, verify the setup message and revoke
+the dedicated key. Do this before selecting a release whose graph predates
+the ignore rule, including with `--previous`. The updater reads the target
+release's definition. Finish each manual deployment before running an update.
 
 ## Live checks
 
@@ -255,7 +293,7 @@ same digest and can finish work.
    article on the other device. Pasting text skips the network check.
 4. Check that copied links to the first account’s entries and images
    fail to open for the second account. Check that a learner cannot
-   access Model activity, the dictionary tools or developer notes.
+   access Invitations, Model activity, the dictionary tools or developer notes.
 5. Restart web, worker and PostgreSQL separately. After each restart,
    verify both accounts’ saves, images and bookmarks. Check that work
    interrupted by a restart completes once. Review service logs privately

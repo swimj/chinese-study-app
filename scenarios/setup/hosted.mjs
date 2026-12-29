@@ -74,6 +74,7 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
         JOURNAL_SOCKET: process.env.JOURNAL_TEST_SOCKET, JOURNAL_DATABASE: pools.name,
         JOURNAL_DB_PASSWORD: 'unused', JOURNAL_LANGUAGE_RELEASE: options.release ?? 'seed',
         ...(service ? {
+          ...(options.invitations && { CLERK_SECRET_KEY: 'sk_test_fixture' }),
           CLERK_INSTANCE: 'development', CLERK_ISSUER: issuer, JOURNAL_ORIGIN: origin,
           CLERK_PUBLIC_DER: der.toString('base64'), CLERK_KEY_SHA256: createHash('sha256').update(der).digest('hex'),
           CLERK_PUBLISHABLE_KEY: 'pk_test_' + Buffer.from(new URL(issuer).host + '$').toString('base64url'),
@@ -87,7 +88,9 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
       if (message.type === 'violation') failures.push(new Error(message.error));
       if (message.type !== 'request') return;
       let reply;
-      try { reply = await models.handle(message); }
+      try {
+        reply = message.invitations ? await options.invitations(message) : await models.handle(message);
+      }
       catch (error) { failures.push(error); reply = { status: 400, data: { error: { message: 'Unexpected request' } } }; }
       if (child.connected && !child.killed) child.send({ type: 'response', id: message.id, reply });
     });

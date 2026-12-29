@@ -52,7 +52,7 @@ async function checkGraph(trial: boolean) {
     : definitionFor(image, 'standard', 'journal.example.org'));
   assert.match(postgresImage, /postgres-ssl:17$/);
   assert.deepEqual(definition.variables?.ignore, [
-    'postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_MODELS', 'worker/OPENAI_API_KEY', 'worker/OPENROUTER_API_KEY',
+    'web/CLERK_SECRET_KEY', 'postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_MODELS', 'worker/OPENAI_API_KEY', 'worker/OPENROUTER_API_KEY',
   ]);
   const resources = definition.resources!.flat();
   const edges: Edge[] = [];

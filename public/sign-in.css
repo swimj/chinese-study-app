@@ -33,3 +33,27 @@
 .home-header #exit { margin-inline-start: auto; }
 #photo { display: grid; justify-items: center; }
 #photo img { max-width: 100%; height: auto; }
+
+.operator-nav, .operator-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2rem clamp(.75rem, 2.6vw, 1.8rem);
+}
+.operator-nav {
+  justify-content: space-between;
+  margin-block: 0 1.7rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid currentColor;
+  font: .95rem/1.5 var(--sans, system-ui);
+}
+.operator-links a, .operator-nav > a { padding: .55rem 0; text-decoration: none; }
+.operator-nav a:hover, .operator-nav a[aria-current] {
+  text-decoration: underline;
+  text-underline-offset: .4em;
+}
+.operator-nav [aria-current] { font-weight: 700; text-decoration-thickness: .15em; }
+.operator-nav #exit { color: inherit; }
+@media (max-width: 42rem) {
+  .operator-nav > div { order: 1; width: 100%; justify-content: space-between; }
+}

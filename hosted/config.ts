@@ -37,7 +37,7 @@ export function browserConfig() {
   }
   const local = instance === 'development' && process.env.JOURNAL_SOCKET &&
     process.env.JOURNAL_ORIGIN === 'http://127.0.0.1:' + webAddress().port;
-  return { issuer, publishable, key, origin: local ? required('JOURNAL_ORIGIN') : origin('JOURNAL_ORIGIN') };
+  return { issuer, publishable, key, instance, origin: local ? required('JOURNAL_ORIGIN') : origin('JOURNAL_ORIGIN') };
 }
 
 function portNumber(value: string) {

@@ -35,6 +35,8 @@ and rules out going back. A live worker can call models immediately.
 - `npm run update:hosted -- COMMIT` selects a published main commit by SHA.
 - `npm run update:hosted -- --previous` returns to the preceding verified
   image after an image-only update. Keep the private update records.
+  Before targeting an older definition without the invitation key rule,
+  [remove the optional web key](RAILWAY.md#enable-invitations-on-web).
 
 On the **first real update**, look for the intended commit, both digests
 matching, web `/health` returning `ok` and **Worker ready**. Confirm both

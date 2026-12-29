@@ -80,8 +80,8 @@ Use standard [v2 session tokens](https://clerk.com/docs/guides/sessions/session-
 with their short default lifetime. The server requires a matching Frontend
 API issuer and authorized party, session ID, subject and time claims, a
 token age of at most 90 seconds and an active session when status is present.
-Impersonation tokens are denied. No Clerk secret key belongs on either
-service. Get the active [public signing key](https://clerk.com/docs/guides/sessions/manual-jwt-verification)
+Impersonation tokens are denied. Sign-in uses only the public key and
+works with invitations turned off. Get the active [public signing key](https://clerk.com/docs/guides/sessions/manual-jwt-verification)
 in PEM format. In a private terminal convert it to base64 DER and verify
 the SHA-256 fingerprint against an independently trusted copy. Repeat and
 restart web on key rotation.
@@ -99,24 +99,42 @@ openssl pkey -pubin -in clerk.pem -outform DER | openssl dgst -sha256
 | `CLERK_PUBLIC_DER` | Single-line output of the first command |
 | `CLERK_KEY_SHA256` | Lowercase hex digest alone |
 | `CLERK_INSTANCE` | Defaults to `production`. Use `development` with a trial instance and matching test key only. |
+| `CLERK_SECRET_KEY` | Optional, sealed on web only. See [Railway invitation setup](RAILWAY.md#enable-invitations-on-web). |
 
 ## Create or suspend an account
 
 Before inviting beta learners, verify a successful [hosted save](RECOVERY.md)
 and tell them this is a beta and their data could be lost.
 
-Send the email from an operator checkout after deploying the Journal.
+On Home open **Developer tools → Invitations**, enter one address and
+choose **Send invitation**. The page lists the entire Clerk instance.
+**Refresh** checks Clerk for changes, including those made in its dashboard.
+**Accepted** means signup finished. You still need to enable their journal.
+
+**Cancel** invalidates a pending link. **Send again** cancels a pending
+link first, then sends a new one. If sending fails after cancellation, the
+old link stays cancelled. For an uncertain result, refresh before retrying.
+If a new invitation is pending, the email may already be on its way.
+[Clerk blocks duplicate invitations and existing accounts](https://clerk.com/docs/reference/backend/invitations/create-invitation).
+Keep Clerk in invite-only mode. [Revocation](https://clerk.com/docs/reference/backend/invitations/revoke-invitation)
+only invalidates the link.
+
+If invitations aren’t configured, [enable them on web](RAILWAY.md#enable-invitations-on-web)
+or use the terminal fallback below. The web key can manage every Clerk user.
+Use a dedicated key, rotate it in the web settings and remove it when no
+longer needed. Never give it to the worker.
+
+**Terminal fallback.**
 [Clerk Dashboard invitations](https://clerk.com/docs/guides/users/inviting)
-open Clerk's Account Portal by default. The repository's
-[invitation command](invite-hosted-learner.ts) sets the
-destination on each new invitation so the recipient completes signup on
-the Journal site.
+open Clerk's Account Portal by default. Both the page and the
+[invitation command](invite-hosted-learner.ts) set the destination on each new
+invitation so the recipient completes signup on the Journal site.
 
 In a private terminal, prepare a mode 0600 file outside Git at
 `/etc/journal/invite.env`. Include only the Journal instance's
 `CLERK_SECRET_KEY`, `CLERK_AUTHORIZED_PARTY` set to the exact HTTPS
-`JOURNAL_ORIGIN` and one `HOSTED_INVITE_EMAIL`. Keep the key off Railway
-and the address out of shell history. From the Journal directory run
+`JOURNAL_ORIGIN` and one `HOSTED_INVITE_EMAIL`. Use a separate key for this command.
+Keep it and the address out of shell history. From the Journal directory run
 
 ```sh
 npm ci
@@ -129,7 +147,7 @@ is pending, revoke it in Clerk before sending a replacement. If the recipient
 already signed up, skip the email step and have them sign in at the Journal
 origin after you enable access.
 
-After acceptance verify the Clerk user ID and the learner's IANA time zone.
+**After acceptance**, verify the Clerk user ID and the learner's IANA time zone.
 The Journal asks the learner to contact you until you bind and enable the
 account. They can then reload. Keep the resulting Journal UUID and its
 mapping private.
@@ -153,12 +171,13 @@ node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
 node --env-file=/etc/journal/migrator.env hosted/operator.ts invite "$SUBJECT" "$ZONE" --synthetic
 ```
 
-The second command is for a **made-up test account**. The flag allows
+The final command is for a **made-up test account**. The flag allows
 scripted demo answers and grades. Use distinct Clerk subjects for each
 test. To make the operator's test journal replace `invite` with `operator`.
 That role can open Model activity, dictionary tools and developer notes
-only for that account. Find **Model activity** under **Developer tools**
-at the bottom of Home.
+only for that account. With the optional key, **every operator** can
+also see invitation addresses and change invitations across the instance.
+Find these pages under **Developer tools** at the bottom of Home.
 
 For an actual learner create a disabled account first, without the
 synthetic flag. For existing material follow [Import](IMPORT.md) **instead**
@@ -389,7 +408,7 @@ their own database password and exactly one transport. Use
 `JOURNAL_DB_HOST` for the private Railway PostgreSQL hostname on port 5432,
 or `JOURNAL_SOCKET` for a private socket directory. The database name is
 `journal`. Web binds to `PORT` on Railway and loopback port 8787 by default
-with a socket. Keep provider, importer and migrator credentials off web.
+with a socket. Keep model, importer and migrator credentials off web.
 Use the pinned v1 language release. The seed override is for disposable
 socket checks.
 
@@ -463,7 +482,9 @@ rule and reload PostgreSQL. In separate root-owned mode 0600 files under
 `/etc/journal` named `web.env`, `run-worker.env`, `migrator.env` and
 `importer.env`, use `JOURNAL_SOCKET=/var/run/postgresql` in place of the
 tunnel or host. Add the corresponding role password, Clerk values and worker
-settings above. Run the asset preparation and migration commands above
+settings above. Omit `CLERK_SECRET_KEY` here. The packaged systemd web unit
+allows only loopback, so use the [terminal fallback](#create-or-suspend-an-account).
+Run the asset preparation and migration commands above
 from the operator checkout. Then install the included systemd files
 from the release.
 

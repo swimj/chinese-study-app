@@ -11,12 +11,14 @@ import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../
 import { learningMomentPath, learningMomentRequest } from '../src/tutor/external-learning-moment.ts';
 import { authenticate, authenticateConnection, connectionBearer, InvalidToken } from './auth.ts';
 import { browserConfig, start, webAddress } from './config.ts';
+import { invitationService } from './invitations.ts';
 import { operatorConnection } from './storage/connections.ts';
 import { confirmation, confirmationBytes, confirmReports, reportFile, reportRoute, reports } from './storage/reports.ts';
 import { requireSession, signOut } from './storage/sessions.ts';
 import { AccessDenied, scoped, type RequestScope } from './storage/transaction.ts';
 
 const config = browserConfig();
+const invitations = invitationService(config.origin, config.instance, process.env.CLERK_SECRET_KEY);
 const address = webAddress();
 const { pool } = await start('web');
 const asset = (name: string) => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
@@ -235,6 +237,22 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (req.method === 'GET' && (path === '/api/screen' || operatorOnly(path))) {
     const resource = await assetFor(path === '/api/screen' ? '/' : path, operator);
     if (resource) return send(200, resource.bytes, resource.type);
+  }
+  // Never enqueue invitation addresses. The operator/session transaction
+  // has already released its connection before contacting Clerk.
+  if (url === '/api/operator/invitations') {
+    let input: unknown;
+    if (req.method === 'POST') {
+      if (req.headersDistinct.origin?.length !== 1) return send(403);
+      if (req.headersDistinct['content-type']?.length !== 1 ||
+          req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415);
+      const payload = length > 1024 ? undefined : await readBody(req, 1024);
+      if (!payload) return send(413);
+      input = parseJson(payload);
+      if (input === undefined) return send(400);
+    } else if (req.method !== 'GET') return send(404);
+    const result = await invitations(input);
+    return send(result.status, JSON.stringify(result.body), 'application/json; charset=utf-8');
   }
   if (!permitted(req.method, path)) return send(404);
   if (req.method === 'GET' && contentPath(path)) {

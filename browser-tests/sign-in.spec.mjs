@@ -219,6 +219,7 @@ test('a returning draft stays in its tab and signing out closes all views before
   await expect(page.locator('#dev-note-bubble')).toHaveCount(0);
   await expect(page.getByText('Model activity')).toHaveCount(0);
   await expect(page.locator('.developer-tools')).toHaveCount(0);
+  await expect(page.getByText('Invitations')).toHaveCount(0);
   await page.locator('#stash-phrase').click();
   await expect(field).toHaveValue('');
   for (const tab of [page, other]) {
@@ -368,5 +369,84 @@ test('the operator can save a developer note and open both private reports', { t
   await search.press('Enter');
   await expect(page.locator('pre')).toBeVisible();
   await expect(search).toHaveValue('你好');
+  expect(failures).toEqual([]);
+});
+
+test('operator invitations use the session, preserve failures and refresh Clerk history', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
+  const failures = await signIn(page, fixtureURL);
+  const rows = [
+    { id: 'inv_1', email: 'mei@example.test', status: 'pending', sent: Date.UTC(2026, 7, 18, 14) },
+    { id: 'inv_2', email: 'lin@example.test', status: 'accepted', sent: Date.UTC(2026, 7, 17, 12) },
+    { id: 'inv_3', email: 'sam@example.test', status: 'cancelled', sent: Date.UTC(2026, 7, 10, 9) },
+    { id: 'inv_4', email: 'kai@example.test', status: 'expired', sent: Date.UTC(2026, 5, 14, 6) },
+  ];
+  const changes = [];
+  let unavailable, reads = 0;
+  await page.route('**/api/operator/invitations', async route => {
+    const request = route.request();
+    const headers = await request.allHeaders();
+    expect(headers.authorization).toBe('Bearer token-Ada');
+    expect(headers['x-journal-view']).toBe('view-Ada');
+    if (request.method() === 'GET') {
+      reads++;
+      return route.fulfill({ json: { invitations: rows, unavailable } });
+    }
+    const data = request.postDataJSON();
+    changes.push(data);
+    if (changes.length === 1) return route.fulfill({ status: 429, json: { error: 'Rate limit reached. Try again later.', refresh: false } });
+    if (data.action === 'send') rows.unshift({ ...data, id: 'inv_5', status: 'pending', sent: Date.now() });
+    if (data.action === 'cancel') rows.find(row => row.id === data.id).status = 'cancelled';
+    if (data.action === 'resend') return route.fulfill({ status: 502, json: { error: 'The old link was cancelled. No replacement was sent.', refresh: true } });
+    return route.fulfill({ json: { sent: true, cancelled: true } });
+  });
+  await page.getByText('Developer tools', { exact: true }).press('Enter');
+  await page.getByRole('link', { name: 'Model activity' }).press('Enter');
+  const nav = page.getByRole('navigation', { name: 'Journal operator' });
+  await nav.getByText('Invitations').press('Enter');
+  await expect(nav.locator('[aria-current]')).toHaveText('Invitations');
+  const input = page.getByLabel('Email address');
+  await expect(page.getByText('Pending', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('invitations.png'), fullPage: true, scale: 'css' });
+  await input.fill('invalid');
+  await input.press('Enter');
+  await expect(page.getByText('Enter a valid email address.')).toBeVisible();
+  await input.fill('test@example.test');
+  await input.press('Enter');
+  await expect(page.getByText(/Rate limit reached/)).toBeVisible();
+  await expect(input).toHaveValue('test@example.test');
+  await expect(page.locator('#refresh')).toHaveAttribute('aria-disabled', 'false');
+  expect(reads).toBe(1);
+  await page.getByRole('button', { name: 'Send invitation' }).evaluate(button => { button.click(); button.click(); });
+  await expect(page.getByText('Invitation sent to test@example.test.')).toBeVisible();
+  await expect(input).toHaveValue('');
+  expect(changes).toEqual(Array(2).fill({ action: 'send', email: 'test@example.test' }));
+  page.on('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Cancel for test@example.test' }).press('Enter');
+  await expect(page.getByText('Invitation cancelled for test@example.test.')).toBeVisible();
+  await expect(page.locator('#result')).toBeFocused();
+  await expect(page.locator('#refresh')).toHaveAttribute('aria-disabled', 'false');
+  await page.getByRole('button', { name: 'Send again for mei@example.test' }).press('Enter');
+  await expect(page.getByText(/No replacement was sent/)).toBeVisible();
+  expect(changes.slice(2)).toEqual([{ action: 'cancel', id: 'inv_5' }, { action: 'resend', id: 'inv_1', status: 'pending' }]);
+  rows[1].status = 'accepted';
+  rows[1].email = 'a-very-long-made-up-address-for-testing-wrapping@example.test';
+  await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
+  await page.setViewportSize({ width: 340, height: 700 });
+  await expect(page.locator('#refresh')).toHaveAttribute('aria-disabled', 'false');
+  await page.getByRole('button', { name: 'Refresh' }).press('Enter');
+  await expect(page.getByText('Accepted', { exact: true })).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(340);
+  await page.screenshot({ path: info.outputPath('invitations-large-text.png'), fullPage: true, scale: 'css' });
+  rows.length = 0;
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByText('No invitations yet.')).toBeVisible();
+  await nav.getByText('Dictionary').press('Enter');
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  unavailable = 'Invitations aren’t set up.';
+  await nav.getByText('Invitations').press('Enter');
+  await expect(page.getByText(unavailable)).toBeVisible();
+  await expect(input).toBeHidden();
+  await nav.getByText('Journal', { exact: false }).press('Enter');
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   expect(failures).toEqual([]);
 });

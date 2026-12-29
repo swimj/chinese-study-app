@@ -16,7 +16,7 @@ for file in package.json package-lock.json "${sources[@]}" \
     language-assets/releases/{index.json,seed/manifest.json,v1/{manifest.json,LICENSE.txt,NOTICE.md}} \
     language-assets/registry/{v1.json,transitions/seed-to-v1.jsonl}; do
   case "$file" in
-    hosted/invite-hosted-learner.ts|hosted/hosted-clerk-invite.ts|hosted/operator.ts|hosted/language-import.ts) continue ;;
+    hosted/invite-hosted-learner.ts|hosted/operator.ts|hosted/language-import.ts) continue ;;
     src/reading/reader-language-release.ts|src/reading/reader-gloss-report.ts) continue ;;
     *.test.ts|*.d.ts|src/tools/journal-cli.ts|src/server/server.ts|src/server/start-live.ts|src/tools/hosted-import.ts|src/tutor/tutor-mcp.ts|src/tools/pull-dev-notes.ts|src/tools/compare-open.ts|src/tools/admission-rerun.ts) continue ;;
   esac
