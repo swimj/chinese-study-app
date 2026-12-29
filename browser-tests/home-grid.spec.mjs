@@ -249,7 +249,8 @@ test('expanded History keeps focus and place across updates and navigation', asy
   await expect(entry).toBeInViewport();
   await expect(page.locator('#history-undated a')).toHaveCount(2);
   waiting.triage = { status: 'failed' };
-  state.saved[0].title = 'Background update';
+  // Change a visible note. The earliest word may be inside a closed day.
+  state.saved.find(item => item.id === 'saved-0').title = 'Background update';
   update.resolve();
   await expect(page.locator('#history-entries')).toContainText('Background update');
   await expect(entry).toBeFocused();
@@ -272,7 +273,8 @@ test('daily words keep the exact link, place and draft through a new save and a 
     await expect(response).toBeOK();
     const state = await response.json();
     const passage = state.annotationThreads.at(-1);
-    const when = Date.parse(passage.capturedAt);
+    // Keep the synthetic spread within one local day even at midnight.
+    const when = new Date(passage.capturedAt).setHours(12, 0, 0, 0);
     const words = [
       ['改天', 'gǎitiān', 'another day'], ['顺便', 'shùnbiàn', 'while you’re at it'],
       ['凑巧', 'còuqiǎo', 'by coincidence'], ['来得及', 'láidejí', 'have time to spare'],
@@ -316,9 +318,10 @@ test('daily words keep the exact link, place and draft through a new save and a 
     await expect(list).toContainText('sànchǎng · The show ends');
     await expect(list).toContainText('When the audience leaves');
     await expect(list).toContainText('凑巧在车站');
-    await row.evaluate(el => el.scrollIntoView({ block: 'start' }));
-    await page.screenshot({ path: info.outputPath(isMobile ? 'words-phone.png' : 'words-open.png'),
-      fullPage: !isMobile, scale: 'css' });
+    if (isMobile) await page.locator('#history-title').evaluate(el => el.scrollIntoView({ block: 'start' }));
+    else await page.setViewportSize({ width: 1280, height: 1600 });
+    await page.screenshot({ path: info.outputPath(isMobile ? 'words-phone.png' : 'words-open.png'), scale: 'css' });
+    if (!isMobile) await page.setViewportSize({ width: 1280, height: 920 });
     await page.locator('#stash-word').click();
     const field = page.locator('#word-text');
     await field.fill('难得');
