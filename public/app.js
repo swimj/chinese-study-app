@@ -727,13 +727,13 @@ function messageNode(message, casual = false) {
   }
   if (message.text) {
     const words = node('span', message.text, 'message-text');
+    el.append(words);
     // Only committed messages have stable text. Intake status lines are replaced.
     if (message.id && !message.lookingInto) {
       annotations.message(words, message.id, casual ? state.activeThreadId : undefined);
       if (!casual && message.role === 'assistant' && !message.captureQuestionId)
         trackDisplay(words, { kind: 'tutor', id: message.id });
     }
-    el.append(words);
   }
   return el;
 }

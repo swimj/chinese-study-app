@@ -288,7 +288,7 @@ export function homeEntries(state, clusters) {
       if (pieceKinds[piece.kind] !== 'saved') continue;
       const item = saved.get(piece.id);
       if (item.message) {
-        add(item.savedAt, 'Saved', item.title, piece.href, 0, { from: piece.from, sentence: piece.context, note: piece.text });
+        add(item.savedAt, 'Saved', item.title, piece.href, 0, { saveId: item.id, from: piece.from, sentence: piece.context, note: piece.text });
       } else add(item.savedAt, 'Saved', item.title, savedPieceHref(item.id));
     }
   }

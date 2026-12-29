@@ -18,7 +18,7 @@ async function select(block, quote) {
 async function tapWord(block, isMobile) {
   await block.scrollIntoViewIfNeeded();
   const point = await block.evaluate(el => {
-    el.scrollIntoView({ block: 'start' });
+    el.scrollIntoView({ block: el.closest('.quick-log') ? 'start' : 'center' });
     const range = document.createRange();
     const start = el.firstChild.data.indexOf('车票');
     range.setStart(el.firstChild, start);
@@ -133,6 +133,13 @@ test('a quick chat keeps its own lookup, draft and margin while Talk shows the s
     await expect(entry).toContainText('说到车票买好了');
     await entry.click();
     await expect(page.locator('#chat-line-' + messageId)).toBeFocused();
+    const messages = page.locator('#chat-history .message-text');
+    await tapWord(messages.first(), isMobile);
+    await expect(actions(page)).toHaveText(standard);
+    await page.keyboard.press('Escape');
+    await tapWord(messages.last(), isMobile);
+    await expect(actions(page)).toHaveText(['Saved', 'Add note', 'Ask']);
+    await page.keyboard.press('Escape');
     await expect(page.locator('#chat-draft')).toHaveValue('明天几点？');
     await page.locator('#chat-line-' + messageId).getByRole('button', { name: 'Quote message' }).press('Enter');
     await expect(panel(page).locator('blockquote')).toContainText('说到车票买好了');
@@ -193,6 +200,8 @@ test('Tutor supports both speakers and keeps the draft while attaching a selecti
   await expect(page.locator('.an-confirmation')).toHaveText('Saved');
   await select(turns.last(), '这本书值得看吗');
   await expect(actions(page)).toHaveText([...standard, 'Look up']);
+  await expect(page.locator('.an-confirmation')).toBeEmpty();
+  await fits(page.locator('.an-quote-action'));
   await page.screenshot({ path: info.outputPath('tutor-phrase.png') });
   await action(page, 'Ask').click();
   await expect(page.locator('#tutor-context-label')).toHaveText('About 这本书值得看吗');

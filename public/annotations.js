@@ -371,7 +371,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
         const block = startBlock(active.anchor);
         const fallback = controls.get(block);
         const target = active.trigger?.isConnected && active.trigger !== toolbar ? active.trigger
-          : active.id ? fallback?.marker : fallback?.shortcut || block?.querySelector('.an-shortcut');
+          : active.id ? fallback?.marker : fallback?.shortcut || block?.parentElement.querySelector('.an-shortcut');
         target?.focus({ preventScroll: true });
       }
     }
@@ -444,7 +444,10 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const thread = sources().find(t => t.id === current.id);
     const waiting = action && current.id === (action.annotationId || action.id)
       && !thread?.messages.some(m => m.id === action.id);
-    const { busy, error } = getPending();
+    const { action: pending, busy, error } = getPending();
+    // A full-screen chat can cover the page's retry notice.
+    const interruptedSave = !busy && error && pending?.type === 'captureMessage' &&
+      current.mode === 'capture' && keyFor(current) === messageNoteKey(pending.selection);
     quote.textContent = current.anchor.quote;
     const group = thread ? groupFor(thread.anchor) : [];
     chooser.hidden = group.length < 2;
@@ -492,10 +495,10 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     while (messages.children.length > entries.length) messages.lastElementChild.remove();
     messages.hidden = !entries.length;
     if (changedThread || atEnd) messages.scrollTop = messages.scrollHeight;
-    progress.hidden = !waiting;
-    const status = waiting ? (busy ? 'Tutor is replying…' : error || 'Reply interrupted.') : '';
+    progress.hidden = !waiting && !interruptedSave;
+    const status = interruptedSave ? error : waiting ? (busy ? 'Tutor is replying…' : error || 'Reply interrupted.') : '';
     if (progressText.textContent !== status) progressText.textContent = status;
-    retry.hidden = !waiting || busy;
+    retry.hidden = progress.hidden || busy;
     onViewChange();
     const capturing = current.mode === 'capture';
     const compact = current.mode === 'inspect' && !waiting && savedPassage(thread);
@@ -589,6 +592,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   }
 
   function offer(anchor, entry, trigger) {
+    confirmation.textContent = '';
     lookupPresentation++;
     const previousFocus = toolbar.contains(document.activeElement) ? document.activeElement : null;
     candidate = anchor;
@@ -839,7 +843,11 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const rail = element('span', 'an-rail');
     rail.dataset.lookupIgnore = '';
     attachLookup(block, rail);
-    block.append(rail);
+    // Keep a message's text independent of the keyboard control, as in Talk.
+    if (surface === 'tutor') {
+      block.parentElement.classList.add('an-host');
+      block.after(rail);
+    } else block.append(rail);
     return block;
   }
 
