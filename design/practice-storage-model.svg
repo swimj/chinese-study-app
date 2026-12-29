@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="864" height="510" viewBox="0 0 864 510" role="img" aria-labelledby="title desc">
   <title id="title">Two revisions in one SQLite database</title>
-  <desc id="desc">The journal row owns Talk, reading and other surfaces. The independent practice revision covers one session row and one row per attempt. Events, judgments and targets retain their existing tables.</desc>
+  <desc id="desc">The journal row owns Chats, reading and other surfaces. The independent practice revision covers one session row and one row per attempt. Events, judgments and targets retain their existing tables.</desc>
   <style>
     text { font: 17px -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: #152f35 }
     .title { font-size: 29px; font-weight: 700 }
@@ -18,7 +18,7 @@
   <text x="54" y="153" class="table">journal</text>
   <path d="M54 165h268" stroke="#cfdae0"/>
   <text x="54" y="190" xml:space="preserve" class="field">id = 1   revision   body</text>
-  <text x="54" y="222">Talk, reading, tutor, board,</text>
+  <text x="54" y="222">Chats, reading, tutor, board,</text>
   <text x="54" y="247">saved material and settings</text>
 
   <rect x="24" y="305" width="329" height="112" rx="10" fill="#fbf6ea" stroke="#c8b78d"/>

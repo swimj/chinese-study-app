@@ -332,8 +332,7 @@ textarea {
 }
 #tutor-body { position: relative; min-height: 0; overflow: hidden; }
 .turn-list,
-.thread,
-.chat-messages {
+.thread {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -395,12 +394,6 @@ textarea {
   border-radius: inherit;
 }
 .message-attachment + .message-text { display: block; margin-top: .35rem; }
-.chat-messages {
-  margin: 15px 0;
-}
-.chat-messages .message {
-  font-size: 1.12rem;
-}
 .composer {
   display: flex;
   margin: 0 10px 11px;
@@ -509,56 +502,6 @@ footer {
   }
 }
 
-/* The conversation stays informal; reflections sit in its margin like journal notes. */
-.thread-tools,
-.thread-form {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-}
-.thread-tools {
-  border-block: 1px solid var(--line);
-  padding: 12px 0;
-}
-.thread-tools label,
-.thread-form label {
-  color: var(--quiet);
-}
-.thread-tools select {
-  min-width: 0;
-  max-width: 100%;
-  width: min(19rem, 100%);
-  text-overflow: ellipsis;
-}
-.thread-form {
-  background: var(--tint);
-  border-radius: 4px;
-  margin: 12px 0;
-  padding: 12px 16px;
-}
-.thread-form input {
-  flex: 1 1 11rem;
-  min-width: 0;
-  max-width: 100%;
-}
-.reflection-summary {
-  align-self: stretch;
-  padding-block: .5rem;
-  border-block-start: 1px solid var(--line);
-  color: var(--quiet);
-  font-size: .87rem;
-  overflow-wrap: anywhere;
-}
-.reflection-summary summary {
-  width: fit-content;
-  cursor: pointer;
-}
-.reflection-summary p {
-  color: var(--ink);
-  font: 1.1rem/1.5 var(--serif);
-  margin: .6rem 0;
-}
 .text-button {
   display: inline-flex;
   align-items: center;
@@ -656,19 +599,8 @@ footer {
   padding: 3px 6px;
   font-size: 1.2rem;
 }
-#chat-form,
-.thread-tools,
 #active-practice {
   overflow-wrap: anywhere;
-}
-@media (max-width: 600px) {
-  .thread-tools select {
-    width: auto;
-    flex: 1;
-  }
-  .thread-tools button {
-    min-height: 44px;
-  }
 }
 .teaching {
   margin: 18px 0 8px;

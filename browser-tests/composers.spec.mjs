@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fixtureTest } from './isolated-fixture.mjs';
 
 const paragraph = '今天我们一起练习写中文。';
 const threeLines = Array(3).fill(paragraph).join('\n');
@@ -37,14 +38,16 @@ async function forceFallback(page) {
 }
 
 for (const surface of ['tutor', 'chat']) {
-  test(surface + ' grows, keeps IME Enter local and resets on send', async ({ page }, info) => {
-    await page.goto(surface === 'chat' ? '/#chat' : '/');
-    await expect(page.locator('#thread-picker')).toBeEnabled();
+  fixtureTest(surface + ' grows, keeps IME Enter local and resets on send', async ({ page, fixtureURL }, info) => {
+    // Make room for the chat's four lines before its viewport cap takes effect.
+    if (surface === 'chat') await page.setViewportSize({ width: 1440, height: 1440 });
+    await page.goto(fixtureURL);
+    await expect(page.locator('#new-quick-chat')).toBeEnabled();
     if (surface === 'tutor') {
       await page.locator('#stash-question').click();
       await page.locator('#tutor-toggle').click();
-    }
-    const field = page.locator('#' + surface + '-draft');
+    } else await page.locator('#new-quick-chat').click();
+    const field = page.locator(surface === 'chat' ? '.quick-window:visible textarea' : '#tutor-draft');
     const { compact } = await growsAndScrolls(field);
 
     await field.fill(paragraph);

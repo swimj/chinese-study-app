@@ -26,7 +26,7 @@ html:root {
     font: inherit;
   }
   & :focus-visible { outline: 2px solid var(--solid); outline-offset: 3px; }
-  & body:is([data-view="library"], [data-view="chat"], [data-view="practice"]),
+  & body:is([data-view="library"], [data-view="practice"]),
   & body[data-view="read"] :is(.page.article, .layout) {
     background: var(--paper);
   }
@@ -35,13 +35,13 @@ html:root {
     font: bold clamp(2rem, 4vw, 2.75rem)/1.15 var(--serif);
     letter-spacing: normal;
   }
-  & :is(.practice-paper, .conversation-sheet, .library-index) {
+  & :is(.practice-paper, .library-index) {
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 0;
     box-shadow: none;
   }
-  & :is(.practice-paper, .conversation-sheet) {
+  & .practice-paper {
     --sheet-padding: clamp(.85rem, 3vw, 1.5rem);
   }
   & :is(.study-page, .home-import-panel) .primary {
@@ -167,28 +167,17 @@ html:root {
   & .message.out ::highlight(journal-note) { text-decoration: underline dotted var(--clay); }
   & .message.out ::highlight(journal-open-note) { background: #fff2a7; color: var(--ink); }
 
-  /* Talk */
-  & [data-page="chat"] { --room-action: #08603b; }
-  & .conversation-sheet :is(.thread-form, .reflection-summary) {
-    background: var(--paper);
-    border-radius: 0;
-  }
-  & .conversation-sheet .thread-form { border: 1px solid var(--line); }
-  & .conversation-sheet .thread-tools button,
-  & #cancel-thread { color: var(--solid); text-decoration: underline; }
-  & :is(.conversation-sheet, #tutor) .message {
+  & #tutor .message {
     background: var(--paper);
     border: 1px solid var(--line);
     border-radius: 0;
     color: var(--ink);
   }
-  & :is(.conversation-sheet, #tutor) .message.out {
+  & #tutor .message.out {
     background: #f5f5f5;
     border: 1px solid var(--line);
     color: var(--ink);
   }
-  & .conversation-sheet .reflection-summary { border-inline-start: 1px solid var(--line); }
-  & .conversation-sheet .reflection-summary summary { color: var(--solid); }
 
   /* Shared dialogs and toolbar */
   & .board-buttons button { border-radius: 0; }

@@ -28,15 +28,8 @@ function singleBlock(surface) {
   return surface === 'practice' || surface === 'tutor';
 }
 
-// A Talk turn can be on the page twice. Keep the log that received the
-// gesture on the view only. Both copies have the same persistent identity.
-function inLog(anchor, block) {
-  return anchor.surface === 'chat' ? { ...anchor, log: block.closest('[role="log"]') } : anchor;
-}
-
-function blocksOf({ surface, ownerId, log }) {
-  const root = log || (surface === 'chat' ? document.getElementById('chat-history') : document);
-  return [...root.querySelectorAll(sourceSelector)].filter(el =>
+function blocksOf({ surface, ownerId }) {
+  return [...document.querySelectorAll(sourceSelector)].filter(el =>
     el.dataset.annotationSurface === surface && el.dataset.annotationOwner === ownerId &&
     (surface !== 'practice' || el.getClientRects().length));
 }
@@ -74,7 +67,6 @@ function selectedAnchor() {
   if (touched.some(el => el.dataset.annotationSurface !== surface || el.dataset.annotationOwner !== ownerId)) return;
 
   if (singleBlock(surface) && first !== last) return;
-  if (surface === 'chat' && first.closest('[role="log"]') !== last.closest('[role="log"]')) return;
 
   // Browsers may place a line selection's endpoint on the paragraph itself.
   function offset(block, node, point) {
@@ -97,8 +89,8 @@ function selectedAnchor() {
   if (first === last && lookupBounds(first, startOffset, endOffset) === null) return;
   const quote = touched.map(el => sourceText(el).slice(el === first ? startOffset : 0, el === last ? endOffset : undefined)).join('\n');
   if (!quote.trim() || (singleBlock(surface) && !/\p{Script=Han}/u.test(quote))) return;
-  return inLog({ surface, ownerId, startId: first.dataset.annotationBlock, endId: last.dataset.annotationBlock,
-    startOffset, endOffset, quote }, first);
+  return { surface, ownerId, startId: first.dataset.annotationBlock, endId: last.dataset.annotationBlock,
+    startOffset, endOffset, quote };
 }
 
 function sourceRanges(anchor) {
@@ -332,12 +324,9 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     rangesByBlock = new WeakMap();
     const notes = [];
     const saves = [];
-    const logs = document.querySelectorAll('#chat-history, .quick-log [role="log"]');
     for (const thread of sources()) {
       const { anchor } = thread;
-      const ranges = anchor.surface === 'chat'
-        ? [...logs].flatMap(log => sourceRanges({ ...anchor, log })) : sourceRanges(anchor);
-      for (const range of ranges) {
+      for (const range of sourceRanges(anchor)) {
         const block = range.startContainer.parentElement;
         if (!rangesByBlock.has(block)) rangesByBlock.set(block, []);
         rangesByBlock.get(block).push({range, thread});
@@ -552,10 +541,10 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     return true;
   }
 
-  function open(id, log) {
+  function open(id) {
     const thread = sources().find(t => t.id === id);
     if (!thread) return false;
-    const anchor = { ...thread.anchor, log };
+    const { anchor } = thread;
     const block = startBlock(anchor);
     if (!block?.getClientRects().length) return false;
     block.scrollIntoView({ block: 'nearest' });
@@ -567,7 +556,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const quote = block.textContent;
     if (!quote.trim()) return false;
     const anchor = { surface, ownerId, startId: blockId, endId: blockId, startOffset: 0, endOffset: quote.length, quote };
-    return show(inLog(anchor, block), undefined, document.activeElement);
+    return show(anchor, undefined, document.activeElement);
   }
 
   function updateLookupActions() {
@@ -605,7 +594,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     action?.focus({ preventScroll: true });
   }
 
-  // Talk also allows a margin quote across speakers or in another language.
+  // Chat also allows a margin quote across speakers or in another language.
   // There is no single Chinese occurrence to look up or save in that case.
   function quoteOnly(anchor) {
     return anchor.surface === 'chat' && (anchor.startId !== anchor.endId || !/\p{Script=Han}/u.test(anchor.quote));
@@ -804,7 +793,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       const { annotationSurface: surface, annotationOwner: ownerId, annotationBlock: blockId } = block.dataset;
       const anchor = { surface, ownerId, startId: blockId, endId: blockId,
         startOffset: before + startOffset, endOffset: before + startOffset + quote.length, quote };
-      startLookup(event, inLog(anchor, block), 'tap', block.parentElement);
+      startLookup(event, anchor, 'tap', block.parentElement);
       return;
     }
   }
@@ -840,8 +829,8 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
         key.textContent = 'Look up ' + glyphs[index][0];
         if (window.CSS?.highlights && window.Highlight) {
           const { index: startOffset, 0: quote } = glyphs[index];
-          const ranges = sourceRanges(inLog({ surface, ownerId: owner, startId: id, endId: id,
-            startOffset, endOffset: startOffset + quote.length }, block));
+          const ranges = sourceRanges({ surface, ownerId: owner, startId: id, endId: id,
+            startOffset, endOffset: startOffset + quote.length });
           CSS.highlights.set('journal-lookup-cursor', new Highlight(...ranges));
         }
       };
@@ -849,8 +838,8 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       key.onclick = event => {
         close();
         const { index: startOffset, 0: quote } = glyphs[index];
-        startLookup(event, inLog({ surface, ownerId: owner, startId: id, endId: id, startOffset,
-          endOffset: startOffset + quote.length, quote }, block), 'tap', key);
+        startLookup(event, { surface, ownerId: owner, startId: id, endId: id, startOffset,
+          endOffset: startOffset + quote.length, quote }, 'tap', key);
         focusLookupAction();
       };
       rail.append(key);
@@ -863,7 +852,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const rail = element('span', 'an-rail');
     rail.dataset.lookupIgnore = '';
     attachLookup(block, rail);
-    // Keep a message's text independent of the keyboard control, as in Talk.
+    // Keep a message's text independent of the keyboard control, as in chat.
     if (surface === 'tutor') {
       block.parentElement.classList.add('an-host');
       block.after(rail);
@@ -913,7 +902,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     function showGroup(mode) {
       const group = groupFor({ surface, ownerId: owner, startId: id });
       const thread = group.find(t => t.id === current?.id) || group[0];
-      if (thread) show(inLog(thread.anchor, block), thread.id, marker, mode);
+      if (thread) show(thread.anchor, thread.id, marker, mode);
     }
     marker.onclick = () => {
       if (current?.trigger === marker && !current.preview) { close(true); return; }
@@ -1032,7 +1021,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   panel.onpointerenter = () => clearTimeout(hoverTimer);
   panel.onpointerleave = releasePreview;
   panel.onpointerdown = panel.onfocusin = () => { if (current) current.preview = false; };
-  chooser.onchange = () => open(chooser.value, current.anchor.log);
+  chooser.onchange = () => open(chooser.value);
   input.oninput = () => { if (current) setDraft(keyFor(current), input.value); updateButtons(); };
   input.onkeydown = e => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229 && !save.disabled) {
@@ -1046,7 +1035,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const view = current;
     const key = keyFor(view);
     const askTutor = e.submitter === ask;
-    const { log, ...anchor } = view.anchor;
+    const { anchor } = view;
     const source = view.id ? { annotationId: view.id } : { anchor };
     const message = input.value.trim();
     const action = view.mode === 'capture' ? captureAction(view.anchor, message)
@@ -1085,15 +1074,15 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom));
     if (!hit) { releasePreview(); return; }
     clearTimeout(hoverTimer);
-    const anchor = inLog(hit.thread.anchor, block);
-    if (current?.id !== hit.thread.id || current.anchor.log !== anchor.log) hoverTimer = setTimeout(() =>
+    const anchor = hit.thread.anchor;
+    if (current?.id !== hit.thread.id) hoverTimer = setTimeout(() =>
       show(anchor, hit.thread.id, controls.get(startBlock(anchor))?.marker, 'hover'), 220);
   });
 
   document.addEventListener('selectionchange', () => {
     if (toolbar.contains(document.activeElement)) return;
     const next = selectedAnchor();
-    if (next && candidate && next.log === candidate.log && anchorKey(next) === anchorKey(candidate)) return;
+    if (next && candidate && anchorKey(next) === anchorKey(candidate)) return;
     if (!next) { if (!lookup) clearCandidate(); return; }
     if (current) close();
     offer(next);

@@ -104,7 +104,7 @@ test('an interrupted requested draft retries with focused forms only, even if th
   const resumed = openJournal(path, { ...demo, async tutor(ctx) {
     if (ctx.trigger === 'practice') {
       calls.push(ctx);
-      if (ctx.learnerRequests?.[0].title === '有所') return { action: { kind: 'practice', title: 'Talk', detail: 'Talk', exercise: { ...open, kind: 'open', format: 'express', accepted: [] } } };
+      if (ctx.learnerRequests?.[0].title === '有所') return { action: { kind: 'practice', title: 'Chat', detail: 'Chat', exercise: { ...open, kind: 'open', format: 'express', accepted: [] } } };
     }
     return demoTutor(ctx);
   } });

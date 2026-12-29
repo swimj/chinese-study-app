@@ -55,7 +55,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('a quick chat keeps its own lookup, draft and margin while Talk shows the same messages',
+test('a chat keeps its lookup, draft and margin when reopened from a saved word',
   { tag: ['@chrome-phone', '@webkit-phone'] }, async ({ page, fixtureURL, isMobile }, info) => {
     await page.goto(fixtureURL);
     await page.locator('#new-quick-chat').click();
@@ -67,11 +67,6 @@ test('a quick chat keeps its own lookup, draft and margin while Talk shows the s
     const partner = chat.locator('.from-partner [data-annotation-block]').first();
     await expect(partner).toContainText('车票');
     const messageId = await partner.getAttribute('data-annotation-block');
-    const threadId = await chat.getAttribute('data-quick-window');
-    if (!isMobile) {
-      await page.goto(fixtureURL + '/#chat/thread/' + threadId);
-      await expect(page.locator('#chat-history .message-text')).toHaveCount(2);
-    }
     await page.addStyleTag({ content: ':root { font-size: 150% !important; }' });
     const tap = button => isMobile ? button.tap() : button.click();
     await draft.fill('明天几点？');
@@ -104,11 +99,10 @@ test('a quick chat keeps its own lookup, draft and margin while Talk shows the s
     await expect(draft).toHaveValue('明天几点？');
 
     if (!isMobile) {
-      const other = page.locator('#chat-history [data-annotation-block="' + messageId + '"]');
-      await select(other, '车票');
+      await select(partner, '车票');
       await expect(actions(page)).toHaveText(['Saved', 'Add note', 'Ask', 'Look up']);
       await page.keyboard.press('Escape');
-      await expect(page.locator('#chat-history .message').last().getByRole('button', { name: /^Look up/ })).toBeFocused();
+      await expect(chat.locator('.from-partner').last().getByRole('button', { name: /^Look up/ })).toBeFocused();
     }
     await tapWord(partner, isMobile);
     await expect(actions(page)).toHaveText(['Saved', 'Add note', 'Ask']);
@@ -130,16 +124,16 @@ test('a quick chat keeps its own lookup, draft and margin while Talk shows the s
     await expect(preview).toContainText('Partner in chat');
     await expect(preview).toContainText('说到车票买好了');
     await preview.getByRole('link', { name: 'Open message' }).click();
-    await expect(page.locator('#chat-line-' + messageId)).toBeFocused();
-    const messages = page.locator('#chat-history .message-text');
-    await tapWord(messages.first(), isMobile);
+    const marked = chat.locator('.quick-line.linked').filter({ has: page.locator('[data-annotation-block="' + messageId + '"]') });
+    await expect(marked).toBeFocused();
+    await tapWord(own, isMobile);
     await expect(actions(page)).toHaveText(standard);
     await page.keyboard.press('Escape');
-    await tapWord(messages.last(), isMobile);
+    await tapWord(partner, isMobile);
     await expect(actions(page)).toHaveText(['Saved', 'Add note', 'Ask']);
     await page.keyboard.press('Escape');
-    await expect(page.locator('#chat-draft')).toHaveValue('明天几点？');
-    await page.locator('#chat-line-' + messageId).getByRole('button', { name: 'Quote message' }).press('Enter');
+    await expect(draft).toHaveValue('明天几点？');
+    await marked.getByRole('button', { name: 'Quote message' }).press('Enter');
     await expect(panel(page).locator('blockquote')).toContainText('说到车票买好了');
   });
 

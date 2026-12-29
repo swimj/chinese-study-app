@@ -436,7 +436,7 @@ test('lookup senses and private observations have stable identity independent of
   const before = '2010-06-20T00:00:00Z';
   seed(path, db => {
     upsertTarget(db, { form: '词', origin: 'noticed', at: before });
-    appendEvent(db, { id: 'talk', kind: 'chat', at: before, surface: 'chat', text: '我老是 get distracted。' });
+    appendEvent(db, { id: 'chat', kind: 'chat', at: before, surface: 'chat', text: '我老是 get distracted。' });
     appendEvent(db, { id: 'writing', kind: 'answer', at: before, surface: 'practice',
       text: '我太有怀旧感了。', context: { kind: 'open', tutorSaid: 'I understand your meaning.' } });
   });

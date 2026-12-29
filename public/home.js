@@ -99,7 +99,7 @@ export function practiceOffer(view) {
   return { practice: 'Start a session', practiceTime, start: true };
 }
 
-// Keep learner replies on a past reflection accessible in Talk without
+// Keep learner replies on a past reflection accessible in chat without
 // displaying the generated takeaway that started the discussion.
 export function visibleAnnotations(state) {
   const takeaways = new Set(state.reflections.flatMap(r => r.takeaways.map(t => t.annotationId)));
@@ -241,6 +241,8 @@ export function homeEntries(state) {
     } else if (ref?.kind === 'reflection') {
       // Tutor context here is serialized JSON including all takeaways.
       save.context = ref.label;
+      save.href = '#chat/reflection/' + encodeURIComponent(ref.id);
+      save.action = 'Open chat';
     } else if (ref?.kind === 'attempt') {
       save.context = [ref.label, ref.quote].filter(Boolean).join(' · ');
       save.href = '#practice/attempt/' + encodeURIComponent(ref.id);

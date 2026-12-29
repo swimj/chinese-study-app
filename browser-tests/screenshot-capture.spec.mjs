@@ -10,7 +10,7 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
   await page.setViewportSize({ width: 375, height: 760 });
   await page.goto('/');
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   await page.locator('#stash-anything').click();
   const attach = page.getByRole('button', { name: 'Attach screenshot', exact: true });
   const picker = page.waitForEvent('filechooser');
@@ -65,7 +65,7 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
 
 test('paste and drop preserve the note through file, upload and capture errors', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   await page.locator('#stash-anything').click();
   const original = page.getByRole('textbox', { name: 'A word, a link, or a sentence', exact: true });
   const note = page.getByRole('textbox', { name: 'Note or question about the screenshot' });

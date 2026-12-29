@@ -24,7 +24,7 @@ test('Tutor links select the original, preserve a draft and close with Back', { 
     await route.fulfill({ json: state });
   });
   await page.goto(fixtureURL);
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   const draft = page.locator('#tutor-draft');
   const exchange = page.locator('#tutor-history .selected-exchange');
   const row = id => page.locator('.history-entry[data-history-key="#home/exchange/' + id + '"]');
@@ -74,7 +74,7 @@ test('Tutor links select the original, preserve a draft and close with Back', { 
   await expect(draft).toHaveAttribute('placeholder', /Reply about A fragment/);
 });
 
-test('Chat links find a later turn in a closed quick chat and keep both drafts', { tag: '@chrome-phone' }, async ({ page, fixtureURL }) => {
+test('Chat links find a later turn in a closed chat and keep both drafts', { tag: '@chrome-phone' }, async ({ page, fixtureURL }) => {
   const threadId = await save(page, fixtureURL, { type: 'newThread', title: 'New chat', quick: true });
   const send = { type: 'chat', threadId, target: 'thread', source: 'New chat' };
   const first = await save(page, fixtureURL, { ...send, message: '阳台上有什么鸟？', expectedLastTurnId: null });
@@ -82,30 +82,107 @@ test('Chat links find a later turn in a closed quick chat and keep both drafts',
   const message = '我还想在窗台上放一点鸟食。';
   const line = await save(page, fixtureURL, { ...send, message, expectedLastTurnId: detail.lastTurnId });
   await save(page, fixtureURL, { type: 'closeQuickChat', threadId });
-  await page.goto(fixtureURL + '/#chat');
-  const picker = page.locator('#thread-picker');
-  await expect(picker).toBeEnabled();
-  const initial = await picker.inputValue();
-  const draft = page.locator('#chat-draft');
-  await draft.fill('Original thread draft');
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.goto(fixtureURL);
+  await page.locator('#new-quick-chat').click();
+  const original = page.locator('.quick-window:visible');
+  const initial = await original.getAttribute('data-quick-window');
+  await original.getByRole('textbox').fill('Original thread draft');
+  await original.locator('.window-close').click();
   await page.locator('.history-entry[data-history-key="#chat/line/' + first + '"]').click();
   await page.getByRole('link', { name: 'Resume chat' }).click();
-  await expect(page.locator('#chat-line-' + first)).toBeFocused();
+  const chat = page.locator('[data-quick-window="' + threadId + '"]');
+  const marked = id => chat.locator('.quick-line.linked').filter({ has: page.locator('[data-annotation-block="' + id + '"]') });
+  await expect(marked(first)).toBeFocused();
   await page.goto(fixtureURL + '/#chat/line/' + line);
-  const selected = page.locator('#chat-line-' + line);
+  const selected = marked(line);
   await expect(selected).toBeFocused();
   await expect(selected).toContainText(message);
   await expect(selected).toBeInViewport();
-  await expect(picker).toHaveValue(threadId);
+  const draft = chat.getByRole('textbox');
   await expect(draft).toHaveValue('');
   await draft.fill('Another draft');
   await page.reload();
   await expect(selected).toBeFocused();
   await expect(draft).toHaveValue('Another draft');
-  await picker.selectOption(initial);
-  await expect(draft).toHaveValue('Original thread draft');
+  await page.goto(fixtureURL + '/#chat/thread/' + initial);
+  await expect(page.locator('[data-quick-window="' + initial + '"] textarea')).toHaveValue('Original thread draft');
   await page.goto(fixtureURL + '/#chat/line/missing');
-  await expect(page.locator('#error-message')).toContainText('This message could not be found.');
-  await expect(picker).toBeEnabled();
+  await expect(page.locator('#error-message')).toContainText('could not be found');
+  await expect(page.locator('#wall-title')).toBeVisible();
+});
+
+test.describe('older journals', () => {
+  test.use({ fixtureDeck: 'old-chats' });
+
+  test('undated chats and History resume in place, including a long mixed chat', { tag: '@chrome-phone' },
+    async ({ page, fixtureURL, isMobile }, info) => {
+      const activate = control => isMobile ? control.tap() : control.press('Enter');
+      if (!isMobile) await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(fixtureURL + '/#chat');
+      await expect(page).toHaveURL(fixtureURL + '/');
+      await expect(page.locator('#new-quick-chat')).toBeEnabled();
+      await expect(page.locator('.quick-tab')).toHaveCount(0);
+      const toggle = page.locator('#history-undated button');
+      await activate(toggle);
+      const list = page.getByRole('list', { name: 'Undated chats' });
+      await expect(list.getByRole('link')).toHaveText(['坐火车去上海', '周末的打算', '去菜市场']);
+      await list.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: info.outputPath('undated-chats.png'), scale: 'css' });
+      await activate(list.getByRole('link', { name: '坐火车去上海' }));
+      const train = page.getByRole('region', { name: '坐火车去上海' });
+      await expect(train.getByRole('log')).toContainText('买好了');
+      await train.getByRole('textbox').fill('明天见！');
+      await activate(train.locator('.window-close'));
+      await expect(page).toHaveURL(fixtureURL + '/');
+      await activate(page.locator('#stash-word'));
+      await page.locator('#word-text').fill('水果');
+      const row = page.locator('[data-history-key="#chat/line/morning"]');
+      await activate(row);
+      const resume = page.getByRole('link', { name: 'Resume chat' });
+      await resume.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      const top = await page.evaluate(() => scrollY);
+      await activate(resume);
+      const market = page.getByRole('region', { name: '去菜市场' });
+      const line = market.locator('.quick-line.linked');
+      await expect(line).toBeFocused();
+      await expect(line).toContainText('菜市场几点开门');
+      await expect(line).toBeInViewport();
+      await page.screenshot({ path: info.outputPath('resumed-chat.png'), scale: 'css' });
+      await activate(market.locator('.window-close'));
+      await expect(page).toHaveURL(fixtureURL + '/');
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('#word-text')).toHaveValue('水果');
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
+      await page.goForward();
+      await expect(line).toBeFocused();
+      await market.getByRole('textbox').fill('那我明天去看看。');
+      await market.getByRole('textbox').press('Enter');
+      await expect(market.getByRole('log')).toContainText('那我明天去看看。');
+      await page.goto(fixtureURL + '/#chat/line/gone');
+      await expect(page.locator('#error-message')).toContainText('could not be found');
+      await expect(page).toHaveURL(fixtureURL + '/');
+      await expect(page.locator('[data-quick-tab="removed"]')).toHaveCount(0);
+    });
+
+  test('a new tab and a reload locate the exact message and its discussion', async ({ page, fixtureURL }) => {
+    const anchor = { surface: 'chat', ownerId: 'market', startId: 'fruit', endId: 'fruit',
+      startOffset: 4, endOffset: 6, quote: '新鲜' };
+    const id = await save(page, fixtureURL, { type: 'annotationPost', anchor, askTutor: false, message: 'Fresh produce' });
+    await page.goto(fixtureURL + '/#chat/annotation/' + id);
+    const panel = page.locator('#annotation-panel');
+    await expect(panel).toContainText('Fresh produce');
+    await page.keyboard.press('Escape');
+    await page.locator('.quick-line.linked .an-marker').press('Enter');
+    await expect(panel).toBeVisible();
+    const other = await page.context().newPage();
+    await other.goto(fixtureURL + '/#chat/line/fruit');
+    await other.addStyleTag({ content: ':root { font-size: 150% }' });
+    const line = other.locator('.quick-line.linked');
+    await expect(line).toContainText('新鲜的水果');
+    await expect(line).toBeInViewport();
+    await other.reload();
+    await expect(line).toBeFocused();
+    await expect(line).toBeInViewport();
+    await other.close();
+  });
 });

@@ -150,6 +150,24 @@ if (process.argv[2] === 'preparation') {
     hint: 'makes you feel', translation: 'The empty station makes you feel a little uneasy.' });
   db.prepare('UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1').run(JSON.stringify(deck));
 } else if (process.argv[2] !== 'first-visit') await buildFixture(process.env.JOURNAL_DB);
+if (process.argv[2] === 'old-chats') {
+  using db = new DatabaseSync(process.env.JOURNAL_DB);
+  const journal = JSON.parse(db.prepare('SELECT body FROM journal').get().body);
+  const user = (id, text) => ({ id, role: 'user', text });
+  const partner = text => ({ id: crypto.randomUUID(), role: 'assistant', text });
+  journal.threads.push(
+    { id: 'train', title: '坐火车去上海', turns: [user('ticket', '去上海的票买好了吗？'), partner('买好了，明早八点的车。')] },
+    { id: 'weekend', title: '周末的打算', turns: [user('weekend-plan', '周六你有空吗？'), partner('有啊！')] },
+    { id: 'market', title: '去菜市场', turns: [
+      { ...user('morning', '你们那儿的菜市场几点开门？'), at: new Date().toISOString() },
+      partner('早上六点就开门了。你想买什么？'), user('fruit', '我想买点新鲜的水果。'), partner('最近的桃子特别甜。'),
+      ...Array.from({ length: 24 }, (_, i) => [user('price-' + i, '那这家店呢？'), partner('我帮你问问。')]).flat(),
+    ] },
+    { id: 'removed', title: 'Removed', turns: [user('gone', '不见了')] },
+  );
+  journal.board.deletedGroups.push('chat:removed');
+  db.prepare('UPDATE journal SET body=?').run(JSON.stringify(journal));
+}
 if (process.argv[2] === 'practice-history') {
   // Keep the week's current deck and feedback links, with older synthetic history behind them.
   using db = new DatabaseSync(process.env.JOURNAL_DB);

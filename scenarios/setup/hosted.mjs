@@ -163,8 +163,7 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     await page.clock.setFixedTime(new Date(now));
     await page.goto(origin);
     // The shell mounts an enabled, empty picker before app.js starts.
-    // Only the first journal render supplies the conversation options.
-    await page.waitForSelector('#thread-picker:enabled option', { state: 'attached' });
+    await page.waitForSelector('#new-quick-chat:enabled', { state: 'attached' });
     return page;
   }
 

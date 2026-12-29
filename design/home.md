@@ -82,7 +82,7 @@ fit there. Neither needs its own button.
 
 We dropped **Chat about this** because it started a separate partner
 conversation for a job the tutor already covers. Existing partner chats
-remain in Talk. The [reading map](../DESIGN.md#questions-while-reading)
+open in their windows on the bottom bar. The [reading map](../DESIGN.md#questions-while-reading)
 describes the remaining controls.
 
 **Follow-ups.** Defer word lookup inside margin replies. It could help
@@ -97,7 +97,7 @@ stuck there. Collecting whole passages for enjoyment is a separate idea.
 | Stash anything | Lead with **Photo or screenshot**, **A word**, **A phrase or line**, **Ask a question** and **Actually anything**. Preserve pointing, optional context, guided choices, **Just keep it**, receipts and [quiet previews](stash-anything.md). |
 | Practice | Keep a short invitation when ready. A save carries no promise of practice. |
 | Read | Show the title, place and **Continue reading**. Keep Library and importing within reach. |
-| Chats | **New chat** and conversation tabs stay along the bottom. **Open conversation** and links from History reach existing threads. |
+| Chats | **New chat** and chat tabs stay along the bottom. **Resume chat** in History opens the window at the exchange. |
 | Questions | Open a reply in place. Resume a draft or find a waiting clarification beside Stash. |
 | Saves | Open the original and see what happened to it in History. |
 
@@ -172,6 +172,9 @@ Later replies leave the original date in place.
 
 The Journal uses the message’s own timestamp or an event with the same
 ID. Undated questions stay in their conversations, linked below the record.
+The **chats** link there lists chats with undated learner messages or
+only partner replies. A chat with dates for some learner messages appears
+in the list and keeps its dated exchanges in History.
 **Undated saves** appears there only when needed. It opens a plain list
 with the same details. No dates come from nearby entries.
 

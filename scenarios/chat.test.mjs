@@ -3,7 +3,7 @@ import test from 'node:test';
 import { journal, eventually } from './setup/journal.mjs';
 import { read, send, texts } from './conversation.mjs';
 
-test('overlapping quick chats stay separate, then one continues in Talk and gets a reflection', async t => {
+test('overlapping chats stay separate when an older client resumes one and requests a reflection', async t => {
   const train = '我今天差点没赶上火车。';
   const answer = '怎么了？';
   const rain = '外面下雨了。';
@@ -56,10 +56,10 @@ test('overlapping quick chats stay separate, then one continues in Talk and gets
   const home = await app.state();
   assert.deepEqual(home.quickChats.map(chat => chat.id), [b]);
   assert.equal(home.threads.find(thread => thread.id === a).title, train);
-  const talk = await app.act({ type: 'selectThread', threadId: a });
-  assert.deepEqual(texts(talk.chat), [train, answer]);
+  const selected = await app.act({ type: 'selectThread', threadId: a });
+  assert.deepEqual(texts(selected.chat), [train, answer]);
   const continued = await read(await send(app, { type: 'chat', message: later, threadId: a,
-    source: train, expectedLastTurnId: talk.chat.at(-1).id }));
+    source: train, expectedLastTurnId: selected.chat.at(-1).id }));
   const history = [train, answer, later, last];
   assert.deepEqual(texts(continued.state.chat), history);
   const { input } = app.calls('chat').at(-1);
@@ -81,7 +81,7 @@ test('overlapping quick chats stay separate, then one continues in Talk and gets
   assert.deepEqual(again.quickChats.map(chat => chat.id), [b]);
 });
 
-test('quiet Talk reads only the learner’s own lines and a later reflection still sees both speakers', async t => {
+test('a chat notice reads only the learner’s own lines and a later reflection still sees both speakers', async t => {
   const typed = '昨天再下雨了。';
   const copied = '老师发来的天气预报。';
   const app = await journal(t, {

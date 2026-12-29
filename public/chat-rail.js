@@ -3,7 +3,7 @@ import { chatMessage, editPastes, restoreChatDraft } from './chat-drafts.js';
 import { thumbnail } from './chat-images.js';
 import { withIcon } from './icons.js';
 
-export function createChatRail({ get, node, fitReader, ui, images, annotations, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
+export function createChatRail({ get, node, fitReader, ui, images, annotations, persist, readThread, sendAction, acceptState, setTutor, writeDraft, leaveLink }) {
   const shelf = get('quick-shelf');
   const newChat = get('new-quick-chat');
   const overflow = get('quick-overflow');
@@ -34,9 +34,10 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
   let threadIndices = new Map();
   let focusedId;
   const awaitingCreation = id => pending(id)?.type === 'newThread' && !threadIndices.has(id);
-  // Another device may close an empty thread while this device is composing.
-  const orphanedDraft = () => [...Object.keys(ui.chatDrafts || {}), ...images.threadIds()]
-    .find(id => !threadIndices.has(id) && !pending(id));
+  // An older tab may have composed outside the bar. Keep the draft in its
+  // thread unless another device has since removed that empty thread.
+  const offBarDraft = () => [...Object.keys(ui.chatDrafts || {}), ...images.threadIds()]
+    .find(id => !recent.has(id) && !pending(id));
 
   function setDraft(id, value) {
     const slot = slots.get(id);
@@ -68,7 +69,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     get('tutor-back').ariaLabel = phone.matches ? 'Back' : document.body.dataset.view === 'home' ? 'Done' : 'Minimize question';
   }
   function showWindows() {
-    const resume = Boolean(state && orphanedDraft());
+    const resume = Boolean(state && offBarDraft());
     newChat.classList.toggle('resume', resume);
     get('new-quick-label').textContent = resume ? 'Resume draft' : 'New chat';
     const open = openIds();
@@ -110,7 +111,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     roomAccess();
     fitWindowsAroundReader();
   }
-  function open(slot) {
+  function open(slot, linked = false) {
     expandOverflow(false);
     if (phone.matches && ui.tutorOpen) setTutor(false);
     ui.quickOpen = [...openIds().filter(id => id !== slot.id), slot.id].slice(-capacity());
@@ -118,6 +119,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     ensureWindow(slot);
     persist();
     showWindows();
+    if (linked) return;
     slot.field.focus({ preventScroll: true });
     if (!pending(slot.id)) refresh(slot);
   }
@@ -126,7 +128,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     ui.quickOpen = openIds().filter(id => id !== slot.id);
     persist();
     showWindows();
-    if (focus) (shelf.contains(slot.host) ? slot.tab : more).focus({ preventScroll: true });
+    if (focus && !leaveLink(slot.id, true)) (shelf.contains(slot.host) ? slot.tab : more).focus({ preventScroll: true });
   }
   function tutorChanged(open) {
     if (open && phone.matches && openIds().length) {
@@ -147,6 +149,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
   function line(role, text, attachmentId, threadId, messageId) {
     const el = node('p', undefined, 'quick-line ' + (role === 'user' ? 'from-you' : 'from-partner'));
     const words = node('span', text);
+    if (messageId) el.dataset.messageId = messageId;
     if (messageId && text) annotations.message(words, messageId, threadId);
     el.append(node('strong', role === 'user' ? 'You' : 'Partner'), ' ', words);
     const image = role === 'user' && thumbnail(attachmentId);
@@ -180,7 +183,6 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     slot.retry.hidden = !(slot.problem && (pending(slot.id) || !slot.history));
     slot.notice.hidden = !slot.problem;
     slot.send.disabled = !canSend(slot);
-    slot.talk.hidden = !slot.history;
   }
   function history(slot, detail) {
     if (slot.history && detail.revision < slot.history.revision) return;
@@ -233,7 +235,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     images.clear(slot.id);
     writeDraft(slot.id, ''); // Persists the close and the cleared draft together.
     showWindows();
-    focusAfterClose(wasInOverflow);
+    if (!leaveLink(slot.id)) focusAfterClose(wasInOverflow);
     deliver(slot);
   }
   async function deliver(slot) {
@@ -264,7 +266,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
       });
       if (action.type === 'closeQuickChat') {
         clearPending(slot);
-        acceptState(updated, slot.id);
+        acceptState(updated);
         return;
       }
       // The receipt may have arrived after another window's. The journal revision
@@ -331,7 +333,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     tab.dataset.quickTab = id;
     const tabLabel = node('span', name);
     tab.append(tabLabel);
-    withIcon(tab, 'talk');
+    withIcon(tab, 'chat');
     const row = node('div', undefined, 'quick-tab-row');
     const tabClose = node('button', '×', 'chat-dismiss');
     tabClose.type = 'button';
@@ -344,7 +346,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     title(slot, name);
     return slot;
   }
-  // Contextual questions share the quick-chat controls, but retain their
+  // Contextual questions share the chat controls, but retain their
   // own request, lookup, draft and recovery semantics.
   enableResize({
     host: document.documentElement, panel: get('tutor'), field: get('tutor-draft'),
@@ -421,7 +423,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     heading.append(headingLabel);
     heading.id = 'quick-title-' + id;
     panel.setAttribute('aria-labelledby', heading.id);
-    withIcon(heading, 'talk');
+    withIcon(heading, 'chat');
     const minimizeButton = node('button', undefined, 'window-close');
     minimizeButton.type = 'button';
     minimizeButton.append(node('span', '← Back', 'back-label'));
@@ -429,9 +431,6 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     windowClose.type = 'button';
     head.append(heading, minimizeButton, windowClose);
 
-    const talk = node('a', 'Open conversation ↗', 'quick-talk-link');
-    talk.href = '#chat/thread/' + encodeURIComponent(id);
-    talk.ariaLabel = 'Open conversation';
     const log = node('div', undefined, 'quick-log');
     const turns = node('div');
     turns.setAttribute('role', 'log');
@@ -452,9 +451,9 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     const send = node('button', 'Send');
     send.type = 'submit';
     form.append(field, send);
-    panel.append(head, log, talk, notice, form);
+    panel.append(head, log, notice, form);
     host.prepend(panel);
-    Object.assign(slot, { panel, headingLabel, minimize: minimizeButton, windowClose, talk, log, turns, preview,
+    Object.assign(slot, { panel, headingLabel, minimize: minimizeButton, windowClose, log, turns, preview,
       field, send, notice, error, retry });
     enableResize(slot, head);
     title(slot, slot.tabLabel.textContent);
@@ -469,9 +468,6 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
         persist();
       }
     });
-    talk.onclick = event => {
-      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) minimize(slot, false);
-    };
     panel.onkeydown = event => {
       if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
         event.preventDefault();
@@ -506,7 +502,11 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     controls(slot);
   }
   newChat.onclick = () => {
-    const draftId = orphanedDraft();
+    const draftId = offBarDraft();
+    if (draftId && threadIndices.has(draftId)) {
+      location.hash = 'chat/thread/' + encodeURIComponent(draftId);
+      return;
+    }
     const id = crypto.randomUUID();
     const slot = makeSlot(id, 'New chat', state.threads.length);
     if (draftId) {
@@ -555,5 +555,34 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     showWindows();
     if (restoreFocus) focusAfterClose(wasInOverflow);
   }
-  return { render, setDraft, tutorChanged };
+  // Read this transcript even if a different chat is active on another
+  // device. Resolve the target after layout, without scrolling the page.
+  async function reveal(id, messageId, annotationId, current) {
+    const slot = slots.get(id);
+    if (!slot || closing(id)) return false;
+    const detail = await readThread(id);
+    if (!current() || slots.get(id) !== slot || closing(id)) return false;
+    open(slot, true);
+    history(slot, detail);
+    controls(slot);
+    slot.turns.querySelector('.linked')?.classList.remove('linked');
+    if (!messageId) {
+      scrollToReply(slot);
+      slot.field.focus({ preventScroll: true });
+      return true;
+    }
+    const target = [...slot.turns.children].find(line => line.dataset.messageId === messageId);
+    if (!target) return false;
+    target.classList.add('linked');
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    slot.log.scrollTop += target.getBoundingClientRect().top - slot.log.getBoundingClientRect().top - 12;
+    if (annotationId) return annotations.open(annotationId);
+    return true;
+  }
+  function fold(id) {
+    const slot = slots.get(id);
+    if (slot && openIds().includes(id)) minimize(slot, false);
+  }
+  return { render, setDraft, tutorChanged, reveal, fold };
 }

@@ -81,7 +81,7 @@ export async function journalPage(t, { page, initial, onAction, onRequest }) {
   });
 
   await import('../public/app.js?' + encodeURIComponent(t.name));
-  await until(() => document.body.dataset.view === page && !document.querySelector('#thread-picker').disabled, page);
+  await until(() => document.body.dataset.view === page && !document.querySelector('#new-quick-chat').disabled, page);
   const query = selector => document.querySelector(selector);
   return { window, state, query };
 }

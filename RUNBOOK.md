@@ -79,14 +79,14 @@ and restart the server. Remove the line and restart to return to Terra.
 | Call | Sol override | Reasoning |
 | --- | --- | --- |
 | Explain in context, including **Check in context** | `LOOKUP_CONTEXT_MODEL=gpt-6.2-sol` | Medium |
-| Quick chats and Talk, including pictures | `JOURNAL_CHAT_MODEL=gpt-6.2-sol` | Model default |
+| Chats, including pictures | `JOURNAL_CHAT_MODEL=gpt-6.2-sol` | Model default |
 
 `JOURNAL_MODEL` still selects the Tutor, including reflections.
 `LOOKUP_STRONG_MODEL` selects the model for word catalog growth and the API gloss review.
 Both default to `gpt-6.2-sol` and leave the two settings above alone.
 Growth judges the contextual answer independently and records its own model.
 To verify a switch, open [Model activity](#inspect-model-activity) and
-check the model on a new **Contextual lookup** or **Conversation partner** call.
+check the model on a new **Contextual lookup** or **Chat partner** call.
 
 ## Back up screenshots
 
@@ -473,7 +473,7 @@ fixture_dir=$(mktemp -d)
 JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4388 JOURNAL_DB="$fixture_dir/fixture.sqlite" npm start
 ```
 
-1. Open the printed address with `#chat` at the end. Type **下乡这个事情并不能看待得那么绝对。** and press **Enter**. The private check skips pasted text.
+1. Open the printed address and choose **New chat**. Type **下乡这个事情并不能看待得那么绝对。** and press **Enter**. The private check skips pasted text.
 2. Leave the conversation quiet for five minutes with the server running. In [Model activity](#inspect-model-activity), open **Send chat message** under **App actions** and look for **Language notice** in its trace.
 3. To trigger [practice curation](#trace-practice-curation) now, stop the server with **Ctrl+C** and rerun just the `JOURNAL_DEMO=1 … npm start` line in the same terminal. Keep the same `fixture_dir`.
 4. Open **Practice** from Home. The lesson quotes your line. Choose **Continue** once for **我觉得不能把下乡这件事看得太绝对。** and again for **你怎么看待下乡这件事？**
@@ -806,7 +806,7 @@ Actions include valid local operations and receipt replays. Saving a reading pos
 In **App actions**, open a **Daily mix session** to see its actions oldest first. Saved activity from the former review mode appears as **Past mistakes session**. Open an action for its trace, including later work such as feedback on an answer. Wrapping up and resuming the same session keeps one entry. A new session gets its own entry. Activity recorded before session tracking stays separate.
 
 - **Newest first** orders a session by its latest action. **Start** shows the first recorded action. **First to last activity** includes breaks, from the first request through the last reply.
-- **Cards answered** counts submitted answers once, even if the browser resends one. Revealing an answer or advancing a card adds no answer. Each initial lookup on a card in the current session counts once. Its **Check in context** and **Something seems off** actions stay with it. Lookups on older cards and in Reader, Talk and Tutor stay separate.
+- **Cards answered** counts submitted answers once, even if the browser resends one. Revealing an answer or advancing a card adds no answer. Each initial lookup on a card in the current session counts once. Its **Check in context** and **Something seems off** actions stay with it. Lookups on older cards and in Reader, chats and Tutor stay separate.
 - **Show more** counts each session as one entry. The list groups the newest 250 actions in the period. A session that appears there includes all its recorded actions, calls and spend, even before the period or beyond that limit. The summary and **Usage by app behavior** still count individual actions across the full period.
 
 Open **Scheduled reviews** for one check of due words or **Curate practice** for a tutor comparison, including learner requests. The label names the trigger. A scheduled check can run several times a day and uses the first event that queued it. A check that selected nothing adds no row. Work resumed after a restart stays under the original check.
@@ -841,7 +841,7 @@ Select an action, a model call, or **View action trace** under a slow lookup to 
 
 **Under way** means the action or a step is still open, or a selected card is waiting for another attempt. **Finished in** gives the time from the start through the last recorded event, including background work. A successful retry counts as success. An interrupted trace shows only the time recorded before the interruption. **Result unknown** means the record is too limited to confirm completion. Reopen a trace to see later work.
 
-Practice lookup traces identify the card and its visible text. Tutor and Talk lookup traces identify the message and show its text. Talk traces also identify the conversation. A lookup trace shows the tapped character or selected text and the **Lex match** beside the route and timings. Offsets use UTF-16 units within the named blocks, with an exclusive end. The match identifies agreement or disagreement between the two segmentation directions on a tap, or an exact selection. On the decision call, **Sense options** maps each offered option to its catalog sense ID when available and shows the wording the model received, including reading, gloss and any notes. A single card has Yes and No options. A menu includes **None fits**.
+Practice lookup traces identify the card and its visible text. Tutor and chat lookup traces identify the message and show its text. Chat traces also identify the thread. A lookup trace shows the tapped character or selected text and the **Lex match** beside the route and timings. Offsets use UTF-16 units within the named blocks, with an exclusive end. The match identifies agreement or disagreement between the two segmentation directions on a tap, or an exact selection. On the decision call, **Sense options** maps each offered option to its catalog sense ID when available and shows the wording the model received, including reading, gloss and any notes. A single card has Yes and No options. A menu includes **None fits**.
 
 Open **Context sent** on a decision or contextual lookup call to read its passage with the focus highlighted. For a decision, the disclosure names the recorded window and format and shows the inline `**` markers around the matched word or selection. For a contextual call, it shows the full passage around the original gesture and any suggested span. **Check in context** shows the contextual call directly. Each trace excerpt keeps up to 512 UTF-16 units per field (before, focus, after and suggested span). An ellipsis marks each cut. Earlier traces show the fields they recorded.
 
@@ -851,13 +851,13 @@ Locally, the activity tables live in the SQLite database and travel with its bac
 
 ## Lookup dogfood and decision ledger
 
-In Read, Practice, Tutor, Talk or a bottom bar chat, tap a Han character for a quick lookup. By keyboard, focus **Look up**, choose a character with the arrow keys and press Enter. Check for **Save**, **Save with note** and **Ask**, in that order. Escape, × or another tap on the underlined text closes the popup. Selecting a phrase adds **Look up**. Only that button requests a definition for the selection.
+In Read, Practice, Tutor or a chat, tap a Han character for a quick lookup. By keyboard, focus **Look up**, choose a character with the arrow keys and press Enter. Check for **Save**, **Save with note** and **Ask**, in that order. Escape, × or another tap on the underlined text closes the popup. Selecting a phrase adds **Look up**. Only that button requests a definition for the selection.
 
 In Practice, tap a Han character or select text within a card part and choose **Look up**. The same popover offers **Check in context** on a quick answer and **Something seems off** on a contextual answer. Choices still submit answers. On a refresh card, tap any word around the highlighted expression. Close the popover to resume the card. After **Let me check** or **Refresh my memory**, the highlight opens for lookup too. Other exercises allow lookups before the answer on parts that omit the expected answer and its accepted forms. A choice card that asks for the English meaning keeps its cue closed to lookup until then.
 
-Try both sides of a completed exchange. With the same thread in Talk and a small chat, leave a draft, save a word with a note in the small chat and check **Saved** in Talk. Escape should close the popup or note first. Open another thread and follow the saved sentence from Home’s History back to the original message.
+Try both sides of a completed exchange. Leave a draft in a chat, save a word with a note and reopen the word to check **Saved**. Escape should close the popup or note first. Open another thread and follow the saved sentence from Home’s History back to the original message. Check that the message is marked and your draft is intact.
 
-In Tutor, **Ask** attaches the selection and sentence to the composer. In Talk and small chats, send the question in the margin and reopen the reply from its marker. Try **Quote message** for a whole turn. The offline tutor can lack a gloss for a chat message. You can still try the actions.
+In Tutor, **Ask** attaches the selection and sentence to the composer. In a chat, send the question in the margin and reopen the reply from its marker. Try **Quote message** for a whole turn. The offline tutor can lack a gloss for a chat message. You can still try the actions.
 
 To try the whole flow offline, open **Practice** in a fresh fixture and tap 这 in the opening cloze 我＿＿在这儿等人。 Choose **Check in context**, then **Something seems off**. The button reads **Flagged as off** once the journal records the feedback. These two glosses for 这儿 are scripted fixture examples. In **Model activity**, open the practice lookup to inspect its gesture and context. The cloze stays open for your answer. Choose **Show me** and tap the revealed 只是 for another offline example.
 
@@ -875,7 +875,7 @@ JOURNAL_PROFILE=fixture JOURNAL_PORT=4386 node --env-file=/path/to/keys.env src/
 
 **Check in context** asks the stronger model to revisit a quick answer. On a tap, the model can move the underline to a better expression containing the tapped character. Save and Ask follow the visible underline. A deliberate selection keeps its exact span. **Something seems off** flags a contextual answer. The ledger records the request for a second look, any difference in span, pronunciation or gloss text, and explicit feedback separately. A change in wording alone can have the same meaning.
 
-Each completed lookup is recorded before the server responds, including answers the learner may dismiss before they arrive. Read decisions keep their original document and block IDs. Practice decisions record the card ID and part. Tutor and Talk decisions record the message ID, plus the thread ID for Talk. All three preserve the displayed text for rechecks. The record includes UTC times, the original gesture, the exact text sent for lookup, UTF-16 offsets, the returned range and answer, the release ID and manifest SHA-256 in `evidence.release`, hashes of the segmentation lexicon (or CC-CEDICT file in seed mode) and the word catalog snapshot, the ordered candidate IDs and labels, generated reading and sense revisions, selected sense, and routing steps. Model steps include provider, model, prompt hash, elapsed time, outcome and available usage. A flag is a separate, timestamped record linked to the original decision. Repeated feedback preserves the first timestamp.
+Each completed lookup is recorded before the server responds, including answers the learner may dismiss before they arrive. Read decisions keep their original document and block IDs. Practice decisions record the card ID and part. Tutor and chat decisions record the message ID. Chat decisions also record the thread ID. All three preserve the displayed text for rechecks. The record includes UTC times, the original gesture, the exact text sent for lookup, UTF-16 offsets, the returned range and answer, the release ID and manifest SHA-256 in `evidence.release`, hashes of the segmentation lexicon (or CC-CEDICT file in seed mode) and the word catalog snapshot, the ordered candidate IDs and labels, generated reading and sense revisions, selected sense, and routing steps. Model steps include provider, model, prompt hash, elapsed time, outcome and available usage. A flag is a separate, timestamped record linked to the original decision. Repeated feedback preserves the first timestamp.
 
 Reader policy 5 uses the 0.85 cutoff. Policy 4 used 0.90 with the same presentation. In both versions, each `decision` in `evidence.calls` records the `effectiveWindow` and `effectiveFormat` used after any fallback, alongside its source, question type, options, probabilities, selected option and threshold. Live decisions under policy 3 used paragraph context and separate before, focus and after fields. For a singleton, inspect the `yes` probability even when the decision defers. For a menu, match each probability key to its offered sense ID. An accepted catalog card carries `acceptedSenseId`. An error records a short reason and null probabilities. The live policy sets the presentation, model, threshold and timeout. [Reader decision policy](src/reading/reader-decision.ts)
 

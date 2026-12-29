@@ -20,12 +20,12 @@ async function capture(page, text) {
   const done = page.waitForResponse(r => r.url().endsWith('/api/action') && r.request().postDataJSON().type === 'capture');
   await input.press('Enter');
   expect((await done).ok()).toBe(true);
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
 }
 
 async function preview(page, url) {
   await page.goto(url);
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   await page.locator('#stash-question').click();
   await capture(page, question);
   await page.locator('#tutor-preview').click();
@@ -74,31 +74,17 @@ test('reading a preview leaves later questions under Journal, including the save
   }
 });
 
-test('Talk opens a past reflection and gives Tutor its context without displaying takeaways', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+test('an old reflection link opens its chat without showing the review', { tag: '@chrome-phone' }, async ({ page, fixtureURL }) => {
   await page.goto(fixtureURL);
   const journal = await state(page);
   const reflection = journal.reflections.find(r => r.threadId !== journal.activeThreadId);
-  const [note] = reflection.takeaways;
   await page.goto(fixtureURL + '/#chat/reflection/' + reflection.id);
-  await expect(page).toHaveURL(fixtureURL + '/#chat/reflection/' + reflection.id);
-  await expect(page.locator('#thread-picker')).toHaveValue(reflection.threadId);
-  const review = page.locator('.reflection-summary');
-  await expect(review.locator('p')).toHaveText(reflection.overview);
-  await expect(page.locator('#reflect')).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath('conversation.png'), fullPage: true });
-
-  if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
-  await page.addStyleTag({ content: 'html:root { font-size: 125% }' });
-  await review.locator('summary').press('Enter');
-  await expect(review.locator('p')).toBeHidden();
-  await review.locator('summary').press('Enter');
-  await page.screenshot({ path: info.outputPath('conversation-enlarged.png'), fullPage: true });
-  await expect(review.getByRole('link')).toHaveCount(0);
-  await expect(page.locator('#chat-history')).not.toContainText(note.text);
-  await expect(page.locator('#tutor-history')).not.toContainText(reflection.overview);
-  await review.getByRole('button', { name: 'Discuss reflection' }).press('Enter');
-  await expect(about(page)).toHaveText('About this reflection');
-  expect(await send(page, 'Can you explain this?')).toMatchObject({ referenceId: reflection.id, source: reflection.overview });
+  const chat = page.locator('[data-quick-window="' + reflection.threadId + '"]');
+  await expect(chat.getByRole('log')).not.toBeEmpty();
+  await expect(chat.getByRole('textbox')).toBeInViewport();
+  await expect(page.locator('body')).not.toContainText(reflection.overview);
+  await expect(chat).not.toContainText(reflection.takeaways[0].text);
+  await expect(page.getByRole('button', { name: 'Discuss reflection' })).toHaveCount(0);
 });
 
 async function ask(page, url) {
@@ -199,8 +185,8 @@ test('expiry leaves the waiting Home question available for automatic reply', as
   await follow(page).last().click();
   await expect(about(page)).toHaveText('About ' + question);
   await back(page);
-  await page.evaluate(() => { location.hash = 'chat'; });
-  await expect(page.locator('#chat-draft')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'library'; });
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   await page.goto(fixtureURL + '/#home');
   await expect(page.locator('#wall-read')).toBeVisible();
   await open(page);
@@ -257,7 +243,7 @@ test('recover one attached message after a lost receipt on reload', async ({ pag
   await expect(about(page)).toBeHidden();
   await page.reload();
   await expect.poll(() => sends.length).toBe(2);
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   expect(sends[1]).toEqual(sends[0]);
   const records = (await state(page)).tutor.filter(t => t.text === sends[0].message);
   expect(records).toHaveLength(1);

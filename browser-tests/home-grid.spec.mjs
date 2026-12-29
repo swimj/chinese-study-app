@@ -22,11 +22,11 @@ test('History sits beside Stash and follows the compact offers as Home narrows',
   const home = page.getByRole('region', { name: 'Mandarin journal' });
   const practice = home.getByRole('link', { name: /^Practice / });
   const read = home.locator('#wall-read');
-  const talk = home.getByRole('link', { name: 'Talk', exact: true });
+  const chatRoom = home.locator('a[href="#chat"]');
   const scrapbook = home.getByRole('link', { name: 'Scrapbook', exact: true });
   await expect(practice).toHaveAttribute('href', '#practice');
   await expect(read).toHaveAttribute('href', /^#read\//);
-  await expect(talk).toHaveCount(0);
+  await expect(chatRoom).toHaveCount(0);
   await expect(scrapbook).toHaveCount(0);
   await expect(home.getByRole('heading', { name: 'History' })).toBeVisible();
 
@@ -225,6 +225,7 @@ test('expanded History keeps focus and place across updates and navigation', asy
       reference: { kind: 'reading', id: 'riverside-kiosk/opening' } });
   }
   state.undatedQuestions = { tutor: true, chat: true };
+  state.undatedChatIds = [state.activeThreadId];
   const update = Promise.withResolvers();
   const waiting = state.saved.at(-1);
   waiting.triage = { status: 'pending' };
@@ -251,7 +252,8 @@ test('expanded History keeps focus and place across updates and navigation', asy
   const entry = page.locator('.history-entry').nth(15);
   await expect(entry).toBeFocused();
   await expect(entry).toBeInViewport();
-  await expect(page.locator('#history-undated a')).toHaveCount(2);
+  await expect(page.locator('#history-undated a:visible')).toHaveCount(1);
+  await expect(page.locator('#history-undated').getByRole('button', { name: /chats/i })).toHaveAttribute('aria-expanded', 'false');
   waiting.triage = { status: 'failed' };
   // Change a visible note. The earliest word may be inside a closed day.
   state.saved.find(item => item.id === 'saved-0').title = 'Background update';

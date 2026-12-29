@@ -294,7 +294,7 @@ test('live service refuses an incomplete provider configuration without printing
   assert.doesNotMatch(result.stderr, /private-test-key/);
 });
 
-test('an idle handoff keeps the photo behind a Talk follow-up and does not repeat selection', async t => {
+test('an idle handoff keeps the photo behind a chat follow-up and does not repeat selection', async t => {
   const app = await hostedJournal(t, { chat: 'A photo.' });
   const attachmentId = await upload(app,image(9));
   const threadId = randomUUID();
@@ -357,7 +357,7 @@ test('a sleeping journal keeps its comparison across a bookmark and wakes for ro
   assert.equal(activity.actions.find(a => a.label.includes('retry after failed comparison')).outcome, 'error');
 });
 
-test('a parked quick chat wakes for one notice and keeps the source across reflection and restart', async t => {
+test('a parked chat wakes for one notice and keeps the source across reflection and restart', async t => {
   const line = '昨天再下雨了。';
   const app = await hostedJournal(t, {
     chat: '然后呢？',
@@ -467,4 +467,25 @@ test('Library changes persist for one learner and reimport restores only the mat
   assert.deepEqual(removed.board.deletedGroups, ids.map(id => 'read:' + id));
   assert.deepEqual((await b.state()).board, other.board);
   assert.deepEqual((await a.act(request)).board.deletedGroups, ['read:after-the-show']);
+});
+
+test('opening a past message restores the chat across sessions without replaying a reply', async t => {
+  const app = await hostedJournal(t, { chat: '然后呢？' });
+  const phone = await app.account('A', 2);
+  const threadId = randomUUID();
+  await app.act({ type: 'newThread', title: 'Trains', id: threadId });
+  const before = await app.act({ type: 'chat', threadId, message: '我在车站。', source: 'Trains' });
+  assert.deepEqual(before.quickChats, []);
+  const open = { type: 'selectThread', quick: true, messageId: before.chat[1].id, id: randomUUID() };
+  const resumed = await phone.act(open);
+  assert.equal(resumed.selectedThreadId, threadId);
+  assert.deepEqual((await app.state()).quickChats.map(t => t.id), [threadId]);
+  assert.deepEqual(resumed.historyExchanges, before.historyExchanges);
+  await app.act({ type: 'closeQuickChat', threadId });
+  assert.deepEqual((await phone.state()).quickChats, []);
+  assert.deepEqual((await phone.act(open)).quickChats, []); // An old receipt cannot undo a later close.
+  await phone.act({ ...open, id: randomUUID() });
+  assert.deepEqual((await app.state()).quickChats.map(t => t.id), [threadId]);
+  assert.deepEqual((await app.json('/api/threads/' + threadId)).turns, before.chat);
+  assert.equal(app.calls('chat').length, 1);
 });

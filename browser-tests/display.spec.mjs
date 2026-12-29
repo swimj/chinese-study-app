@@ -11,7 +11,7 @@ test('hidden practice and Tutor history only report display when opened', async 
       seen.push(...response.request().postDataJSON());
   });
   await page.goto(fixtureURL);
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   await expect(page.locator('#tutor')).toBeHidden();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect(seen).not.toContainEqual(receipt);

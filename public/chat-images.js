@@ -16,8 +16,8 @@ export function thumbnail(id) {
   return open;
 }
 
-// Talk and the quick window are two views of one draft. Keep local files in
-// memory until Send. Only an uploaded ID can enter tab storage or a retry.
+// Keep local files in memory until Send. Only an uploaded ID can enter
+// tab storage or a retry.
 export function createChatImages({ ui, persist, uploadScreenshot }) {
   const drafts = new Map();
   const views = new Set();

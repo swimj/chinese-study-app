@@ -35,7 +35,7 @@ Use browser tests only for browser behavior or wiring you can't verify another w
 - [src/intake/](src/intake/) holds capture, word intake, admission and their tests.
 - [src/activity/](src/activity/) holds the model call list, costs, model activity and their tests.
 - [src/practice/](src/practice/) holds sessions, scheduling, exercises, curation and their tests.
-- [src/tutor/](src/tutor/) holds Tutor, Talk, prompts, notes from ChatGPT and their tests.
+- [src/tutor/](src/tutor/) holds Tutor, chats, prompts, notes from ChatGPT and their tests.
   [src/tutor/situations/](src/tutor/situations/) defines tutor tasks.
 - [src/storage/](src/storage/) holds the learning record, SQLite, backups, attachments and their tests.
 - [src/server/](src/server/) holds the local server, startup, access checks, shared HTTP code and their tests.

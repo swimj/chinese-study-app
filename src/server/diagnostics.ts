@@ -1,3 +1,4 @@
+import { reportedLabel } from '../activity/activity.ts';
 import { eventById } from '../storage/record.ts';
 import { consistentRead } from '../storage/journal-repository.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -84,7 +85,7 @@ function responseBudget(now: Date) {
   }
 
   function span(row: Record<string, unknown>) {
-    const label = String(row.label).replace(/^(Prepare curated practice · \S+) [\s\S]*$/, '$1');
+    const label = reportedLabel(String(row.label));
     return { ...row, id: String(row.id), label: text(label), outcome: text(row.outcome) ?? 'unfinished',
       durationMs: row.finishedAt ? Date.parse(String(row.finishedAt)) - Date.parse(String(row.startedAt)) : null };
   }

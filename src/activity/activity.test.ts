@@ -83,6 +83,28 @@ test('period totals count individual attempts by start time and trace preserves 
   } finally { db.close(); }
 });
 
+test('Model activity groups earlier chat labels without rewriting historical spans', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = createActivity(db);
+  await store.action('Talk lookup', 'earlier', async () => {
+    await activityStep('model', 'Reader decision', async () => {});
+  });
+  await store.action('Chat lookup', 'current', async () => {});
+  const report = store.report(1);
+  assert.deepEqual(report.behaviors.map(group => [group.label, group.actions]), [['Chat lookup', 2]]);
+  assert.equal(report.calls[0].actionLabel, 'Chat lookup');
+  assert.equal(store.trace(report.calls[0].actionId)?.action.label, 'Chat lookup');
+  for (const label of ['Quick chat', 'Talk']) {
+    await store.action('Send chat message', label, async () => {
+      await activityStep('job', 'Language notice · ' + label + ' · thread', async () => {});
+    });
+    const action = store.report(1).actions.find(row => row.reference === label)!;
+    assert.equal(store.trace(action.id)?.spans[0].label, 'Language notice · Chat · thread');
+  }
+  assert.equal(db.prepare("SELECT label FROM activity_spans WHERE reference='earlier'").get()?.label, 'Talk lookup');
+});
+
 test('window totals include calls beyond the row limit and abandoned spans do not acquire a fictitious duration', async () => {
   const db = new DatabaseSync(':memory:');
   try {

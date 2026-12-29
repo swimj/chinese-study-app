@@ -1,21 +1,23 @@
 # Conversations, tutor decisions and their effects
 
-The same sentence can become a Talk turn, a question for the journal tutor, or material for practice. The entry point determines who answers, where the exchange is saved and which later actions it can cause. [Architecture overview](../../ARCHITECTURE.md)
+The same sentence can become a chat message, a question for the journal tutor, or material for practice. The entry point determines who answers, where the exchange is saved and which later actions it can cause. [Architecture overview](../../ARCHITECTURE.md)
 
-## Home, Talk and the tutor
+## Home, chats and the tutor
 
-**New chat** opens a Talk thread in the bottom bar. Desktop Home opens an exchange in Stash’s place. The **Ask** window in other rooms shares the tutor draft. In Read it shows the questions for the current reading. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../src/journal.ts)
+**New chat** opens a window in the bottom bar. Desktop Home opens an exchange in Stash’s place. The **Ask** window in other rooms shares the tutor draft. In Read it shows the questions for the current reading. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The chat partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../src/journal.ts)
 
 ```mermaid
 flowchart TD
     Q["public/chat-rail.js · New chat<br/>POST /api/action · newThread"] --> T["journal.body.threads"]
-    K["Talk or quick chat<br/>POST /api/action · chat"] --> F["src/tutor/tutor.ts · friendTurn"] --> T
-    T -->|reflect on new turns| O["src/journal.ts · reflect<br/>observation in journal.body.tutor"]
+    K["Chat<br/>POST /api/action · chat"] --> F["src/tutor/tutor.ts · friendTurn"] --> T
+    H["History · Resume chat<br/>POST /api/action · selectThread"] --> T
 ```
 
 [Reading questions](../../src/reading/questions.ts) joins the reading’s Tutor exchanges and answered margin questions in time order, breaking ties by event sequence. The browser receives positions in the two existing records. Margin links still use the original annotation ID. Standalone notes and deleted annotations stay out of this view. The answering model gets the last four exchanges for that reading, including the quoted words and sentence for earlier word questions. The current selection still includes its own notes and discussion. Explicit recall can still search the journal.
 
-A quick thread has a `quickChatAt` timestamp. The first message titles a new general chat. Older reading chats retain their title and source and can still be opened in Talk. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open conversation** selects that same conversation, where the learner can look up text, annotate it or discuss a past reflection. Talk shows the reflection overview. The Journal keeps the takeaways and tutor observation for background use. Closing a chat window keeps conversations with learner messages in Talk. Empty threads are removed. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../src/journal.ts)
+The [chat bar](../../public/chat-rail.js) lists threads with `quickChatAt` and no `hiddenFromBar` flag. **New chat** creates a thread and the first message gives it a title. Closing removes an empty chat. A chat with messages stays in the [journal](../../src/journal.ts). Opening it again with `selectThread` and `quick: true` restores it to the bar across devices. Older topic and reading chats join the bar when opened.
+
+The window reads `GET /api/threads/:id`. Each send names the thread and its expected last turn. Drafts and open windows belong to the browser tab. Links to messages and margin discussions reopen the window at the message. Links to stored reflections open the chat they concern. The Journal keeps reflection takeaways and tutor observations for background use.
 
 ```mermaid
 flowchart TD
@@ -30,7 +32,7 @@ flowchart TD
 
 ### Images in a conversation
 
-Quick chat, Talk and Tutor accept one image per turn, with or without typed text. The [composers](../../public/chat-images.js) share [image preparation](../../public/images.js) with Home. Selecting or pasting a file keeps the preview in memory until Send. After upload, the tab can replay the pending action with its original ID and attachment ID. The turn stores the attachment ID beside the learner’s exact text. A picture alone leaves that text empty and supplies no language for a notice. The first such message titles a general quick chat “Shared image”.
+Chats and Tutor accept one image per turn, with or without typed text. The [composers](../../public/chat-images.js) share [image preparation](../../public/images.js) with Home. Selecting or pasting a file keeps the preview in memory until Send. After upload, the tab can replay the pending action with its original ID and attachment ID. The turn stores the attachment ID beside the learner’s exact text. A picture alone leaves that text empty and supplies no language for a notice. The first such message titles a new chat “Shared image”.
 
 Only the answering call receives the pixels. The [conversation partner](../../src/tutor/tutor.ts) can see the latest earlier image among its last 12 turns in this thread. The [Tutor](../../src/tutor/situations/ask.ts) uses the last 8 Tutor turns, matching the selected reference when present. Both receive at most one earlier image plus the new one. A picture answering a capture question goes directly to the Tutor with that question and its original capture, which takes the earlier image slot. A picture in a word clarification opens a discussion of the word and leaves the intake choice open. A picture alone authorizes no save or practice request.
 
@@ -46,7 +48,7 @@ Home captures are classified and answered without a recent Tutor message window.
 
 The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview highlights that exchange even if another answer has arrived. The [exchange projection](../../src/tutor/exchanges.ts) returns `tutorParents` alongside History to identify learner turns that share an opening message. The browser uses this map to focus a question without changing the underlying conversation. [Follow up](../tutor-about.md) attaches it to the next message. An outstanding clarification retains its reply target after the new-question cue clears.
 
-Talk, quick chats and ordinary Tutor questions can stream provisional text. `src/server/application.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. The SDK can stream the reply field for both `ask` and `guidedAsk`. The Home capture and clarification HTTP responses use JSON. [HTTP handler](../../src/server/application.ts) · [Streaming client](../../public/chat-stream.js)
+Chats and ordinary Tutor questions can stream provisional text. `src/server/application.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. The SDK can stream the reply field for both `ask` and `guidedAsk`. The Home capture and clarification HTTP responses use JSON. [HTTP handler](../../src/server/application.ts) · [Streaming client](../../public/chat-stream.js)
 
 ## Tutor situations
 
@@ -64,7 +66,7 @@ flowchart TD
     V --> O["src/journal.ts<br/>apply validated reply, evidence or action"]
 ```
 
-The [live runner](../../src/tutor/tutor.ts) uses the Agents SDK. Most situations default to `gpt-6.2-sol`. Vocabulary, correction and contrast lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`.
+The [live runner](../../src/tutor/tutor.ts) uses the Agents SDK. Most situations default to `gpt-6.2-sol`. Vocabulary, correction and contrast lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Chats use a separate conversation partner in `friendTurn`.
 
 When a reading reference or margin question includes a recent reading’s opening paragraph, the recent list keeps just that title for the visit. The [writer trial](../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) illustrates how practice writers distinguish an encounter from teaching and exercise material.
 

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 import { screenshot, transferScreenshot } from './screenshots.mjs';
@@ -6,7 +7,7 @@ async function open(page, url) {
   await page.setViewportSize({ width: 375, height: 760 });
   await page.goto(url);
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   return screenshot(page, 760, 320);
 }
 
@@ -18,7 +19,7 @@ async function attach(page, form, file) {
   expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 }
 
-test('an existing quick chat keeps an image through a conflicting turn, reload and Open conversation', async ({ page, fixtureURL, request }, info) => {
+test('an existing chat keeps an image through a conflicting turn, reload and a message link', async ({ page, fixtureURL, request }, info) => {
   const file = await open(page, fixtureURL);
   const state = async () => (await request.get(fixtureURL + '/api/state')).json();
   const before = await state();
@@ -55,17 +56,17 @@ test('an existing quick chat keeps an image through a conflicting turn, reload a
   const href = '/api/attachments/' + sent.attachmentId;
   await page.reload();
   await expect(log.locator('.message-attachment')).toHaveAttribute('href', href);
-  await panel.getByRole('link', { name: 'Open conversation' }).click();
-  await expect(page.locator('#chat-history .message-attachment')).toHaveAttribute('href', href);
-  await attach(page, page.locator('#chat-form'), file);
-  await page.locator('#chat-draft').press('Enter');
-  await expect(page.locator('#chat-history .message-attachment')).toHaveCount(2);
+  await page.goto(fixtureURL + '/#chat/line/' + sent.id);
+  await expect(log.locator('.quick-line.linked .message-attachment')).toHaveAttribute('href', href);
+  await attach(page, panel.locator('form'), file);
+  await field.press('Enter');
+  await expect(log.locator('.message-attachment')).toHaveCount(2);
   const after = await state();
   expect(after.tutor).toEqual(before.tutor);
   expect(after.saved).toEqual(before.saved);
 });
 
-test('an image-only quick draft stays in its window and the sent picture survives closing', async ({ page, fixtureURL, request }, info) => {
+test('an image-only chat draft stays in its window and the sent picture survives closing', async ({ page, fixtureURL, request }, info) => {
   const file = await open(page, fixtureURL);
   await page.setViewportSize({ width: 900, height: 800 });
   await page.locator('#new-quick-chat').click();
@@ -147,4 +148,32 @@ test('Tutor accepts an image alone as the answer to a capture question', async (
   await page.locator('#tutor-draft').press('Enter');
   await expect(page.locator('#tutor-history .message').last()).toContainText('本月预算');
   await expect(page.locator('#tutor-history .message-attachment').last()).toBeVisible();
+});
+
+test('an old tab recovers a send receipt and its next text and picture in the same window', async ({ page, fixtureURL, request }) => {
+  const image = await request.post(fixtureURL + '/api/attachments', {
+    data: await readFile('test/river-postcard.jpg'), headers: { 'Content-Type': 'image/jpeg' },
+  });
+  await expect(image).toBeOK();
+  const { attachmentId } = await image.json();
+  const state = await (await request.get(fixtureURL + '/api/state')).json();
+  const threadId = state.activeThreadId;
+  const pending = { type: 'chat', threadId, id: crypto.randomUUID(), source: '在图书馆',
+    expectedLastTurnId: state.chat.at(-1).id, message: '我回来了。' };
+  await expect(await request.post(fixtureURL + '/api/action', { data: pending })).toBeOK();
+  await page.goto(fixtureURL);
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  await page.evaluate(ui => {
+    sessionStorage.setItem(document.body.dataset.uiKey, JSON.stringify(ui));
+    history.replaceState(null, '', '#chat');
+  }, { pending, chatDrafts: { [threadId]: '你看！' }, draftImages: { [threadId]: attachmentId } });
+  await page.reload();
+  const chat = page.locator('[data-quick-window="' + threadId + '"]');
+  await expect(chat.getByRole('textbox')).toHaveValue('你看！');
+  await expect(chat.getByRole('img', { name: 'Attached image' })).toHaveAttribute('src', '/api/attachments/' + attachmentId);
+  await expect(chat.getByRole('button', { name: 'Send' })).toBeEnabled();
+  await expect(chat.getByRole('log')).toContainText(pending.message);
+  const { turns } = await (await request.get(fixtureURL + '/api/threads/' + threadId)).json();
+  expect(turns).toHaveLength(state.chat.length + 2);
+  expect(turns.at(-2).id).toBe(pending.id);
 });

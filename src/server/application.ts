@@ -71,7 +71,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help', skipExercise: 'Skip exercise', skipForToday: 'Skip practice expression',
   contrastFeedback: 'Respond to contrast lesson',
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',
-  newThread: 'Start conversation', selectThread: 'Open conversation', closeQuickChat: 'Close quick chat', importReading: 'Import reading',
+  newThread: 'Start chat', selectThread: 'Open chat', closeQuickChat: 'Close chat', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage', capturePractice: 'Save from practice',
   captureMessage: 'Save from a conversation',
   annotate: 'Annotate reading', annotationPost: 'Post margin note',

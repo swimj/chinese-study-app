@@ -242,7 +242,7 @@ test('local-only traces preserve cross-block selections and explain a disputed t
 for (const [label, source] of [
   ['Practice', { kind: 'practice', cardId: 'lesson', part: 'beat-1' }],
   ['Tutor', { kind: 'tutor', messageId: 'reply' }],
-  ['Talk', { kind: 'chat', threadId: 'conversation', messageId: 'turn' }],
+  ['Chat', { kind: 'chat', threadId: 'conversation', messageId: 'turn' }],
 ] as const) test(label + ' lookup passes the source sentence to the decision and preserves it through recheck and flag', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'practice-lookup-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

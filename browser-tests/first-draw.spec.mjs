@@ -74,7 +74,6 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
 for (const [view, width, height, controls, ready] of [
   ['practice', 390, 844, ['h1'], '#practice-body .prompt'],
   ['read', 390, 844, ['.reader-library', '.reader-return'], '#room-actions button'],
-  ['chat', 1440, 900, ['h1', '.thread-tools'], '#chat-form'],
 ]) {
   test(view + ' controls stay put at ' + width + '×' + height, async ({ page }, info) => {
     await page.setViewportSize({ width, height });

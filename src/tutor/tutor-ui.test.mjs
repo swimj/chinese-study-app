@@ -20,19 +20,6 @@ async function checkDestinations(t, page, initial, select, selected, room) {
   }
 }
 
-test('Discuss reflection attaches it once, then asks about the conversation', async t => {
-  const thread = { id: 'first', title: 'On the train' };
-  const reflection = { id: 'thought', threadId: thread.id, end: 2, overview: 'Greeting a stranger', takeaways: [] };
-  await checkDestinations(t, 'chat', {
-    threads: [thread], reflections: [reflection],
-    chat: [{ id: 'a', role: 'user', text: '你好' }, { id: 'b', role: 'assistant', text: '您好' }],
-  }, query => {
-    query('.reflection-summary').open = true;
-    query('.reflection-summary button').click();
-  }, { sourceLabel: 'this reflection', referenceId: reflection.id, source: reflection.overview },
-  { sourceLabel: thread.title, source: 'On the train\n你好\n您好' });
-});
-
 test('Ask attaches the attempt once, then only the current prompt', async t => {
   const card = { id: 'choice', kind: 'choice', prompt: '他____晚到。', choices: ['只', '只是'], answer: '只是' };
   const result = { correct: true, feedback: 'Just late.' };

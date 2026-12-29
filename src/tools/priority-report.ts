@@ -187,7 +187,7 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
       lines.push('', 'Latest needs noticed');
       for (const j of needs) {
         const event = byId.get(j.eventId);
-        const origin = event?.kind === 'chat' ? ` · ${event.context.quick ? 'Quick chat' : 'Talk'} · ${event.ref}` : '';
+        const origin = event?.kind === 'chat' ? ` · Chat · ${event.ref}` : '';
         for (const n of (j.body as Notice).needs) lines.push(`  ${j.at.slice(0, 16).replace('T', ' ')}${origin} · ${n.form} (${n.gloss}) from “${n.evidence}”${n.note ? ' · ' + n.note : ''}`);
       }
     }

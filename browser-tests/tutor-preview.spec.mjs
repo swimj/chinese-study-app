@@ -3,7 +3,7 @@ import { fixtureTest as test } from './isolated-fixture.mjs';
 
 async function home(page, url) {
   await page.goto(url);
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
 }
 
 test('the first preview stays with its exchange while the learner writes and sends another question', async ({ page, fixtureURL }, info) => {

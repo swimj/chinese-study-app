@@ -326,7 +326,7 @@ export function tutorTurn(input: TurnContext, onReplyText?: (text: string) => vo
 }
 
 export async function friendTurn(input: TurnContext, onText?: (text: string) => void): Promise<string> {
-  return agentRun('Conversation partner', CHAT_MODEL, async () => {
+  return agentRun('Chat partner', CHAT_MODEL, async () => {
     const prompt = withImages(JSON.stringify({
       source: input.source,
       topic: input.topic,

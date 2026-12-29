@@ -15,7 +15,7 @@ const requestSchema = z.union([recheckRequest, lookupRequest]);
 type LookupRequest = z.infer<typeof lookupRequest>;
 type Paragraphs = (documentId: string) => readonly { id: string; text: string }[] | undefined;
 
-const lookupSurface = { practice: 'Practice', chat: 'Talk', tutor: 'Tutor' } as const;
+const lookupSurface = { practice: 'Practice', chat: 'Chat', tutor: 'Tutor' } as const;
 function surfaceLabel(location: LookupRequest | ReaderDecisionRow) {
   return 'source' in location ? lookupSurface[location.source.kind] : 'Reader';
 }

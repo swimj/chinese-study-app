@@ -27,7 +27,7 @@ async function settle(journal: ReturnType<typeof openJournal>) {
   assert.equal(journal.busy(), false, 'journal workers finished');
 }
 
-test('one correction in a Talk reflection teaches the learner’s line before a spaced recall in a fresh situation', async () => {
+test('one correction in a chat reflection teaches the learner’s line before a spaced recall in a fresh situation', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-noticed-correction-'));
   const path = join(dir, 'journal.db');
   const calls: TurnContext[] = [];
