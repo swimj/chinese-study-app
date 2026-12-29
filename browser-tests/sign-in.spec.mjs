@@ -381,19 +381,22 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
     { id: 'inv_4', email: 'kai@example.test', status: 'expired', sent: Date.UTC(2026, 5, 14, 6) },
   ];
   const changes = [];
-  let unavailable;
+  let unavailable, reads = 0;
   await page.route('**/api/operator/invitations', async route => {
     const request = route.request();
     const headers = await request.allHeaders();
     expect(headers.authorization).toBe('Bearer token-Ada');
     expect(headers['x-journal-view']).toBe('view-Ada');
-    if (request.method() === 'GET') return route.fulfill({ json: { invitations: rows, unavailable } });
+    if (request.method() === 'GET') {
+      reads++;
+      return route.fulfill({ json: { invitations: rows, unavailable } });
+    }
     const data = request.postDataJSON();
     changes.push(data);
-    if (changes.length === 1) return route.fulfill({ status: 429, json: { error: 'Rate limit reached. Try again later.' } });
+    if (changes.length === 1) return route.fulfill({ status: 429, json: { error: 'Rate limit reached. Try again later.', refresh: false } });
     if (data.action === 'send') rows.unshift({ ...data, id: 'inv_5', status: 'pending', sent: Date.now() });
     if (data.action === 'cancel') rows.find(row => row.id === data.id).status = 'cancelled';
-    if (data.action === 'resend') return route.fulfill({ status: 502, json: { error: 'The old link was cancelled. No replacement was sent.' } });
+    if (data.action === 'resend') return route.fulfill({ status: 502, json: { error: 'The old link was cancelled. No replacement was sent.', refresh: true } });
     return route.fulfill({ json: { sent: true, cancelled: true } });
   });
   await page.getByText('Developer tools', { exact: true }).press('Enter');
@@ -412,6 +415,7 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
   await expect(page.getByText(/Rate limit reached/)).toBeVisible();
   await expect(input).toHaveValue('test@example.test');
   await expect(page.locator('#refresh')).toHaveAttribute('aria-disabled', 'false');
+  expect(reads).toBe(1);
   await page.getByRole('button', { name: 'Send invitation' }).evaluate(button => { button.click(); button.click(); });
   await expect(page.getByText('Invitation sent to test@example.test.')).toBeVisible();
   await expect(input).toHaveValue('');
@@ -432,6 +436,10 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
   await page.getByRole('button', { name: 'Refresh' }).press('Enter');
   await expect(page.getByText('Accepted', { exact: true })).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(340);
+  await page.screenshot({ path: info.outputPath('invitations-large-text.png'), fullPage: true, scale: 'css' });
+  rows.length = 0;
+  await page.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByText('No invitations yet.')).toBeVisible();
   await nav.getByText('Dictionary').press('Enter');
   await expect(page.getByRole('searchbox')).toBeVisible();
   unavailable = 'Invitations aren’t set up.';

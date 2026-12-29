@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { createInvitation } from './hosted-clerk-invite.ts';
 
-const id = z.string().regex(/^inv_[a-zA-Z0-9_-]+$/);
+const id = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 const action = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('send'), email: z.string().trim().max(254).pipe(z.email()) }),
   z.strictObject({ action: z.literal('cancel'), id }),
@@ -28,7 +28,9 @@ class Refusal extends Error {
 }
 
 function rejected(status: number, code?: string) {
+  if (status >= 500) return new Error();
   if (status === 429) return new Refusal(429, 'Clerk’s rate limit was reached. Try again later.');
+  if (code === 'not_allowed_access') return new Refusal(400, 'Clerk blocked this address. Check for an existing account or signup restrictions.');
   if (status === 401 || status === 403) return new Refusal(503, 'Clerk refused access. Check the web service’s secret key.');
   if (code === 'duplicate_record') return new Refusal(409, 'An invitation is already pending for this address.');
   if (['form_identifier_exists', 'email_address_exists', 'invitation_already_accepted'].includes(code ?? ''))
@@ -58,10 +60,11 @@ function clerk(secret: string) {
     return response.json();
   }
 
-  async function list(status: string) {
+  async function list(status?: 'pending' | 'revoked') {
     const rows = [];
     do {
-      const result = page.parse(await request('?paginated=true&limit=100&offset=' + rows.length + '&status=' + status));
+      const query = '?paginated=true&limit=100&offset=' + rows.length;
+      const result = page.parse(await request(status ? query + '&status=' + status : query));
       rows.push(...result.data.map(summary));
       if (rows.length >= result.total_count) return rows;
       if (!result.data.length) throw new Error();
@@ -69,9 +72,10 @@ function clerk(secret: string) {
   }
 
   return {
+    pending: () => list('pending'),
     async all() {
       // The default list excludes revoked invitations.
-      const pages = await Promise.all(['pending', 'accepted', 'expired', 'revoked'].map(list));
+      const pages = await Promise.all([list(), list('revoked')]);
       const unique = new Map(pages.flat().map(row => [row.id, row]));
       return [...unique.values()].sort((a, b) => b.sent - a.sent);
     },
@@ -87,7 +91,7 @@ function clerk(secret: string) {
   };
 }
 
-const failure = (status: number, error: string) => ({ status, body: { error } });
+const failure = (status: number, error: string, refresh = status === 409) => ({ status, body: { error, refresh } });
 const ok = (body: object) => ({ status: 200, body });
 
 export function invitationService(origin: string, instance: string, secret?: string) {
@@ -104,19 +108,21 @@ export function invitationService(origin: string, instance: string, secret?: str
     if (!reading && changing) return failure(409, 'An invitation change is in progress. Refresh in a moment.');
     if (!reading) changing = true;
     let phase: 'read' | 'cancel' | 'send' = 'read';
-    let cancelled = false;
+    let cancelled = false, replacing = false;
     try {
       if (reading) return ok({ invitations: await client.all() });
       const parsed = action.safeParse(input);
       if (!parsed.success) return failure(400, 'Check the invitation and enter a valid email address.');
       const data = parsed.data;
-      const rows = await client.all();
+      replacing = data.action === 'resend';
       let email: string;
       if (data.action === 'send') {
         email = data.email;
+        const rows = await client.pending();
         if (rows.some(row => row.email.toLowerCase() === email.toLowerCase() && row.status === 'pending'))
           return failure(409, 'An invitation is already pending for this address. Use Send again to replace it.');
       } else {
+        const rows = await client.all();
         const row = rows.find(r => r.id === data.id);
         if (!row || row.status !== (data.action === 'cancel' ? 'pending' : data.status))
           return failure(409, 'This invitation has changed. Refresh the list.');
@@ -136,11 +142,14 @@ export function invitationService(origin: string, instance: string, secret?: str
       return ok({ sent: true });
     } catch (error) {
       const prefix = cancelled ? 'The old link was cancelled. ' : '';
-      if (error instanceof Refusal) return failure(error.status, prefix + (cancelled ? 'No replacement was sent. ' : '') + error.message);
+      if (error instanceof Refusal) {
+        const replacement = replacing && phase !== 'read' ? 'No replacement was sent. ' : '';
+        return failure(error.status, prefix + replacement + error.message, cancelled || error.status === 409);
+      }
       const detail = phase === 'read' ? 'Couldn’t load invitations from Clerk. Try refreshing.' :
         phase === 'cancel' ? 'Couldn’t confirm cancellation with Clerk. No new link was sent. Refresh to check.' :
         'Couldn’t confirm delivery with Clerk. Refresh before trying again.';
-      return failure(502, prefix + detail);
+      return failure(502, prefix + detail, phase !== 'read');
     } finally {
       if (!reading) changing = false;
     }

@@ -127,8 +127,8 @@ longer needed. Never give it to the worker.
 **Terminal fallback.**
 [Clerk Dashboard invitations](https://clerk.com/docs/guides/users/inviting)
 open Clerk's Account Portal by default. Both the page and the
-[invitation command](invite-hosted-learner.ts) set the destination on each new invitation so the recipient completes signup on
-the Journal site.
+[invitation command](invite-hosted-learner.ts) set the destination on each new
+invitation so the recipient completes signup on the Journal site.
 
 In a private terminal, prepare a mode 0600 file outside Git at
 `/etc/journal/invite.env`. Include only the Journal instance's
@@ -171,12 +171,13 @@ node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
 node --env-file=/etc/journal/migrator.env hosted/operator.ts invite "$SUBJECT" "$ZONE" --synthetic
 ```
 
-The second command is for a **made-up test account**. The flag allows
+The final command is for a **made-up test account**. The flag allows
 scripted demo answers and grades. Use distinct Clerk subjects for each
 test. To make the operator's test journal replace `invite` with `operator`.
 That role can open Model activity, dictionary tools and developer notes
-only for that account. Find **Model activity** under **Developer tools**
-at the bottom of Home.
+only for that account. With the optional key, **every operator** can
+also see invitation addresses and change invitations across the instance.
+Find these pages under **Developer tools** at the bottom of Home.
 
 For an actual learner create a disabled account first, without the
 synthetic flag. For existing material follow [Import](IMPORT.md) **instead**
@@ -407,7 +408,7 @@ their own database password and exactly one transport. Use
 `JOURNAL_DB_HOST` for the private Railway PostgreSQL hostname on port 5432,
 or `JOURNAL_SOCKET` for a private socket directory. The database name is
 `journal`. Web binds to `PORT` on Railway and loopback port 8787 by default
-with a socket. Keep provider, importer and migrator credentials off web.
+with a socket. Keep model, importer and migrator credentials off web.
 Use the pinned v1 language release. The seed override is for disposable
 socket checks.
 
@@ -481,7 +482,9 @@ rule and reload PostgreSQL. In separate root-owned mode 0600 files under
 `/etc/journal` named `web.env`, `run-worker.env`, `migrator.env` and
 `importer.env`, use `JOURNAL_SOCKET=/var/run/postgresql` in place of the
 tunnel or host. Add the corresponding role password, Clerk values and worker
-settings above. Run the asset preparation and migration commands above
+settings above. Omit `CLERK_SECRET_KEY` here. The packaged systemd web unit
+allows only loopback, so use the [terminal fallback](#create-or-suspend-an-account).
+Run the asset preparation and migration commands above
 from the operator checkout. Then install the included systemd files
 from the release.
 

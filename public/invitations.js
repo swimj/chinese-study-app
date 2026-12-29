@@ -93,6 +93,7 @@ export function setup(request) {
     lock(true);
     email.readOnly = true;
     const cancel = data.action === 'cancel';
+    let reload = true;
     message(cancel ? 'Cancelling invitation…' : 'Sending invitation…');
     try {
       const response = await request(endpoint, {
@@ -103,6 +104,8 @@ export function setup(request) {
         message((cancel ? 'Invitation cancelled for ' : 'Invitation sent to ') + address + '.');
         if (data.action === 'send') email.value = '';
       } else {
+        // A partial replacement or lost reply can change the list even on failure.
+        reload = body.refresh;
         message(body.error || body.unavailable || 'Check the invitation list before trying again.', true);
       }
     } catch {
@@ -110,7 +113,7 @@ export function setup(request) {
     }
     if (list.contains(document.activeElement)) result.focus();
     email.readOnly = false;
-    await read();
+    if (reload) await read();
     lock(false);
   }
 

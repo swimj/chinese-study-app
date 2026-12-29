@@ -14,6 +14,7 @@ function fixture(t: TestContext) {
   const rows = [{ ...pending }];
   const posts: string[] = [];
   let failure: [number, string] | undefined;
+  let lost: 'revoke' | 'create' | undefined;
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     const { origin, pathname, searchParams } = new URL(url);
     assert.equal(origin, 'https://api.clerk.com');
@@ -23,13 +24,14 @@ function fixture(t: TestContext) {
     assert.ok(!decodeURIComponent(url).includes(email));
     if (init.method === 'GET') {
       const status = searchParams.get('status');
-      const matches = rows.filter(row => row.status === status);
+      const matches = rows.filter(row => status ? row.status === status : row.status !== 'revoked');
       const offset = Number(searchParams.get('offset'));
       return Response.json({ data: matches.slice(offset, offset + 1), total_count: matches.length });
     }
     posts.push(pathname);
     if (pathname === '/v1/invitations/inv_A/revoke') {
       rows[0].status = 'revoked';
+      if (lost === 'revoke') throw new Error(secret + email);
       return Response.json(rows[0]);
     }
     assert.equal(pathname, '/v1/invitations');
@@ -37,9 +39,11 @@ function fixture(t: TestContext) {
     if (failure) return Response.json({ errors: [{ code: failure[1], message: secret + email }] }, { status: failure[0] });
     const created = { ...pending, id: 'inv_new', created_at: 5 };
     rows.unshift(created);
+    if (lost === 'create') throw new Error(secret + email);
     return Response.json(created);
   });
   return { handle: invitationService(origin, 'development', secret), rows, posts,
+    loseReply: (step: 'create' | 'revoke') => { lost = step; },
     reject: (status: number, code: string) => { failure = [status, code]; } };
 }
 
@@ -101,7 +105,7 @@ test('Clerk failures are specific without leaking provider messages or claiming 
   for (const [status, code, message] of [
     [400, 'duplicate_record', /already pending/], [422, 'form_identifier_exists', /already has an account/],
     [422, 'email_address_exists', /already has an account/], [429, 'rate', /rate limit/],
-    [503, 'unavailable', /confirm delivery/],
+    [403, 'not_allowed_access', /existing account/], [503, 'unavailable', /confirm delivery/],
   ] as const) {
     rows[0] = { ...pending };
     reject(status, code);
@@ -112,4 +116,24 @@ test('Clerk failures are specific without leaking provider messages or claiming 
     else assert.match(result, /No replacement/);
     assert.doesNotMatch(result, /fixture|example.test|private-ticket/);
   }
+});
+
+test('losing a reply at either replacement step never repeats the mutation', async t => {
+  const { handle, posts, rows, loseReply } = fixture(t);
+  loseReply('revoke');
+  const uncertain = await handle(resend);
+  assert.deepEqual(uncertain.body, {
+    error: 'Couldn’t confirm cancellation with Clerk. No new link was sent. Refresh to check.', refresh: true,
+  });
+  assert.equal((await handle(resend)).status, 409);
+  assert.deepEqual(posts, ['/v1/invitations/inv_A/revoke']);
+  rows[0] = { ...pending };
+  loseReply('create');
+  const partial = await handle(resend);
+  assert.deepEqual(partial.body, {
+    error: 'The old link was cancelled. Couldn’t confirm delivery with Clerk. Refresh before trying again.', refresh: true,
+  });
+  assert.equal((await handle(resend)).status, 409);
+  assert.equal((await handle(send)).status, 409);
+  assert.equal(posts.length, 3);
 });

@@ -23,7 +23,7 @@ export class HostedClerkInviteError extends Error {
   }
 }
 
-export function createInvitation(client: HostedClerkInviteClient, emailAddress: string, origin: string) {
+export function createInvitation(client: HostedClerkInviteClient, emailAddress: string, origin: string | undefined) {
   const redirectUrl = readInviteRedirectUrl({ CLERK_AUTHORIZED_PARTY: origin });
   return client.invitations.createInvitation({ emailAddress, notify: true, redirectUrl });
 }
@@ -36,7 +36,7 @@ export async function inviteHostedLearner(options: {
 }): Promise<HostedClerkInviteResult> {
   const environment = options.environment ?? process.env;
   const emailAddress = readEmailFromNamedEnvironmentVariable(options.emailEnvName, environment);
-  const redirectUrl = options.redirectUrl ?? readInviteRedirectUrl(environment);
+  const redirectUrl = options.redirectUrl ?? environment.CLERK_AUTHORIZED_PARTY;
   try {
     await createInvitation(options.client, emailAddress, redirectUrl);
   } catch (error) {
