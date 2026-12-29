@@ -298,6 +298,16 @@ export function homeEntries(state, clusters) {
   const notes = new Map(state.annotationThreads.map(thread => [thread.id, thread]));
   const readings = new Map(state.reading.documents.map(doc => [doc.id, { title: doc.title, saves: [] }]));
   const visibility = readingVisibility(state.board);
+  const deleted = new Set((state.board?.deletedPieces || []).map(p => p.kind + ':' + p.pieceId));
+  // A routed word may carry a copy of its source note. A reused word
+  // keeps its own original context, even if a later note was deleted.
+  const hiddenContext = new Set();
+  for (const intake of state.wordIntakes || []) {
+    if (!intake.externalNoteId || !deleted.has('saved:' + intake.externalNoteId)) continue;
+    for (const id of intake.savedIds || []) {
+      if (saved.get(id)?.source === intake.context) hiddenContext.add(id);
+    }
+  }
   function photo({ attachmentId, focus }) {
     const path = attachmentUrl(attachmentId);
     if (path) return { photo: { path, focus } };
@@ -312,7 +322,8 @@ export function homeEntries(state, clusters) {
     // Longer selections and discussions live under the reading. If its
     // row is hidden, the saved passage still has a home of its own.
     if (save.messages && reading && visibility(documentId).inHistory && Number.isFinite(time) && !save.word) return;
-    const row = { key: save.key, label: 'Saved', text: save.title, time, more: 0,
+    const label = save.messages && !save.word ? 'Noted' : 'Saved';
+    const row = { key: save.key, label, text: save.title, time, more: 0,
       href: save.href || saveHref(save.key), ...photo(save) };
     if (save.word) row.word = save;
     else row.save = save;
@@ -326,8 +337,8 @@ export function homeEntries(state, clusters) {
         const { anchor, capturedAt, messages } = notes.get(piece.id);
         const read = anchor.surface === 'read';
         record({ key, title: anchor.quote, word: Boolean(lookup), ...lookup, messages,
-          href: piece.href, action: read ? 'Open passage' : 'Open message' },
-        capturedAt || messages[0]?.at, read ? anchor.ownerId : undefined);
+          href: piece.href, action: read ? 'Open passage' : 'Open discussion' },
+          capturedAt || messages[0]?.at, read ? anchor.ownerId : undefined);
         continue;
       }
       if (pieceKinds[piece.kind] !== 'saved') continue;
@@ -344,22 +355,31 @@ export function homeEntries(state, clusters) {
         if (piece.href) save.action = item.message ? 'Open message' : 'Open answer';
       } else {
         if (!item.word) save.detail = item.detail;
-        if (item.source !== save.title && item.source !== item.detail) save.context = item.source;
+        if (!hiddenContext.has(item.id) && item.source !== save.title && item.source !== item.detail)
+          save.context = item.source;
       }
       const ref = item.reference;
       let documentId;
       if (ref?.kind === 'reading') {
-        documentId = ref.id.split('/')[0];
-        save.href = '#read/source/' + encodeURIComponent(ref.id);
+        const [ownerId, paragraph, annotation] = ref.id.split('/');
+        documentId = ownerId;
+        const hidden = annotation && deleted.has('annotation:' + annotation);
+        if (hidden) delete save.context;
+        save.href = '#read/source/' + encodeURIComponent(hidden ? ownerId + '/' + paragraph : ref.id);
         save.action = 'Open passage';
       } else if (ref?.kind === 'annotation') {
         const note = notes.get(ref.id);
-        if (note && !state.board?.deletedPieces?.some(p => p.kind === 'annotation' && p.pieceId === ref.id)) {
+        if (!note || deleted.has('annotation:' + ref.id)) delete save.context;
+        else {
           if (note.anchor.surface === 'read') documentId = note.anchor.ownerId;
           save.href = '#' + note.anchor.surface + '/annotation/' + encodeURIComponent(ref.id);
           save.action = documentId ? 'Open passage' : 'Open message';
         }
+      } else if (ref?.kind === 'reflection') {
+        // Tutor context here is serialized JSON including all takeaways.
+        save.context = ref.label;
       } else if (ref?.kind === 'attempt') {
+        save.context = [ref.label, ref.quote].filter(Boolean).join(' · ');
         save.href = '#practice/attempt/' + encodeURIComponent(ref.id);
         save.action = 'Open answer';
       }

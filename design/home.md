@@ -142,8 +142,10 @@ Calendar days follow the device time zone, including when the learner travels.
   open as it changes. Show the tutor’s reason, words, corrections and
   practice material. Let the learner retry the review or an individual
   word and open a waiting question. History has no delete action.
-  Hidden conversations
-  and individually deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
+- **Noted** distinguishes a discussion in a chat margin from a word saved
+  from the same message. It also keeps a passage reachable if its reading
+  has been deleted from the Library. Hidden conversations and individually
+  deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
 - **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat
   closed from the bar. The first learner message supplies the date and
   up to 200 characters of text.

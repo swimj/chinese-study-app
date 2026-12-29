@@ -1912,7 +1912,8 @@ async function navigate(initial = false) {
   else scrapbook.showPhotos();
   // A restored full-screen chat would make the linked destination inert on a phone.
   const historyLink = page === 'home' && (target.kind === 'save' || target.kind === 'undated');
-  if (get('content').inert && (historyLink || (page === 'scrapbook' && target.kind) || (page === 'chat' && target.kind === 'line'))) {
+  const returningToHistory = page === 'home' && history.state?.historyReturn;
+  if (get('content').inert && (historyLink || returningToHistory || (page === 'scrapbook' && target.kind) || (page === 'chat' && target.kind === 'line'))) {
     ui.quickOpen = [];
     ui.tutorOpen = false;
   }

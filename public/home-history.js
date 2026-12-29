@@ -118,7 +118,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       words.className = 'entry-with-photo';
       words.append(image);
     }
-    words.append(node('span', label === 'Saved' ? excerpt(text) : text, 'entry-text'));
+    words.append(node('span', label === 'Saved' || label === 'Noted' ? excerpt(text) : text, 'entry-text'));
     if (saves?.length > 1) words.append(node('small', saves.length + ' words'));
     if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     button.append(node('span', label, 'entry-label'), words);
@@ -267,6 +267,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       const item = node('li');
       if (!reading && save.article) item.append(node('small', save.article));
       saveDetail(item, save, reading || saves.length > 1);
+      if (!item.childElementCount) fullText(item, save.title);
       item.tabIndex = -1;
       container.append(item);
     }
@@ -329,7 +330,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       if (button) return button;
     }
     if (place.outcome) return root.querySelector('.external-triage');
-    return saveElement(place.save);
+    return root.matches('li') ? root : undefined;
   }
 
   function disclosures() {
@@ -344,16 +345,13 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
   }
 
   function showEntries() {
+    if (!state) return;
+    renderUndated();
     const now = new Date();
     const active = document.activeElement;
     const focused = list.contains(active) && active.dataset.historyKey;
     for (const keep of [focused, origin?.key, expanded]) {
       if (keep) limit = Math.max(limit, entries.findIndex(entry => entryKey(entry) === keep) + 1);
-    }
-    const switchList = undated.querySelector('a[data-switch]');
-    if (switchList) {
-      switchList.textContent = showingUndated ? 'Dated history' : 'Undated saves';
-      switchList.href = showingUndated ? '#home' : '#home/undated';
     }
     earlier.hidden = showingUndated || entries.length <= limit;
     const page = showingUndated ? undatedRows : entries.slice(0, limit);
@@ -391,8 +389,14 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       const heading = showingUndated ? 'Undated saves' : historyDay(entry.time, now);
       if (heading !== day) items.push(node('h3', heading));
       day = heading;
-      items.push(row(entry, entryKey(entry)));
-      if (entry === open) items.push(preview(entry, detail));
+      const button = row(entry, entryKey(entry));
+      items.push(button);
+      if (entry === open) {
+        const content = preview(entry, detail);
+        content.id = 'history-detail';
+        button.setAttribute('aria-controls', content.id);
+        items.push(content);
+      }
     }
     list.replaceChildren(...items);
     reveal(keepOpen);
@@ -404,7 +408,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       loadReadingPreviews();
     }
     if (anchor && list.checkVisibility()) {
-      const replacement = anchor === previous ? findRow(expanded) : controlAt(place);
+      const replacement = anchor === previous ? findRow(expanded) : controlAt(place) || saveElement(place.save);
       if (replacement) window.scrollBy(0, replacement.getBoundingClientRect().top - top);
     }
     if (focus || focused) {
@@ -435,14 +439,17 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       expanded = key === expanded ? undefined : key;
       clearSaveAddress();
       showEntries();
-      findRow(key).focus({ preventScroll: true });
+      const opened = findRow(key);
+      opened.focus({ preventScroll: true });
+      // Closing a long preview above this row can move it off screen.
+      if (opened.getBoundingClientRect().top < 0) opened.scrollIntoView({ block: 'start' });
       return;
     }
     const a = event.target.closest('a');
     if (a && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       // Remember the row on this Home visit, so Back works even after
       // reloading a linked exchange. Pasted links have no return marker.
-      origin = { key: expanded, ...locationInRow(a), top: window.scrollY, undated: showingUndated, disclosures: disclosures(),
+      origin = { key: expanded, ...locationInRow(a), top: window.scrollY, disclosures: disclosures(),
         offset: a.getBoundingClientRect().top, limit, view: session?.view };
       history.replaceState({ ...history.state, historyReturn: origin }, '');
     }
@@ -460,6 +467,8 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
   function regroup() {
     zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     entries = dailyEntries(rows);
+    // A first passage visit can give an undated reading its first date.
+    if (showingUndated && entries.some(entry => entryKey(entry) === expanded)) showingUndated = false;
     showEntries();
   }
   function checkZone() {
@@ -476,17 +485,19 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     get('home-welcome').hidden = Boolean(rows.length || saves.length || tutor || chat || state.saved.length ||
       state.threads.some(t => t.hasTurns) || Object.keys(state.reading.positions).length);
     get('history-title').hidden = get('home-history').hidden = !rows.length && !saves.length;
+    if (!saves.length) showingUndated = false;
     regroup();
-    const options = JSON.stringify([tutor, chat, Boolean(saves.length)]);
+  }
+
+  function renderUndated() {
+    const { tutor, chat } = state.undatedQuestions ?? {};
+    const saves = Boolean(undatedRows.length);
+    const options = JSON.stringify([tutor, chat, saves, showingUndated]);
     if (options === sources) return;
     sources = options;
-    undated.hidden = !tutor && !chat && !saves.length;
+    undated.hidden = !tutor && !chat && !saves;
     undated.replaceChildren();
-    if (saves.length) {
-      const switchList = link(showingUndated ? 'Dated history' : 'Undated saves', showingUndated ? '#home' : '#home/undated');
-      switchList.dataset.switch = '';
-      undated.append(switchList);
-    }
+    if (saves) undated.append(showingUndated ? link('Dated history', '#home') : link('Undated saves', '#home/undated'));
     if (!tutor && !chat) return;
     undated.append(' Some earlier questions have no date. Find them in ');
     if (tutor) undated.append(link('questions', '#home/words'));
@@ -502,15 +513,18 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     origin = undefined;
     if (historyReturn) history.replaceState(rest, '');
     if (target && target.view === session?.view) {
-      showingUndated = target.undated;
+      showingUndated = undatedRows.some(entry => entryKey(entry) === target.key);
       limit = Math.max(limit, target.limit);
       expanded = target.key;
       showEntries();
       reveal(target.disclosures || []);
-      const control = controlAt(target) || findRow(target.key);
-      if (control) {
-        window.scrollTo(0, target.top ? window.scrollY + control.getBoundingClientRect().top - target.offset : 0);
-        control.focus({ preventScroll: true });
+      const control = target.save && controlAt(target);
+      const more = control && control.closest('.history-more');
+      if (more) more.open = true;
+      const row = findRow(target.key);
+      if (row) {
+        window.scrollTo(0, control && target.top ? window.scrollY + control.getBoundingClientRect().top - target.offset : target.top);
+        (control || row).focus({ preventScroll: true });
         return true;
       }
     }
@@ -522,7 +536,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       return true;
     }
     if (kind === 'save' && id) {
-      const matches = entry => entry.key === id || entry.words?.some(word => word.key === id);
+      const matches = entry => entry.save?.key === id || entry.words?.some(word => word.key === id);
       // Prefer the day over a second occurrence under a reading.
       const row = entries.find(matches) || undatedRows.find(matches) ||
         [...entries, ...undatedRows].find(entry => entry.saves?.some(save => save.key === id));
@@ -543,8 +557,13 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       expanded = undefined;
       history.replaceState(rest, '', location.href.split('#')[0]);
     }
+    const fromUndated = showingUndated;
     showingUndated = false;
     showEntries();
+    if (fromUndated) {
+      const first = list.querySelector('button') || undated.querySelector('a');
+      first?.focus();
+    }
     return false;
   }
   const exchangeKey = id => '#home/exchange/' + encodeURIComponent(id);

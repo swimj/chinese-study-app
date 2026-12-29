@@ -113,6 +113,7 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
       const state = await response.json();
       if (empty) {
         state.saved = [];
+        state.annotationThreads = [];
         state.historyExchanges = [];
         state.undatedQuestions = {};
         state.threads.forEach(t => { t.hasTurns = false; });

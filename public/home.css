@@ -366,7 +366,7 @@ body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [dat
 .entry-label, #history-entries small, #history-undated { color: var(--quiet); font: 1rem/1.4 var(--serif); }
 #history-entries small { display: block; }
 .history-preview {
-  margin: 0 0 .8rem 4.25rem;
+  margin: .55rem 0 .8rem 4.25rem;
   padding-left: .85rem;
   border-left: 2px solid var(--line);
   font: 1rem/1.5 var(--serif);
@@ -481,12 +481,8 @@ html:has(.history-viewer[open]) { overflow: hidden; }
 
 .history-preview h4 { margin: .9rem 0 .15rem; font: italic 1rem/1.5 var(--serif); color: var(--quiet); }
 .history-preview .history-words { padding: 0; margin: 0; }
-.history-preview summary, .history-preview > a, #history-undated a {
-  display: inline-block;
-  padding-block: .35rem;
-  cursor: pointer;
-}
-.history-preview summary { display: list-item; color: var(--solid); }
+.history-preview > a, #history-undated a { display: inline-block; padding-block: .35rem; }
+.history-preview summary { color: var(--solid); padding-block: .35rem; cursor: pointer; }
 .history-preview .history-full[open] > summary { margin-bottom: .25rem; }
 .history-excerpt:has(+ details[open]) { display: none; }
 .history-preview .external-triage { font-size: 1rem; }

@@ -15,14 +15,16 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
     await expect(response).toBeOK();
     const state = await response.json();
     const passage = state.annotationThreads.at(-1);
-    const at = new Date().setHours(18, 0, 0, 0);
+    const at = new Date().setHours(0, 0, 0, 0);
     const when = seconds => new Date(at + seconds * 1000).toISOString();
     passage.capturedAt = when(10);
     state.historyWords['annotation:' + passage.id] = { pinyin: 'sànchǎng', meaning: 'the show ends' };
     const kiosk = state.annotationThreads.find(n => n.anchor.quote === '旧报刊亭');
     kiosk.capturedAt = when(9);
     state.historyWords['annotation:' + kiosk.id] = { pinyin: 'jiù bàokāntíng', meaning: 'old newsstand' };
-    state.reading.bookmarkedAt['riverside-kiosk'] = when(12);
+    state.reading.bookmarkedAt['riverside-kiosk'] = new Date().toISOString();
+    // The visiting bookmark stays above the day before and after Back.
+    for (const entry of state.historyExchanges) entry.at = when(-86400);
     state.board.archivedGroups = ['read:riverside-kiosk'];
     const day = state.saved.find(s => s.title === '分心');
     day.savedAt = when(8);
@@ -37,9 +39,10 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
     await page.goto(fixtureURL);
     const history = page.locator('#history-entries');
     const reading = history.locator('.history-entry').filter({ hasText: '河边的报刊亭' });
-    const dayRow = history.locator('.history-entry').filter({ hasText: '4 words' });
+    const dayRow = history.locator('.history-entry').filter({ hasText: /旧报刊亭.*4 words/ });
     const capture = async name => {
       if (isMobile) await page.locator('#history-title').evaluate(el => el.scrollIntoView());
+      else await page.evaluate(() => scrollTo(0, 0));
       await page.screenshot({ path: info.outputPath(name + '.png'), scale: 'css' });
     };
     if (isMobile) await reading.tap();
@@ -165,4 +168,33 @@ test('long originals, old and undated destinations, retries and a review that fi
   await expect(page).toHaveURL(fixtureURL + '/');
   await page.goto(fixtureURL + address('missing'));
   await expect(page).toHaveURL(fixtureURL + '/');
+});
+
+test('Back from a waiting question leaves a phone on the note, with the reply draft intact', async ({ page, fixtureURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const intake = { id: 'bank-intake', requestId: 'bank-request', text: '行', status: 'clarify', question: 'Which sense of 行?' };
+  state.wordIntakes.push(intake);
+  state.tutor.push({ id: 'bank-question', role: 'assistant', wordIntakeId: intake.id, wordRequestId: intake.requestId, text: intake.question });
+  const note = { id: 'bank', kind: 'Note', title: 'At the bank', savedAt: new Date().toISOString(),
+    source: 'External tutor · ChatGPT', detail: 'How do I read 行?',
+    triage: { status: 'done', words: [{ form: '行', intakeId: intake.id }], corrections: [] } };
+  state.saved.push(note);
+  await page.route('**/api/state', route => route.fulfill({ json: state }));
+  await page.goto(fixtureURL);
+  await expect(page.getByRole('link', { name: 'Undated saves' })).toHaveCount(0);
+  await page.locator('.history-entry').filter({ hasText: note.title }).press('Enter');
+  const reply = page.locator('.history-preview').getByRole('link', { name: 'Reply to tutor' });
+  await reply.press('Enter');
+  const draft = page.locator('#tutor-draft');
+  await expect(draft).toHaveAttribute('placeholder', 'Reply about 行…');
+  await draft.fill('银行');
+  await page.goBack();
+  await expect(reply).toBeFocused();
+  await expect(draft).toBeHidden();
+  await expect(draft).toHaveValue('银行');
+  note.triage = { status: 'done', words: [], corrections: [], reason: 'Keeping this for context.' };
+  await page.goto(fixtureURL + address(note.id));
+  await page.reload();
+  await expect(page.locator('.history-preview .external-triage')).toHaveText('Saved noteKeeping this for context.');
 });

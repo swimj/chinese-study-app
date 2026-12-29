@@ -411,3 +411,21 @@ test('undated pieces keep their own identities and never acquire a neighboring d
   assert.deepEqual(undated.map(row => row.key).sort(), ['annotation:n1', 'saved:w2', 'saved:w3']);
   assert.equal(undated.find(row => row.key === 'annotation:n1').save.messages.length, 2);
 });
+
+test('copied tutor context does not bring deleted saves or reflection takeaways into History', () => {
+  const word = { title: '再', kind: 'Word', savedAt: '2026-01-01T00:00Z', detail: 'again' };
+  const state = journal({
+    saved: [
+      { ...word, id: 'copy', source: 'Copied from the deleted note' },
+      { ...word, id: 'prior', source: 'Independent context' },
+      { ...word, id: 'discussion', reference: { kind: 'annotation', id: 'n1' }, source: 'Deleted margin note' },
+      { ...word, id: 'chat', reference: { kind: 'reflection', id: 'r1', label: 'Birdwatching' },
+        source: '{"takeaways":["hidden"]}' },
+    ],
+    wordIntakes: [{ id: 'i', externalNoteId: 'deleted', context: 'Copied from the deleted note', savedIds: ['copy', 'prior'] }],
+    board: { deletedPieces: [{ kind: 'saved', pieceId: 'deleted' }, { kind: 'annotation', pieceId: 'n1' }] },
+  });
+  const { entries } = offers(state);
+  assert.deepEqual(entries.map(e => e.word.context).filter(Boolean), ['Independent context', 'Birdwatching']);
+  assert.doesNotMatch(JSON.stringify(entries), /deleted note|Deleted margin|takeaways/);
+});
