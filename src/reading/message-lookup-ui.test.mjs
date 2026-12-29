@@ -353,3 +353,32 @@ test('a lost message save can be retried beside the note without disturbing the 
   assert.equal(query('.history-preview a').hash, '#chat/line/line');
   assert.doesNotMatch(query('.history-preview').textContent, /How to ask for directions/);
 });
+
+test('History opens saved chat, tutor and practice words together without another lookup', async t => {
+  const savedAt = new Date().toISOString();
+  const item = { kind: 'Message', title: '车站', savedAt, source: '车站在哪儿？' };
+  const message = { start: 0, end: 2, sentence: item.source };
+  const initial = {
+    saved: [
+      { ...item, id: 'a', detail: 'At the bus stop', message: { ...message, author: 'learner',
+        source: { kind: 'chat', threadId: 'first', messageId: 'line' } } },
+      { ...item, id: 'b', message: { ...message, author: 'tutor', source: { kind: 'tutor', messageId: 'reply' } } },
+      { ...item, id: 'c', kind: 'Practice', practice: { ...message, cardId: 'travel', part: 'prompt', visitId: 'visit' } },
+    ],
+    attempts: [{ id: 'attempt', practiceVisitId: 'visit', card: { id: 'travel' } }],
+    historyWords: {
+      'saved:a': { pinyin: 'chēzhàn', meaning: 'bus stop' }, 'saved:b': {},
+      'saved:c': { pinyin: 'chēzhàn', meaning: 'station' },
+    },
+  };
+  const { query, lookups } = await journal(t, { page: 'home', initial });
+  query('.history-entry').click();
+  const list = query('.history-words');
+  assert.equal(list.children.length, 3);
+  assert.match(list.children[0].textContent, /chēzhàn · bus stopAt the bus stop/);
+  assert.match(list.children[1].textContent, /车站在哪儿？/);
+  assert.match(list.children[2].textContent, /chēzhàn · station/);
+  assert.deepEqual([...list.querySelectorAll('a')].map(a => a.hash),
+    ['#chat/line/line', '#home/exchange/reply', '#practice/attempt/attempt']);
+  assert.equal(lookups.length, 0);
+});

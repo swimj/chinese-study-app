@@ -241,7 +241,13 @@ const annotations = createAnnotations({
       return postJson('/api/reader-lookup', { ...body, practiceVisit: practiceVisit().visit });
     return postJson('/api/reader-lookup', body);
   },
-  flagLookup: id => postJson('/api/reader-lookup/feedback', { id }),
+  async flagLookup(id) {
+    await postJson('/api/reader-lookup/feedback', { id });
+    if (Object.keys(state.historyWords ?? {}).length) {
+      // An already saved selection may now need its sentence instead.
+      refreshScrapbookProgress().catch(() => { /* Retry with the next full state. */ });
+    }
+  },
   async reportLookupShown(id, clientMs) {
     try {
       await journalRequest('/api/reader-lookup/shown', {
@@ -287,7 +293,7 @@ async function refreshScrapbookProgress() {
   const revision = requestRevision;
   const updated = await responseJson(await journalRequest('/api/state', { cache: 'no-store' }));
   if (revision !== requestRevision || busy || ui.pending) return;
-  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor', 'tutorParents', 'historyExchanges', 'undatedQuestions']
+  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor', 'tutorParents', 'historyExchanges', 'undatedQuestions', 'historyWords', 'annotationThreads']
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
   state.wordIntakes = updated.wordIntakes;
   state.saved = updated.saved;
@@ -296,6 +302,8 @@ async function refreshScrapbookProgress() {
   state.activity = updated.activity;
   state.tutor = updated.tutor;
   state.historyExchanges = updated.historyExchanges;
+  state.historyWords = updated.historyWords;
+  state.annotationThreads = updated.annotationThreads;
   state.tutorParents = updated.tutorParents;
   state.undatedQuestions = updated.undatedQuestions;
   renderTutor();

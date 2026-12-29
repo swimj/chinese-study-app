@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { historyDay } from '../../public/home-history.js';
+import { dailyEntries, historyDay } from '../../public/home-history.js';
 import * as scrapbook from '../../public/scrapbook.js';
 import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, readingSummary } from './reading.ts';
 
@@ -309,4 +309,41 @@ test('History groups by the local calendar across midnight and the new year', ()
   assert.equal(historyDay(now.getTime(), now), 'Today');
   assert.equal(historyDay(new Date(2025, 11, 31, 23, 59), now), 'Yesterday');
   assert.equal(historyDay(new Date(2025, 11, 30, 20), now), 'Dec 30, 2025');
+});
+
+test('25 words occupy the latest save slot and keep their day key, across visits and visible sources', () => {
+  const at = minute => new Date(2026, 0, 4, 12, minute).toISOString();
+  const state = journal({ saved: [], historyExchanges: [
+    { id: 'a', at: at(1), text: 'Question' }, { id: 'b', at: at(29), text: 'Later question' },
+  ] });
+  state.reading.bookmarkedAt.kiosk = at(7);
+  state.annotationThreads[1].capturedAt = at(0);
+  state.annotationThreads[1].messages.push({ role: 'user', text: 'A person they know' });
+  state.historyWords = { 'annotation:n1': { pinyin: 'děng shénme rén', meaning: 'waiting for whom' } };
+  const rows = () => dailyEntries(offers(state).entries);
+  const single = rows().at(-1);
+  assert.equal(single.text, '等什么人');
+  assert.equal(single.words[0].href, '#read/annotation/n1');
+  assert.equal(single.words[0].note, 'A person they know');
+  for (let i = 0; i < 24; i++) state.saved.push({ id: 'word-' + i, title: '词' + i, kind: 'Word',
+    savedAt: at(i + 2), word: { pinyin: 'cí', meaning: 'word' } });
+  const result = rows();
+  assert.deepEqual(result.map(r => r.label), ['Asked', 'Saved', 'Read', 'Asked']);
+  assert.equal(result[1].time, Date.parse(at(25)));
+  assert.equal(result[1].key, single.key);
+  assert.equal(result[1].words.length, 25);
+  state.board = { archivedGroups: ['read:kiosk'], deletedPieces: [{ kind: 'saved', pieceId: 'word-23' }] };
+  assert.equal(rows()[1].words.length, 23);
+  state.board = { deletedPieces: [{ kind: 'annotation', pieceId: 'n1' }] };
+  assert.equal(rows()[1].words.length, 24);
+});
+
+test('the same two saves straddle midnight only in the current device zone', t => {
+  const zone = process.env.TZ;
+  t.after(() => { if (zone) process.env.TZ = zone; else delete process.env.TZ; });
+  const rows = ['2026-01-02T05:01Z', '2026-01-02T04:59Z'].map(time => ({ time: Date.parse(time), word: {}, text: '行' }));
+  process.env.TZ = 'America/New_York';
+  assert.equal(dailyEntries(rows).length, 2);
+  process.env.TZ = 'Asia/Shanghai';
+  assert.equal(dailyEntries(rows).length, 1);
 });

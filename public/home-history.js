@@ -13,6 +13,31 @@ export function historyDay(time, now) {
     year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
 
+// Input is newest first. Keep the newest slot and group before paging.
+// The local date also identifies a singleton when the second word arrives.
+export function dailyEntries(rows) {
+  const days = new Map();
+  const entries = [];
+  for (const row of rows) {
+    if (!row.word) {
+      entries.push(row);
+      continue;
+    }
+    const key = 'words:' + new Date(row.time).toDateString();
+    if (!days.has(key)) {
+      const entry = { key, time: row.time, label: row.label, words: [] };
+      days.set(key, entry);
+      entries.push(entry);
+    }
+    days.get(key).words.push({ ...row.word, title: row.text });
+  }
+  for (const entry of days.values()) {
+    const sample = entry.words.slice(0, 3).map(word => word.title);
+    entry.text = sample.join('、') + (entry.words.length > sample.length ? '…' : '');
+  }
+  return entries;
+}
+
 function excerpt(text) {
   const characters = Array.from(text.trim());
   return characters.length > 180 ? characters.slice(0, 179).join('') + '…' : text.trim();
@@ -21,6 +46,7 @@ function excerpt(text) {
 // Resolve only the expanded row. A photo, a word in a message and a bare
 // word have different amounts of context, even though all three are saves.
 function previewFor(entry, state) {
+  if (entry.words) return { words: entry.words };
   const { label, href, sentence, note, from } = entry;
   if (entry.saveId) return { lines: [from + ' · ' + sentence, note], action: 'Open message' };
   const id = decodeURIComponent(href.split('/').at(-1));
@@ -30,9 +56,7 @@ function previewFor(entry, state) {
   if (label === 'Saved') {
     const item = state.saved.find(item => 'saved:' + item.id === id);
     const source = item.source !== item.title && item.source !== item.detail ? item.source : '';
-    const standalone = item.word && !source && !item.reference && !item.attachmentId &&
-      !state.wordIntakes.some(intake => intake.externalNoteId && intake.savedIds?.includes(item.id));
-    return { lines: [source, item.detail], action: standalone ? undefined : 'Open saved item' };
+    return { lines: [source, item.detail], action: 'Open saved item' };
   }
   const chat = label === 'Chatted';
   const turns = chat ? state.chat : state.tutor;
@@ -56,7 +80,9 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
   const undated = get('history-undated');
   const batch = 15;
   let limit = batch;
+  let rows = [];
   let entries = [];
+  let zone;
   let state;
   let expanded;
   let current;
@@ -66,9 +92,9 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
   let sources;
 
   // Several saved words and the original exchange can link to one message.
-  function entryKey({ saveId, href }) { return saveId || href; }
+  function entryKey({ key, saveId, href }) { return key || saveId || href; }
 
-  function row({ label, text, more }, key) {
+  function row({ label, text, more, words: saves }, key) {
     const button = node('button', undefined, 'history-entry');
     button.type = 'button';
     button.dataset.historyKey = key;
@@ -76,12 +102,44 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     button.setAttribute('aria-expanded', String(expanded === key));
     const words = node('span');
     words.append(node('span', text, 'entry-text'));
+    if (saves?.length > 1) words.append(node('small', saves.length + ' words'));
     if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     button.append(node('span', label, 'entry-label'), words);
     return button;
   }
 
-  function preview(entry, { lines = [], url, action }) {
+  function wordPreview(entry, words) {
+    const list = node('ul', undefined, 'history-preview history-words');
+    list.setAttribute('role', 'list');
+    for (const word of words) {
+      const item = node('li');
+      item.dataset.wordKey = word.key;
+      if (words.length > 1) {
+        const title = node('strong', word.title);
+        title.lang = 'zh';
+        item.append(title);
+      }
+      const gloss = [word.pinyin, word.meaning].filter(Boolean).join(' · ');
+      if (gloss) item.append(node('span', gloss));
+      if (word.sentence && (!gloss || words.length === 1))
+        item.append(node('p', [word.from, word.sentence].filter(Boolean).join(' · ')));
+      if (words.length === 1 && word.example)
+        item.append(node('p', [word.example, word.translation].filter(Boolean).join(' ')));
+      if (word.note || word.context) item.append(node('p', word.note || word.context, 'history-note'));
+      if (word.action) {
+        const a = link(word.action, word.href);
+        a.dataset.historyKey = entry.key;
+        a.dataset.wordKey = word.key;
+        a.setAttribute('aria-label', word.action + ' · ' + word.title);
+        item.append(a);
+      }
+      list.append(item);
+    }
+    return list;
+  }
+
+  function preview(entry, { words, lines = [], url, action }) {
+    if (words) return wordPreview(entry, words);
     const detail = node('div', undefined, 'history-preview');
     for (const text of lines) if (text) detail.append(node('p', excerpt(text)));
     if (url) {
@@ -97,6 +155,10 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     return detail;
   }
 
+  function wordElement(tag, key) {
+    return [...list.querySelectorAll(tag + '[data-word-key]')].find(el => el.dataset.wordKey === key);
+  }
+
   function showEntries() {
     const now = new Date();
     const active = document.activeElement;
@@ -109,8 +171,13 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     const page = entries.slice(0, limit);
     const open = expanded && page.find(entry => entryKey(entry) === expanded);
     const detail = open && previewFor(open, state);
-    const snapshot = JSON.stringify([now.toDateString(), page, expanded, current, detail]);
+    const snapshot = JSON.stringify([zone, now.toDateString(), page, expanded, current, open?.words ? undefined : detail]);
     if (visible === snapshot) return;
+    // Hold the visible word still when a new save moves the open list up
+    // the feed or inserts a word above the viewport.
+    const anchor = open?.words && findRow(expanded)?.getBoundingClientRect().bottom < 0 &&
+      [...list.querySelectorAll('li')].find(li => li.getBoundingClientRect().bottom > 0);
+    const top = anchor && anchor.getBoundingClientRect().top;
     visible = snapshot;
     clearTimeout(midnight);
     if (page.length) {
@@ -129,8 +196,13 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     }
     list.replaceChildren(...items);
     if (detail?.url) loadReadingPreviews();
+    if (anchor) {
+      const replacement = wordElement('li', anchor.dataset.wordKey);
+      if (replacement) window.scrollBy(0, replacement.getBoundingClientRect().top - top);
+    }
     if (focused) {
-      const a = active.tagName === 'A' && expanded === focused && list.querySelector('a');
+      const a = active.tagName === 'A' && expanded === focused &&
+        (active.dataset.wordKey ? wordElement('a', active.dataset.wordKey) : list.querySelector('a'));
       (a || findRow(focused))?.focus({ preventScroll: true });
     }
   }
@@ -158,7 +230,8 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     if (a && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       // Remember the row on this Home visit, so Back works even after
       // reloading a linked exchange. Pasted links have no return marker.
-      origin = { key: a.dataset.historyKey, top: window.scrollY, limit, view: session?.view };
+      origin = { key: a.dataset.historyKey, word: a.dataset.wordKey, top: window.scrollY,
+        offset: a.getBoundingClientRect().top, limit, view: session?.view };
       history.replaceState({ ...history.state, historyReturn: origin }, '');
     }
   });
@@ -171,14 +244,25 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     findRow(key)?.focus();
   });
 
-  function render(rows, updated) {
+  function regroup() {
+    zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    entries = dailyEntries(rows);
+    showEntries();
+  }
+  function checkZone() {
+    if (state && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone) regroup();
+  }
+  window.addEventListener('focus', checkZone);
+  document.addEventListener('visibilitychange', checkZone);
+
+  function render(updatedRows, updated) {
+    rows = updatedRows;
     state = updated;
     const { tutor, chat } = state.undatedQuestions ?? {};
     get('home-welcome').hidden = Boolean(rows.length || tutor || chat || state.saved.length ||
       state.threads.some(t => t.hasTurns) || Object.keys(state.reading.positions).length);
     get('history-title').hidden = get('home-history').hidden = !rows.length;
-    entries = rows;
-    showEntries();
+    regroup();
     if (sources?.tutor === tutor && sources?.chat === chat) return;
     sources = { tutor, chat };
     undated.hidden = !tutor && !chat;
@@ -199,8 +283,10 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
     limit = Math.max(limit, target.limit);
     expanded = target.key;
     showEntries();
-    window.scrollTo(0, target.top);
-    findRow(target.key)?.focus({ preventScroll: true });
+    const link = target.word && wordElement('a', target.word);
+    // Opening a passage can move its Read row above the word list.
+    window.scrollTo(0, link && target.top ? window.scrollY + link.getBoundingClientRect().top - target.offset : target.top);
+    (link || findRow(target.key))?.focus({ preventScroll: true });
     return true;
   }
   const exchangeKey = id => '#home/exchange/' + encodeURIComponent(id);

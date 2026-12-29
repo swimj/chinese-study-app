@@ -55,6 +55,7 @@ test('keeping a phrase or a selected photo saves the original without starting a
   await box.journal.act(actionSchema.parse(photo));
   const replay = await box.reopen().act(actionSchema.parse(photo));
   assert.equal(replay.saved.length, 2);
+  assert.deepEqual(Object.keys(replay.historyWords), ['saved:' + phrase.id]);
   assert.equal(replay.saved.at(-1)?.attachmentId, photo.attachmentId);
   assert.deepEqual(replay.saved.at(-1)?.focus, focus);
   assert.equal(replay.wordIntakes.length, 0);

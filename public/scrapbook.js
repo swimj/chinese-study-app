@@ -276,6 +276,7 @@ export function practiceOffer(view) {
 export function homeEntries(state, clusters) {
   const entries = [];
   const saved = new Map(state.saved.map(item => [item.id, item]));
+  const notes = new Map(state.annotationThreads.map(thread => [thread.id, thread]));
   function add(at, label, text, href, more = 0, details) {
     const time = Date.parse(at);
     if (Number.isFinite(time)) entries.push({ time, label, text, href, more, ...details });
@@ -285,11 +286,35 @@ export function homeEntries(state, clusters) {
       add(state.reading.bookmarkedAt[group.id], 'Read', group.title, '#read/source/' + encodeURIComponent(group.id));
     }
     for (const piece of group.scraps) {
+      const key = pieceKey(piece);
+      const lookup = state.historyWords?.[key];
+      if (piece.kind === 'note' && lookup) {
+        const thread = notes.get(piece.id);
+        const note = thread.messages.filter((m, i) => m.role === 'user' && thread.messages[i + 1]?.role !== 'assistant')
+          .map(m => m.text).join('\n');
+        add(thread.capturedAt, 'Saved', piece.quote, piece.href, 0, {
+          word: { key, ...lookup, note, action: 'Open passage', href: piece.href },
+        });
+      }
       if (pieceKinds[piece.kind] !== 'saved') continue;
       const item = saved.get(piece.id);
-      if (item.message) {
+      const href = savedPieceHref(item.id);
+      if (lookup && (item.message || item.practice)) {
+        const action = item.message ? 'Open message' : piece.href ? 'Open answer' : 'Open saved item';
+        add(item.savedAt, 'Saved', item.title, piece.href || href, 0, {
+          word: { key, ...lookup, action, href: piece.href || href, from: piece.from,
+            sentence: piece.context, note: piece.text },
+        });
+      } else if ((item.kind === 'Word' || lookup) && !item.attachmentId) {
+        const context = piece.context && piece.context !== item.detail ? piece.context : '';
+        const extra = !item.word || context || item.reference || piece.externalNotes;
+        add(item.savedAt, 'Saved', item.title, href, 0, {
+          word: { key, pinyin: piece.pinyin, meaning: piece.meaning, example: piece.example,
+            translation: piece.translation, context, href, action: extra ? 'Open saved item' : undefined },
+        });
+      } else if (item.message) {
         add(item.savedAt, 'Saved', item.title, piece.href, 0, { saveId: item.id, from: piece.from, sentence: piece.context, note: piece.text });
-      } else add(item.savedAt, 'Saved', item.title, savedPieceHref(item.id));
+      } else add(item.savedAt, 'Saved', item.title, href);
     }
   }
   for (const exchange of state.historyExchanges ?? []) {

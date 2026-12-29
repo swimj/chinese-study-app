@@ -62,7 +62,8 @@ above Stash. Practice and Read each get a row below it. On desktop
 The page scrolls through longer Stash flows.
 
 Open a History row to see a short preview in place. Follow its link when
-there’s more to see. A word can stand on its own. A question opens in
+there’s more to see. The day’s saved words share one expandable row with
+links back to their sources. A question opens in
 Stash’s place on desktop. **Done** restores Stash. **Earlier entries**
 reveals more in place. Returning keeps the open list and draft.
 [How History groups entries](design/home.md#history)
@@ -322,8 +323,6 @@ North-star sketches are tagged exists, cheap, or far.
   help choose them?
 - **Phones.** Can someone reach yesterday’s question sooner while still
   spotting Practice? Try touch navigation separately.
-- **History.** How much detail belongs in a day? Try one expandable entry
-  for words saved across the day. Keep individual source links available.
 - **[Later](#later) · Root chat.** How would it open for a new learner
   and for a returning one? When would the tutor suggest a project?
 - **[Later](#later) · A project's first episode.** What would the frame,
