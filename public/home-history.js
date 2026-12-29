@@ -369,9 +369,15 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     const focus = updating && active.closest('.history-preview') && locationInRow(active);
     // Anchor a visible control or save across a refresh, including a Read
     // row moving to today after the learner followed its passage link.
-    const anchor = updating && (focus && active.getBoundingClientRect().bottom > 0 ? active :
+    let anchor = updating && (focus && active.getBoundingClientRect().bottom > 0 ? active :
       previous.getBoundingClientRect().bottom > 0 ? previous :
       [...list.querySelectorAll('[data-save-key]')].find(el => el.getBoundingClientRect().bottom > 0));
+    // A refreshed definition can gain or lose a line. Hold the visible
+    // word still, even when the link below that definition has focus.
+    if (open?.words && anchor === active) {
+      const word = active.closest('[data-save-key]');
+      if (word && word.getBoundingClientRect().top >= 0) anchor = word;
+    }
     const top = anchor && anchor.getBoundingClientRect().top;
     const place = anchor && locationInRow(anchor);
     const excerpt = list.querySelector('[data-reading-preview]');
