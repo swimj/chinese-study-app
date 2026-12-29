@@ -40,7 +40,10 @@ for (const surface of ['tutor', 'chat']) {
   test(surface + ' grows, keeps IME Enter local and resets on send', async ({ page }, info) => {
     await page.goto(surface === 'chat' ? '/#chat' : '/');
     await expect(page.locator('#thread-picker')).toBeEnabled();
-    if (surface === 'tutor') await page.locator('#tutor-toggle').click();
+    if (surface === 'tutor') {
+      await page.locator('#stash-question').click();
+      await page.locator('#tutor-toggle').click();
+    }
     const field = page.locator('#' + surface + '-draft');
     const { compact } = await growsAndScrolls(field);
 
@@ -82,10 +85,11 @@ test('restores a wrapped draft on reveal, resize and a non-bubbling input event'
   await page.goto('/');
   await page.addStyleTag({ content: 'textarea { field-sizing: fixed !important; }' });
   const field = page.locator('#tutor-draft');
+  await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
   const { compact, capped } = await growsAndScrolls(field);
   await field.fill(long);
-  await page.locator('#tutor-toggle').click();
+  await page.locator('#tutor-back').click();
   await page.reload();
   await page.addStyleTag({ content: 'textarea { field-sizing: fixed !important; }' });
   await page.locator('#tutor-toggle').click();

@@ -106,13 +106,8 @@ export function createReading({
   let pasteUrl;
   let extractingPdf = false;
 
-  const back = node('a', undefined, 'reader-home');
-  const fromLibrary = /^#read\/library(\/|$)/.test(location.hash);
-  const backLabel = node('span', fromLibrary ? 'Library' : 'Home');
-  const arrow = node('span', '←');
-  arrow.setAttribute('aria-hidden', 'true');
-  back.append(arrow, backLabel);
-  back.href = fromLibrary ? '#library' : '#home';
+  const library = withIcon(node('a', 'Library', 'reader-library'), 'read');
+  library.href = '#library';
   const title = node('h1');
   title.lang = 'zh';
   title.tabIndex = -1;
@@ -280,7 +275,7 @@ export function createReading({
       source: importedDocument(documentView) ? documentView.id : sourceFor(documentView),
     });
   }), 'talk');
-  chat.title = 'Chat about this reading in Talk';
+  chat.title = 'Chat about this reading';
   const resume = withIcon(button('Go to bookmark', () => {
     focusPassage(state.reading.positions[documentView.id]);
   }), 'resume');
@@ -318,7 +313,9 @@ export function createReading({
     progress.hidden = !ready;
   }
   showReadingTools(false);
-  returnControl.append(back, roomActions, progress);
+  const libraryLink = node('div', undefined, 'reader-index');
+  libraryLink.append(library, progress);
+  returnControl.append(libraryLink, roomActions);
   host.replaceChildren(returnControl, scroller);
   function updateProgress() {
     if (!active) return;
@@ -396,13 +393,11 @@ export function createReading({
     prose.scrollIntoView({ block: 'start' });
   }
 
-  async function enter(reference, fromLibrary) {
+  async function enter(reference) {
     documentRequest?.abort();
     active = true;
     passageHash = undefined;
     scrollIntent = 0;
-    backLabel.textContent = fromLibrary ? 'Library' : 'Home';
-    back.href = fromLibrary ? '#library' : '#home';
     const source = lookup(state, reference);
     scroller.hidden = !source;
     bookmarkStatus.textContent = '';

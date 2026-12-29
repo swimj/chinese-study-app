@@ -43,7 +43,7 @@ test('a question remains reachable after its preview fades, with no permanent ba
   const field = page.locator('#word-text');
   const preview = page.locator('#tutor-preview');
   const tab = page.locator('#tutor-toggle');
-  await expect(tab).toHaveAccessibleName('Open tutor');
+  await expect(tab).toBeHidden();
   await page.clock.install();
   await field.fill('A fragment of an old song');
   await field.press('Enter');
@@ -54,31 +54,34 @@ test('a question remains reachable after its preview fades, with no permanent ba
   await tab.press('Enter');
   await expect(page.locator('#tutor-draft')).toHaveAttribute('placeholder', /A fragment of an old song/);
   await page.locator('#tutor-back').click();
-  await expect(tab).toHaveAccessibleName('Open tutor');
+  await expect(tab).toHaveAccessibleName('Tutor has a question');
   await tab.click();
   await page.locator('#tutor-questions').click();
   await expect(page.locator('.selected-exchange')).toContainText('particular expression');
 });
 
-test('opening and closing Tutor leaves the room entrances in place', async ({ page, fixtureURL, isMobile }) => {
+test('an exchange uses the Stash column and leaves History in place', async ({ page, fixtureURL, isMobile }) => {
   test.skip(isMobile, 'The phone opens Tutor full screen.');
   await home(page, fixtureURL);
+  await page.locator('#stash-question').click();
+  await page.addStyleTag({ content: ':root { font-size: 125% }' });
   for (const width of [1440, 1024, 790]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.addStyleTag({ content: ':root { font-size: 125% }' });
-    const boxes = () => page.locator('.home-room').evaluateAll(rooms => rooms.map(room => room.getBoundingClientRect().toJSON()));
-    const closed = await boxes();
+    const history = page.locator('#history-title');
+    const closed = await history.boundingBox();
+    const stash = await page.locator('.capture').boundingBox();
     await page.locator('#tutor-toggle').click();
-    await expect(page.locator('#tutor-body')).toBeVisible();
-    expect(await boxes()).toEqual(closed);
+    await expect(page.locator('.capture')).toBeHidden();
     const tutor = await page.locator('#tutor').boundingBox();
-    expect(Math.max(...closed.map(box => box.right))).toBeLessThanOrEqual(tutor.x);
+    expect(tutor.width).toBeCloseTo(stash.width, 0);
+    expect(tutor.x + tutor.width).toBeLessThan(closed.x);
+    expect(await history.boundingBox()).toEqual(closed);
     await page.locator('#tutor-back').click();
-    expect(await boxes()).toEqual(closed);
+    expect(await history.boundingBox()).toEqual(closed);
   }
 });
 
-test('the same sentence stays beside the tutor while asking about it', async ({ page, fixtureURL, isMobile }, info) => {
+test('a resizable question leaves the reading centred and uncovered', async ({ page, fixtureURL, isMobile }, info) => {
   test.skip(isMobile, 'The phone opens Tutor full screen.');
   await page.setViewportSize({ width: 1220, height: 860 });
   await page.goto(fixtureURL + '/#read/library/after-the-show');
@@ -91,7 +94,30 @@ test('the same sentence stays beside the tutor while asking about it', async ({ 
   await field.press('Enter');
   await expect(page.locator('#tutor-history .message').last()).toContainText('sànchǎng');
   expect(await opening.boundingBox()).toEqual(closed);
-  await page.screenshot({ path: info.outputPath('reader-reserved.png') });
+  const panel = page.locator('#tutor');
+  const passage = page.locator('.reader-scroll:visible');
+  const check = async () => {
+    const box = await passage.boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual((await panel.boundingBox()).y + 1);
+    expect(await opening.boundingBox()).toEqual(closed);
+  };
+  await check();
+  const before = await panel.boundingBox();
+  const grip = await panel.locator('.quick-resize').boundingBox();
+  await page.mouse.move(grip.x + 5, grip.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(grip.x - 50, grip.y - 50);
+  await page.mouse.up();
+  expect((await panel.boundingBox()).height).toBeGreaterThan(before.height);
+  await check();
+  await panel.locator('.quick-reset').click();
+  await expect.poll(() => panel.boundingBox()).toEqual(before);
+  await page.screenshot({ path: info.outputPath('reader-question.png') });
+  await field.fill('And after a play?');
+  await field.press('Escape');
+  await page.locator('#tutor-toggle').click();
+  await expect(field).toHaveValue('And after a play?');
+  await check();
 });
 
 test('a direct question about tone can be picked up from the seal', async ({ page, fixtureURL }) => {
@@ -106,5 +132,5 @@ test('a direct question about tone can be picked up from the seal', async ({ pag
   await expect(page.locator('#tutor-context')).toBeHidden();
   await expect(page.locator('.selected-exchange')).toContainText('praise or a dig');
   await page.locator('#tutor-back').click();
-  await expect(page.locator('#tutor-toggle')).toHaveAccessibleName('Open tutor');
+  await expect(page.locator('#tutor-toggle')).toBeHidden();
 });

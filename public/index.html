@@ -22,9 +22,6 @@
         <a class="brand" href="#home" aria-label="Mandarin journal home"
           ><span class="seal" lang="zh" aria-hidden="true">记</span>Mandarin journal</a
         >
-        <nav aria-label="Journal">
-          <a href="#home/words" id="tutor-attention" hidden>Tutor has a question</a>
-        </nav>
       </header>
       <div id="notice" class="notice" role="alert" hidden>
         <span id="error-message"></span><button id="retry">Retry</button>
@@ -35,102 +32,103 @@
           <section data-page="home" hidden class="home" aria-labelledby="wall-title">
             <header class="home-header">
               <h1 id="wall-title">Mandarin <i>journal</i></h1>
-            </header>
-            <div class="home-grid">
-              <p id="home-welcome" hidden>What’s come up in your Chinese lately?</p>
               <span class="home-stamp" aria-hidden="true" lang="zh">加油</span>
-              <section class="capture" aria-labelledby="word-heading">
-                <h2 id="word-heading" tabindex="-1">Stash anything</h2>
-                <div class="capture-body">
-                  <div id="stash-receipt" role="status"></div>
-                  <p id="word-refresh-error" class="sub" hidden></p>
-                  <form id="word-form">
-                    <div id="stash-choices">
-                      <button type="button" id="stash-photo" data-icon="image">Photo or screenshot</button>
-                      <button type="button" id="stash-word" data-icon="bookmark">A word</button>
-                      <button type="button" id="stash-phrase" data-icon="quote">A phrase or line</button>
-                      <button type="button" id="stash-question" data-icon="question">Ask a question</button>
-                      <button type="button" id="stash-anything" data-icon="practice">Actually anything</button>
-                    </div>
-                    <div id="stash-navigation" hidden>
-                      <button type="button" id="stash-back">← Back</button>
-                      <strong id="stash-kind"></strong>
-                      <button type="button" id="stash-free">Actually anything</button>
-                    </div>
-                    <div id="capture-preview" class="capture-preview" hidden>
-                      <div id="photo-focus"><img id="capture-image" alt="Attached screenshot"></div>
-                      <button type="button" id="capture-remove">Remove screenshot</button>
-                    </div>
-                    <textarea id="word-text" aria-label="A word, a link, or a sentence" maxlength="2048"
-                      rows="1" hidden placeholder="A word, a link, a sentence…"></textarea>
-                    <small id="stash-word-hint" hidden>Use Chinese characters, or switch to Actually anything.</small>
-                    <label id="capture-context-label" for="word-context" hidden>Context</label>
-                    <textarea id="word-context" aria-labelledby="word-heading" aria-describedby="word-back"
-                      maxlength="2000" rows="1" placeholder="Optional" hidden></textarea>
-                    <p id="capture-image-status" class="capture-image-status" role="status"></p>
-                    <input type="file" id="capture-file" accept="image/*" hidden>
-                    <div class="capture-actions" hidden>
-                      <button type="button" id="word-back" hidden></button>
-                      <button type="button" id="stash-context" hidden>+ Context</button>
-                      <button type="button" id="capture-attach" data-icon="image" aria-label="Attach screenshot" title="Attach screenshot"></button>
-                      <button type="button" id="stash-keep" data-mutation hidden>Just keep it</button>
-                      <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
-                      <button type="submit" id="capture-submit" class="capture-action" data-mutation hidden><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
-                    </div>
-                    <div id="stash-guide" hidden>
-                      <div id="stash-actions"></div>
-                      <div id="stash-aside" aria-live="polite" hidden>
-                        <span class="tutor-seal" aria-hidden="true" lang="zh">师</span>
-                        <span class="stash-dash" aria-hidden="true"></span>
-                        <button id="stash-suggestion" type="button" hidden></button>
+            </header>
+            <p id="home-welcome" hidden>What’s come up in your Chinese lately?</p>
+            <div class="home-grid">
+              <div class="home-work">
+                <div id="home-focus"></div>
+                <section class="capture" aria-labelledby="word-heading">
+                  <div id="stash-heading">
+                    <h2 id="word-heading" tabindex="-1">Stash anything</h2>
+                  </div>
+                  <div class="capture-body">
+                    <div id="stash-receipt" role="status"></div>
+                    <p id="word-refresh-error" class="sub" hidden></p>
+                    <form id="word-form">
+                      <div id="stash-choices">
+                        <button type="button" id="stash-photo" data-icon="image">Photo or screenshot</button>
+                        <button type="button" id="stash-word" data-icon="bookmark">A word</button>
+                        <button type="button" id="stash-phrase" data-icon="quote">A phrase or line</button>
+                        <button type="button" id="stash-question" data-icon="question">Ask a question</button>
+                        <button type="button" id="stash-anything" data-icon="practice">Actually anything</button>
                       </div>
-                      <div id="stash-follow" hidden>
-                        <label for="stash-response" id="stash-prompt"></label>
-                        <textarea id="stash-response" rows="1" maxlength="2000"></textarea>
-                        <button type="submit" id="stash-confirm" class="capture-action" data-mutation>Send</button>
+                      <div id="stash-navigation" hidden>
+                        <button type="button" id="stash-back">← Back</button>
+                        <strong id="stash-kind"></strong>
+                        <button type="button" id="stash-free">Actually anything</button>
                       </div>
-                    </div>
-                  </form>
-                </div>
-              </section>
-              <a class="home-room home-room--practice home-room-link" id="wall-practice" href="#practice">
-                <span class="home-room-name">Practice</span>
-                <strong class="offer" aria-live="polite"></strong>
-                <span class="offer-detail"></span>
-              </a>
-              <article class="home-room home-room--read">
-                <a id="wall-read" class="home-room-link" href="#read">
-                  <span class="home-room-name">Read</span>
-                  <span class="reading-excerpt">
-                    <strong class="offer"></strong>
-                    <span class="offer-detail" lang="zh"></span>
-                  </span>
-                  <span class="reading-place">
-                    <span class="home-reading-progress" role="progressbar" aria-label="Reading progress" hidden>
-                      <span class="home-reading-fill"><span class="home-reading-recent" hidden></span></span>
-                    </span>
-                    <span id="percent-read" aria-hidden="true"></span>
-                  </span>
-                  <span id="continue-reading" hidden>Continue reading <span aria-hidden="true">→</span></span>
+                      <div id="capture-preview" class="capture-preview" hidden>
+                        <div id="photo-focus"><img id="capture-image" alt="Attached screenshot"></div>
+                        <button type="button" id="capture-remove">Remove screenshot</button>
+                      </div>
+                      <textarea id="word-text" aria-label="A word, a link, or a sentence" maxlength="2048"
+                        rows="1" hidden placeholder="A word, a link, a sentence…"></textarea>
+                      <small id="stash-word-hint" hidden>Use Chinese characters, or switch to Actually anything.</small>
+                      <label id="capture-context-label" for="word-context" hidden>Context</label>
+                      <textarea id="word-context" aria-labelledby="word-heading" aria-describedby="word-back"
+                        maxlength="2000" rows="1" placeholder="Optional" hidden></textarea>
+                      <p id="capture-image-status" class="capture-image-status" role="status"></p>
+                      <input type="file" id="capture-file" accept="image/*" hidden>
+                      <div class="capture-actions" hidden>
+                        <button type="button" id="word-back" hidden></button>
+                        <button type="button" id="stash-context" hidden>+ Context</button>
+                        <button type="button" id="capture-attach" data-icon="image" aria-label="Attach screenshot" title="Attach screenshot"></button>
+                        <button type="button" id="stash-keep" data-mutation hidden>Just keep it</button>
+                        <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
+                        <button type="submit" id="capture-submit" class="capture-action" data-mutation hidden><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
+                      </div>
+                      <div id="stash-guide" hidden>
+                        <div id="stash-actions"></div>
+                        <div id="stash-aside" aria-live="polite" hidden>
+                          <span class="tutor-seal" aria-hidden="true" lang="zh">师</span>
+                          <span class="stash-dash" aria-hidden="true"></span>
+                          <button id="stash-suggestion" type="button" hidden></button>
+                        </div>
+                        <div id="stash-follow" hidden>
+                          <label for="stash-response" id="stash-prompt"></label>
+                          <textarea id="stash-response" rows="1" maxlength="2000"></textarea>
+                          <button type="submit" id="stash-confirm" class="capture-action" data-mutation>Send</button>
+                        </div>
+                      </div>
+                    </form>
+                  </div>
+                </section>
+                <div id="home-reply"></div>
+                <a class="home-room home-room--practice home-room-link" id="wall-practice" href="#practice">
+                  <span class="home-room-name">Practice</span>
+                  <strong class="offer" aria-live="polite"></strong>
+                  <span class="offer-detail"></span>
                 </a>
-                <a class="home-room-action" href="#library">Library <span aria-hidden="true">→</span></a>
-              </article>
-              <div class="history-heading">
-                <h2 id="history-title" hidden>History</h2>
-                <nav aria-label="Browse">
-                  <a href="#scrapbook">Scrapbook <span aria-hidden="true">→</span></a>
-                  <a id="wall-talk" href="#chat">Talk <span aria-hidden="true">→</span></a>
-                </nav>
+                <article class="home-room home-room--read">
+                  <a id="wall-read" class="home-room-link" href="#read">
+                    <span class="home-room-name">Read</span>
+                    <span class="reading-excerpt">
+                      <strong class="offer"></strong>
+                      <span class="offer-detail" lang="zh"></span>
+                    </span>
+                    <span class="reading-place">
+                      <span class="home-reading-progress" role="progressbar" aria-label="Reading progress" hidden>
+                        <span class="home-reading-fill"><span class="home-reading-recent" hidden></span></span>
+                      </span>
+                      <span id="percent-read" aria-hidden="true"></span>
+                    </span>
+                    <span id="continue-reading" hidden>Continue reading <span aria-hidden="true">→</span></span>
+                  </a>
+                  <a class="home-room-action" href="#library">Library <span aria-hidden="true">→</span></a>
+                </article>
               </div>
-              <section id="home-history" hidden aria-labelledby="history-title">
-                <div id="history-entries"></div>
-                <button type="button" id="history-earlier" hidden>Earlier entries ↓</button>
-              </section>
-              <p id="history-undated" hidden></p>
+              <div class="home-record">
+                <h2 id="history-title" hidden>History</h2>
+                <section id="home-history" hidden aria-labelledby="history-title">
+                  <div id="history-entries"></div>
+                  <button type="button" id="history-earlier" hidden>Earlier entries ↓</button>
+                </section>
+                <p id="history-undated" hidden></p>
+              </div>
             </div>
           </section>
           <section data-page="library" hidden class="page study-page library" aria-labelledby="library-title">
-            <a class="room-home" href="#home">← Home</a>
             <div class="library-index">
               <header>
                 <h1 id="library-title">Library</h1>
@@ -142,8 +140,7 @@
           </section>
           <section data-page="read" hidden class="page article"></section>
           <section data-page="chat" hidden class="page study-page">
-            <a class="room-home" href="#home">← Home</a>
-            <h1>Talk</h1>
+            <h1>Conversation</h1>
             <div class="conversation-sheet">
               <div class="thread-tools">
                 <label for="thread-picker">Topic</label>
@@ -169,7 +166,6 @@
             </div>
           </section>
           <section data-page="practice" hidden class="page study-page">
-            <a class="room-home" href="#home">← Home</a>
             <h1>Practice</h1>
             <div id="attempt-detail" class="practice-paper" hidden></div>
             <div id="active-practice">
@@ -189,8 +185,7 @@
             </div>
           </section>
           <section data-page="scrapbook" hidden class="page study-page scrapbook" id="scrapbook">
-            <a class="room-home" href="#home">← Home</a>
-            <h1>Scrapbook</h1>
+            <h1>Saved items</h1>
             <div id="saved-items" class="scrap-list"></div>
             <details id="board-archive" class="board-archive" hidden>
               <summary>Archived items</summary>
@@ -206,31 +201,11 @@
             </details>
           </section>
         </main>
-        <script>
-          // Select the shell before the module graph arrives. Keep every other room out of the first paint.
-          {
-            const name = /^#read\/import\/?$/.test(location.hash) ? 'home' : location.hash.slice(1).split('/')[0];
-            const page = name === 'saved' ? 'scrapbook' : name;
-            const rooms = Array.from(document.querySelectorAll('[data-page]'));
-            const room = rooms.find(section => section.dataset.page === page) || rooms[0];
-            document.body.dataset.view = room.dataset.page;
-            room.hidden = false;
-
-            // A restored panel affects room width. Leave draft controls to their owners.
-            let ui;
-            try { ui = JSON.parse(sessionStorage.getItem(document.body.dataset.uiKey)); }
-            catch { /* Storage may be unavailable. */ }
-            if (ui?.tutorOpen) document.getElementById('layout').classList.add('with-tutor');
-            // A restored draft determines the position of every offer below it.
-            if (ui?.stashHome === false) document.querySelector('.home-grid').style.visibility = 'hidden';
-            if (ui?.chatDrafts && Object.keys(ui.chatDrafts).length) document.body.classList.add('has-chat-drafts');
-          }
-        </script>
         <aside id="tutor" aria-label="Tutor">
           <header class="chat-window-head">
-            <h2><span class="tutor-seal" lang="zh" aria-hidden="true">师</span> Tutor</h2>
+            <h2><span class="tutor-seal" lang="zh" aria-hidden="true">师</span> Question</h2>
             <button id="tutor-questions" type="button" hidden></button>
-            <button id="tutor-back" class="window-close" type="button" aria-label="Minimize tutor"><span class="back-label">← Back</span></button>
+            <button id="tutor-back" class="window-close" type="button" aria-label="Minimize tutor"><span class="back-label">← Back</span><span class="done-label">Done ✓</span></button>
           </header>
           <div class="tutor-fold"><div id="tutor-body" inert aria-hidden="true">
           <div id="tutor-messages" class="thread">
@@ -260,7 +235,11 @@
           </div></div>
         </aside>
       </div>
-      <nav id="chat-rail" aria-label="Chats">
+      <nav id="chat-rail" aria-label="Home and chats">
+        <a id="rail-home" href="#home" aria-label="Home">
+          <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg>
+          <span>Home</span>
+        </a>
         <button id="new-quick-chat" class="rail-button" type="button" disabled><span aria-hidden="true">＋</span> <b id="new-quick-label">New chat</b></button>
         <div id="quick-overflow" hidden>
           <button id="quick-overflow-toggle" class="rail-button" type="button" aria-controls="quick-overflow-list" aria-expanded="false"></button>
@@ -271,9 +250,33 @@
           <button id="tutor-preview" type="button" aria-controls="tutor-body" hidden><span></span></button>
         </div>
         <button id="tutor-toggle" class="rail-button" type="button" aria-controls="tutor-body" aria-expanded="false" aria-label="Open tutor" title="Open tutor">
-          <span class="tutor-seal" lang="zh" aria-hidden="true">师</span><span id="tutor-toggle-label">Tutor</span>
+          <span class="tutor-seal" lang="zh" aria-hidden="true">师</span><span id="tutor-toggle-label">Ask</span>
         </button>
       </nav>
+      <script>
+        // Select the shell before the module graph arrives. Keep every other room out of the first paint.
+        {
+          const name = /^#read\/import\/?$/.test(location.hash) ? 'home' : location.hash.slice(1).split('/')[0];
+          const page = name === 'saved' ? 'scrapbook' : name;
+          const rooms = Array.from(document.querySelectorAll('[data-page]'));
+          const room = rooms.find(section => section.dataset.page === page) || rooms[0];
+          document.body.dataset.view = room.dataset.page;
+          room.hidden = false;
+
+          // Restore the question in place before drawing Stash. Leave draft controls to their owners.
+          let ui;
+          try { ui = JSON.parse(sessionStorage.getItem(document.body.dataset.uiKey)); }
+          catch { /* Storage may be unavailable. */ }
+          if (room.dataset.page === 'home' && matchMedia('(min-width: 761px)').matches) {
+            document.getElementById('home-focus').append(document.getElementById('tutor'));
+            document.getElementById('stash-heading').append(document.getElementById('tutor-toggle'));
+          }
+          if (ui?.tutorOpen) document.getElementById('layout').classList.add('with-tutor');
+          // A restored draft determines the position of every offer below it.
+          if (ui?.stashHome === false && !ui.tutorOpen) document.querySelector('.home-grid').style.visibility = 'hidden';
+          if (ui?.chatDrafts && Object.keys(ui.chatDrafts).length) document.body.classList.add('has-chat-drafts');
+        }
+      </script>
       <footer id="demo-footer" hidden>
         <span class="runtime" role="status">Demo tutor</span>
       </footer>
@@ -297,7 +300,7 @@
       <p id="board-action-description"></p>
       <div class="board-buttons">
         <button id="board-archive-action" type="button" data-mutation>Archive</button>
-        <button id="board-delete-action" type="button" data-mutation>Delete from scrapbook</button>
+        <button id="board-delete-action" type="button" data-mutation>Delete from saved items</button>
         <button id="board-cancel-action" type="button" autofocus>Cancel</button>
       </div>
     </dialog>

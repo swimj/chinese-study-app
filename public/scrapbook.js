@@ -117,7 +117,7 @@ export function buildScrapbook(state) {
       const home = chat && threadCluster(source.threadId);
       const speaker = { learner: 'You', partner: 'Partner', tutor: 'Tutor' }[author];
       (home || loose()).scraps.push({ kind: 'saved', id: item.id, title: item.title,
-        from: chat ? speaker + ' in Talk' : author === 'learner' ? 'You in Tutor' : 'Tutor reply', context: sentence, text: item.detail,
+        from: chat ? speaker + ' in chat' : author === 'learner' ? 'You in Tutor' : 'Tutor reply', context: sentence, text: item.detail,
         href: (chat ? '#chat/line/' : '#home/exchange/') + encodeURIComponent(source.messageId) });
       continue;
     }
@@ -307,7 +307,7 @@ function pieceKey(piece) {
 
 export function createScrapbook({ host, list, node, link, openThread, submit }) {
   const archive = document.getElementById('board-archive');
-  const home = host.querySelector('.room-home');
+  const home = document.getElementById('rail-home');
   function piece(key) {
     return list.querySelector('[data-piece="' + CSS.escape(key) + '"] .scrap');
   }
@@ -347,8 +347,8 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
       let description = 'Archive this group to restore it later, or delete its scrapbook entry permanently. The source and learning history stay in the journal.';
       if (scrap) {
         description = pieceKinds[scrap.kind] === 'annotation'
-          ? 'Delete this note from the scrapbook and its margin.'
-          : 'Delete this piece from the scrapbook.';
+          ? 'Delete this note from your saved items and its margin.'
+          : 'Delete this piece from your saved items.';
         description += scrap.kind === 'word' ? ' The journal keeps the word and its practice history.' : ' Its learning history stays in the journal.';
       }
       document.getElementById('board-action-description').textContent = description;
@@ -399,7 +399,7 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
         retryControl('Retry word intake', { type: 'retryWord', intakeId }, scrap));
     }
     if (status === 'ready') {
-      if (!words.length) entry.append(node('span', 'Saved word is no longer in the scrapbook.', 'external-intake-status'));
+      if (!words.length) entry.append(node('span', 'Word is no longer in your saved items.', 'external-intake-status'));
       for (const word of words) {
         const destination = link(word.title, savedPieceHref(word.id), 'external-intake-status');
         destination.lang = 'zh';
@@ -429,7 +429,7 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
         choices.append(entry);
       }
       if (triage.material) choices.append(node('li', 'Practice material'));
-      if (!choices.childElementCount) choices.append(node('li', 'Scrapbook note'));
+      if (!choices.childElementCount) choices.append(node('li', 'Saved note'));
       details.append(choices);
       if (triage.reason) details.append(node('p', triage.reason));
     }

@@ -18,7 +18,7 @@ async function attach(page, form, file) {
   expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 }
 
-test('an existing quick chat keeps an image through a conflicting turn, reload and Open in Talk', async ({ page, fixtureURL, request }, info) => {
+test('an existing quick chat keeps an image through a conflicting turn, reload and Open conversation', async ({ page, fixtureURL, request }, info) => {
   const file = await open(page, fixtureURL);
   const state = async () => (await request.get(fixtureURL + '/api/state')).json();
   const before = await state();
@@ -55,7 +55,7 @@ test('an existing quick chat keeps an image through a conflicting turn, reload a
   const href = '/api/attachments/' + sent.attachmentId;
   await page.reload();
   await expect(log.locator('.message-attachment')).toHaveAttribute('href', href);
-  await panel.getByRole('link', { name: 'Open in Talk' }).click();
+  await panel.getByRole('link', { name: 'Open conversation' }).click();
   await expect(page.locator('#chat-history .message-attachment')).toHaveAttribute('href', href);
   await attach(page, page.locator('#chat-form'), file);
   await page.locator('#chat-draft').press('Enter');
@@ -89,6 +89,7 @@ test('an image-only quick draft stays in its window and the sent picture survive
 
 test('Tutor keeps a pasted image and note across upload failure and lost receipt', async ({ page, fixtureURL }, info) => {
   const file = await open(page, fixtureURL);
+  await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
   const field = page.locator('#tutor-draft');
   const form = page.locator('#tutor-form');

@@ -60,9 +60,9 @@ test('reading a preview leaves later questions under Journal, including the save
   const indoors = await send(page, 'Does it work indoors?');
   expect(indoors).toMatchObject(home);
   expect(indoors.sourceLabel).toBeUndefined();
-  if (isMobile) await back(page);
+  await back(page);
   for (const word of ['报备', '鸟食', '分心', '挪', '散场']) await capture(page, 'How do I use ' + word + '?');
-  if (isMobile) await open(page);
+  await open(page);
   const action = await send(page, 'Can a meeting 散场?');
   expect(action).toMatchObject(home);
   expect(action.sourceLabel).toBeUndefined();
@@ -160,9 +160,10 @@ for (const draft of ['empty', 'text', 'image']) {
     }
     await page.goto(fixtureURL + '/#home');
     await expect(page.locator('#stash-question')).toBeVisible();
+    if (draft === 'empty') await page.locator('#stash-question').click();
     await checkDraft();
     await back(page);
-    await page.locator('#stash-question').click();
+    if (draft !== 'empty') await page.locator('#stash-question').click();
     if (draft === 'empty') {
       await capture(page, question);
       await page.locator('#tutor-preview').click();
@@ -182,13 +183,16 @@ test('expiry leaves the waiting Home question available for automatic reply', as
   await capture(page, 'A fragment of an old song');
   await open(page);
   await expect(field(page)).toHaveAccessibleName(/Reply about A fragment/);
+  // Leave the focused clarification and use the earlier answer.
+  await back(page);
+  await open(page);
   await follow(page).last().click();
   await expect(about(page)).toHaveText('About ' + question);
   await back(page);
-  await page.locator('#wall-talk').click();
+  await page.evaluate(() => { location.hash = 'chat'; });
   await expect(page.locator('#chat-draft')).toBeVisible();
   await page.goto(fixtureURL + '/#home');
-  await expect(page.locator('#wall-talk')).toBeVisible();
+  await expect(page.locator('#wall-read')).toBeVisible();
   await open(page);
   await expect(about(page)).toBeHidden();
   await expect(field(page)).toHaveAccessibleName(/Reply about A fragment/);
@@ -301,6 +305,9 @@ test('rejection respects a newer Reply to a waiting question', async ({ page, fi
   await back(page);
   await page.locator('#stash-free').click();
   await capture(page, 'A fragment of an old song');
+  await open(page);
+  // Leave the focused clarification and use the earlier answer.
+  await back(page);
   await open(page);
   await follow(page).last().click();
   const { release } = await holdTutor(page);

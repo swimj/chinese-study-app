@@ -96,9 +96,11 @@ a second thought is a particularly good test of whether the first is done.
 
 A receipt answers “Did the journal get it?” A [preview](../public/tutor-previews.js)
 shows what the tutor had to say without taking focus from the next draft.
-Opening it highlights the exchange. [Follow up](tutor-about.md) attaches
+On desktop the preview sits below Stash. Opening it puts the exchange in
+Stash’s place until **Done**. On a phone the exchange fills the screen. [Follow up](tutor-about.md) attaches
 that subject to a message.
 
 A clarification can remain useful for months without being news every day.
-Opening Tutor clears the attention cue. Unanswered questions stay reachable
-there after their previews fade.
+**View question** stays available beside Stash on desktop after the
+preview fades. Inside the conversation use **View question** or **Next
+question** to return to unanswered clarifications.

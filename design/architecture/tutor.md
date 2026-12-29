@@ -4,7 +4,7 @@ The same sentence can become a Talk turn, a question for the journal tutor, or m
 
 ## Home, Talk and the tutor
 
-**New chat** opens a Talk thread in the bottom bar. **Tutor** opens the journal-wide tutor conversation. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../src/journal.ts)
+**New chat** opens a Talk thread in the bottom bar. Desktop Home opens an exchange in Stash’s place. The **Ask** window in other rooms uses the same tutor conversation and draft. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../src/journal.ts)
 
 ```mermaid
 flowchart TD
@@ -13,7 +13,7 @@ flowchart TD
     T -->|reflect on new turns| O["src/journal.ts · reflect<br/>observation in journal.body.tutor"]
 ```
 
-A quick thread has a `quickChatAt` timestamp. Its first message gives it a title. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open in Talk** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window keeps conversations with learner messages in Talk. Empty threads are removed. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../src/journal.ts)
+A quick thread has a `quickChatAt` timestamp. The first message titles a new general chat. **Chat about this** uses the reading’s title and source instead. It opens a new quick thread or uses `selectThread` with `quick: true` to return an existing reading conversation to the bar without changing the selected Talk thread. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open conversation** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window keeps conversations with learner messages in Talk. Empty threads are removed. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../src/journal.ts)
 
 ```mermaid
 flowchart TD
@@ -28,7 +28,7 @@ flowchart TD
 
 ### Images in a conversation
 
-Quick chat, Talk and Tutor accept one image per turn, with or without typed text. The [composers](../../public/chat-images.js) share [image preparation](../../public/images.js) with Home. Selecting or pasting a file keeps the preview in memory until Send. After upload, the tab can replay the pending action with its original ID and attachment ID. The turn stores the attachment ID beside the learner’s exact text. A picture alone leaves that text empty and supplies no language for a notice. The first such message titles a quick chat “Shared image”.
+Quick chat, Talk and Tutor accept one image per turn, with or without typed text. The [composers](../../public/chat-images.js) share [image preparation](../../public/images.js) with Home. Selecting or pasting a file keeps the preview in memory until Send. After upload, the tab can replay the pending action with its original ID and attachment ID. The turn stores the attachment ID beside the learner’s exact text. A picture alone leaves that text empty and supplies no language for a notice. The first such message titles a general quick chat “Shared image”.
 
 Only the answering call receives the pixels. The [conversation partner](../../src/tutor/tutor.ts) can see the latest earlier image among its last 12 turns in this thread. The [Tutor](../../src/tutor/situations/ask.ts) uses the last 8 Tutor turns, matching the selected reference when present. Both receive at most one earlier image plus the new one. A picture answering a capture question goes directly to the Tutor with that question and its original capture, which takes the earlier image slot. A picture in a word clarification opens a discussion of the word and leaves the intake choice open. A picture alone authorizes no save or practice request.
 
@@ -42,7 +42,7 @@ Free input hands a bare web URL to the reading importer. The later `importReadin
 
 Home captures are classified and answered without a recent Tutor message window. A clarification reply carries the original submission and its clarification question. The exchange appears in Tutor and counts toward the last eight turns supplied on an ordinary Tutor ask.
 
-The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview highlights that exchange even if another answer has arrived. [Follow up](../tutor-about.md) attaches it to the next message. An outstanding clarification retains its reply target after the new-question cue clears.
+The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview highlights that exchange even if another answer has arrived. The [exchange projection](../../src/tutor/exchanges.ts) returns `tutorParents` alongside History to identify learner turns that share an opening message. The browser uses this map to focus a question without changing the underlying conversation. [Follow up](../tutor-about.md) attaches it to the next message. An outstanding clarification retains its reply target after the new-question cue clears.
 
 Talk, quick chats and ordinary Tutor questions can stream provisional text. `src/server/application.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. The SDK can stream the reply field for both `ask` and `guidedAsk`. The Home capture and clarification HTTP responses use JSON. [HTTP handler](../../src/server/application.ts) · [Streaming client](../../public/chat-stream.js)
 

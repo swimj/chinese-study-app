@@ -132,6 +132,7 @@ test('resized chats share the bar as the viewport shrinks', async ({ page, fixtu
   await send(third.draft, music);
   await expect(third.panel.getByRole('log')).toContainText('最后一首歌');
   await resizeChat(page, third, 190, 140);
+  await page.locator('.home-room-action').click();
   await page.locator('#tutor-toggle').click();
   async function checkLayout(count) {
     const panels = page.locator('[data-quick-window]:visible');
@@ -223,7 +224,6 @@ test('two quick chats keep their replies and drafts while Talk stays on its own 
     expect(thread.turns[0].text).toBe(text);
     await expect(chat.panel).toContainText(thread.turns[1].text);
   }
-  await page.locator('[data-page="chat"] a.room-home').click();
   await page.locator('#tutor-toggle').click();
   const tutor = page.locator('#tutor-body');
   await expect(tutor).toBeVisible();
@@ -232,7 +232,7 @@ test('two quick chats keep their replies and drafts while Talk stays on its own 
   expect(Math.max(a.height, b.height)).toBeLessThanOrEqual(301);
   expect(a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1).toBe(true);
   expect(Math.max(a.x + a.width, b.x + b.width)).toBeLessThanOrEqual(t.x + 1);
-  expect(t.height).toBeGreaterThan(450);
+  expect(t.height).toBeGreaterThan(200);
   await page.screenshot({ path: info.outputPath('rail-desktop.png') });
   await page.locator('#tutor-toggle').click();
 
@@ -243,7 +243,7 @@ test('two quick chats keep their replies and drafts while Talk stays on its own 
   if (await tab.getAttribute('aria-expanded') !== 'true') await tab.click();
   await expect(second.draft).toHaveValue('下一次呢？');
   await expect(second.panel).toContainText('最后一首歌');
-  await second.panel.getByRole('link', { name: 'Open in Talk' }).click();
+  await second.panel.getByRole('link', { name: 'Open conversation' }).click();
   await expect(page).toHaveURL(fixtureURL + '/' + second.href);
   await expect(picker).toHaveValue(second.id);
   await expect(page.locator('#chat-history')).toContainText(music);
@@ -301,7 +301,7 @@ test('closing an unsent chat retries with the original ID and deletes the draft'
   const endpoint = fixtureURL + '/api/threads/' + chat.id;
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(200);
   await chat.draft.fill(birds);
-  await expect(chat.panel.getByRole('link', { name: 'Open in Talk' })).toBeVisible();
+  await expect(chat.panel.getByRole('link', { name: 'Open conversation' })).toBeVisible();
   const title = await chat.panel.getByRole('heading').textContent();
   const close = chat.panel.getByRole('button', { name: 'Close ' + title, exact: true });
   await closeBeforeReceipt(page, chat, close, { failFirst: true });
@@ -319,7 +319,7 @@ test('closing an unsent chat retries with the original ID and deletes the draft'
 test('an empty chat closed elsewhere leaves a rejected first message available as a draft', async ({ page, fixtureURL, request }) => {
   await page.goto(fixtureURL + '/#chat');
   const chat = await newChat(page);
-  await expect(chat.panel.getByRole('link', { name: 'Open in Talk' })).toBeVisible();
+  await expect(chat.panel.getByRole('link', { name: 'Open conversation' })).toBeVisible();
   const closed = await request.post(fixtureURL + '/api/action', { data: {
     type: 'closeQuickChat', id: crypto.randomUUID(), threadId: chat.id,
   } });
@@ -375,7 +375,7 @@ test('a send rejected after closing returns the submitted message to Talk', asyn
   const draft = page.locator('#chat-draft');
   await closeDuringSend(page, chat, async () => {
     // Advance the conversation in Talk before the quick chat's send reaches the server.
-    await chat.panel.getByRole('link', { name: 'Open in Talk' }).click();
+    await chat.panel.getByRole('link', { name: 'Open conversation' }).click();
     await expect(page.locator('#thread-picker')).toHaveValue(chat.id);
     await send(draft, music);
     await expect(page.locator('#chat-history')).toContainText('最后一首歌');

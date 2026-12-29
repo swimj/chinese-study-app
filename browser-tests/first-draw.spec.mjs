@@ -12,10 +12,10 @@ async function hold(page, pattern) {
   return gate.resolve;
 }
 
-const rail = ['#chat-rail', '#new-quick-chat', '#tutor-toggle'];
+const rail = ['#chat-rail', '#rail-home', '#new-quick-chat'];
 const home = [
   '.home-header', '.home-stamp', '.home-room--practice', '.home-room--read',
-  '.history-heading nav', '#wall-talk', '.home-room--read .home-room-action',
+  '.home-room--read .home-room-action',
   '.capture', '#stash-choices', ...rail,
 ];
 
@@ -72,10 +72,10 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
 
 // Sample each room's controls once. Home above checks the shared rail at both widths.
 for (const [view, width, height, controls, ready] of [
-  ['practice', 390, 844, ['.room-home', 'h1'], '#practice-body .prompt'],
-  ['read', 390, 844, ['.reader-home', '.reader-return'], '#room-actions button'],
-  ['chat', 1440, 900, ['.room-home', 'h1', '.thread-tools'], '#chat-form'],
-  ['scrapbook', 1440, 900, ['.room-home', 'h1'], '.scrap'],
+  ['practice', 390, 844, ['h1'], '#practice-body .prompt'],
+  ['read', 390, 844, ['.reader-library', '.reader-return'], '#room-actions button'],
+  ['chat', 1440, 900, ['h1', '.thread-tools'], '#chat-form'],
+  ['scrapbook', 1440, 900, ['h1'], '.scrap'],
 ]) {
   test(view + ' controls stay put at ' + width + '×' + height, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
@@ -84,7 +84,7 @@ for (const [view, width, height, controls, ready] of [
     const room = '[data-page="' + view + '"] ';
     await expect(page.locator(room + controls[0])).toBeVisible();
     await expect(page.locator(room + ready).first()).toBeHidden();
-    const check = await snapshot(page, [...rail, ...controls.map(selector => room + selector)]);
+    const check = await snapshot(page, [...rail, '#tutor-toggle', ...controls.map(selector => room + selector)]);
     await page.screenshot({ path: info.outputPath(view + '-loading.png') });
     load();
     await expect(page.locator(room + ready).first()).toBeVisible();
@@ -160,7 +160,7 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
   }
 });
 
-test('A returning tab opens with the Tutor column and waits for the right draft controls', async ({ page }) => {
+test('A returning tab opens with an inline question and waits for the right draft controls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({
     tutorOpen: true, stashHome: false, stashKind: 'word', wordDraft: '值得', chatDrafts: { closed: '明天呢？' },
@@ -171,9 +171,9 @@ test('A returning tab opens with the Tutor column and waits for the right draft 
   await expect(page.locator('#tutor')).toBeVisible();
   await expect(page.locator('#stash-choices')).toBeHidden();
   await expect(page.locator('#new-quick-chat')).toBeHidden();
-  const check = await snapshot(page, ['.home-header', '#tutor', '#tutor-toggle', '#chat-rail']);
+  const check = await snapshot(page, ['.home-header', '#tutor', '#chat-rail']);
   start();
-  await expect(page.locator('#word-text')).toBeVisible();
+  await expect(page.locator('#word-text')).toBeHidden();
   await expect(page.locator('#new-quick-chat')).toBeHidden();
   await check();
   load();

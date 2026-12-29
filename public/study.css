@@ -1,4 +1,4 @@
-/* The study rooms share the reader's desk and its folding tutor. */
+/* The study rooms share the reader's desk and room tools. */
 body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) {
   min-height: 100dvh;
   background: var(--desk-dots) 0 0 / 26px 26px var(--table);
@@ -26,13 +26,6 @@ body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [dat
   & .study-page h1[tabindex="-1"]:focus { outline: none; }
   & .journal > footer { width: min(100%, 44rem); margin-inline: auto; }
 }
-@media (min-width: 861px) {
-  body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) .journal:has(.with-tutor) {
-    width: calc(100% - min(27rem, 35vw));
-    margin-inline: 0 auto;
-  }
-}
-
 .library-index {
   --margin: clamp(1.4rem, 5vw, 3.3rem);
   margin-top: .8rem;
@@ -260,7 +253,7 @@ html:has(#practice-note[open]) { overflow: hidden; }
   -webkit-user-select: none;
   user-select: none;
 }
-.beat-word .beat-pinyin { padding-inline: .12em; }
+.beat-word .beat-pinyin { padding-inline: .12em; margin-bottom: .08em; }
 .beat-pinyin::before { content: attr(data-reading); }
 .beat-pinyin.preview,
 .beat-sentence:has(.pinyin-toggle[aria-expanded="true"]) .beat-pinyin { visibility: visible; }

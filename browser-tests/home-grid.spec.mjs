@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('Stash comes first and History spans the offers as Home narrows', async ({ page, fixtureURL }, info) => {
+test('History sits beside Stash and follows the compact offers as Home narrows', async ({ page, fixtureURL }, info) => {
   const response = await page.request.post(fixtureURL + '/api/action', { data: {
     id: crypto.randomUUID(), type: 'capture', captureKind: 'question', text: 'How do I suggest another day?',
   } });
@@ -26,8 +26,8 @@ test('Stash comes first and History spans the offers as Home narrows', async ({ 
   const scrapbook = home.getByRole('link', { name: 'Scrapbook', exact: true });
   await expect(practice).toHaveAttribute('href', '#practice');
   await expect(read).toHaveAttribute('href', /^#read\//);
-  await expect(talk).toHaveAttribute('href', '#chat');
-  await expect(scrapbook).toHaveAttribute('href', '#scrapbook');
+  await expect(talk).toHaveCount(0);
+  await expect(scrapbook).toHaveCount(0);
   await expect(home.getByRole('heading', { name: 'History' })).toBeVisible();
 
   const columns = () => home.locator('.home-grid').evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
@@ -39,9 +39,10 @@ test('Stash comes first and History spans the offers as Home narrows', async ({ 
   const ticket = await box('#wall-practice');
   const reading = await box('.home-room--read');
   expect(ticket.y).toBeGreaterThan(capture.y + capture.height);
-  expect(ticket.y).toBe(reading.y);
-  expect(history.y).toBeGreaterThan(reading.y + reading.height);
-  expect(history.width).toBe(capture.width);
+  expect(reading.y).toBeGreaterThan(ticket.y);
+  expect(history.x).toBeGreaterThan(capture.x + capture.width);
+  expect(history.y).toBeLessThan(ticket.y);
+  expect((await box('#history-title')).y).toBeCloseTo((await box('#word-heading')).y, 0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(columns).toBe(1);
   await page.screenshot({ path: info.outputPath('phone.png'), fullPage: true });
@@ -51,10 +52,28 @@ test('Stash comes first and History spans the offers as Home narrows', async ({ 
 
   await home.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
-  await page.getByRole('link', { name: '← Home' }).click();
-  await home.locator('#history-entries a[href^="#scrapbook/piece/"]').first().click();
-  await expect(page).toHaveURL(/#scrapbook\/piece\//);
-  await expect(page.locator('.scrap:focus')).toBeVisible();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await home.locator('.history-entry[data-history-key^="#read/"]').first().click();
+  await expect(home.locator('.history-preview p')).not.toBeEmpty();
+  await home.locator('.history-preview a').click();
+  await expect(page.locator('.reader-scroll')).toBeVisible();
+});
+
+test('a word without another source can be read in History without leaving Stash', async ({ page, fixtureURL }) => {
+  await page.route('**/api/state', async route => {
+    const state = await (await route.fetch()).json();
+    state.saved.push({ kind: 'Word', id: 'standalone', title: '散步', detail: 'sànbù · take a walk',
+      word: { pinyin: 'sànbù', meaning: 'take a walk' }, savedAt: new Date().toISOString() });
+    await route.fulfill({ json: state });
+  });
+  await page.goto(fixtureURL);
+  await page.locator('#stash-word').click();
+  const field = page.locator('#word-text');
+  await field.fill('改天');
+  await page.locator('.history-entry').filter({ hasText: '散步' }).press('Enter');
+  await expect(page.locator('.history-preview')).toHaveText('sànbù · take a walk');
+  await expect(page.locator('.history-preview a')).toHaveCount(0);
+  await expect(field).toHaveValue('改天');
 });
 
 test('narrow or short windows scroll the page for long Stash flows', async ({ page }) => {
@@ -180,12 +199,13 @@ test.describe('first visit', () => {
     const input = page.locator('#word-text');
     await input.fill('我们改天再去吧。');
     await page.locator('#stash-keep').press('Enter');
-    const saved = page.locator('#history-entries a');
+    const saved = page.locator('.history-entry');
     await expect(saved).toHaveCount(1);
     await expect(saved).toContainText('我们改天再去吧。');
     await expect(page.locator('#home-welcome')).toBeHidden();
     await input.fill('明天怎么样？');
     await saved.press('Enter');
+    await page.locator('.history-preview a').press('Enter');
     await expect(page.locator('.scrap:focus')).toContainText('我们改天再去吧。');
     await page.goBack();
     await expect(saved).toBeFocused();
@@ -223,7 +243,7 @@ test('expanded History keeps focus and place across updates and navigation', asy
   }
   const earlier = page.locator('#history-earlier');
   await earlier.press('Enter');
-  const entry = page.locator('#history-entries a').nth(15);
+  const entry = page.locator('.history-entry').nth(15);
   await expect(entry).toBeFocused();
   await expect(entry).toBeInViewport();
   await expect(page.locator('#history-undated a')).toHaveCount(2);
@@ -234,8 +254,9 @@ test('expanded History keeps focus and place across updates and navigation', asy
   await expect(entry).toBeFocused();
   const top = await page.evaluate(() => scrollY);
   await entry.press('Enter');
+  await page.locator('.history-preview a').press('Enter');
   await expect(page.locator('.scrap:focus')).toBeVisible();
-  await page.getByRole('link', { name: '← Home' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(entry).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
 });

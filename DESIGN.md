@@ -12,10 +12,9 @@ the rooms, the tutor and the conversation partner, and the phone.
 
 ## Focus now
 
-[Journal first](design/home.md) starts with **Stash anything**, then
-Practice and Read. History lets the learner return to a reading, a saved
-piece or a question. The bottom chat bar opens quick Talk threads and
-keeps **Tutor** at the far right.
+[Home](design/home.md) gives the learner a place to put something and a
+record to come back to. Stash and History share the page. A reply can
+be a passing acknowledgement or the beginning of a longer conversation.
 
 ## What opening the app should feel like (settled)
 
@@ -35,8 +34,6 @@ keeps **Tutor** at the far right.
 | --- | --- |
 | **Practice** | Start or resume Daily mix or see when practice is ready. |
 | **Read** | Resume a reading, open the latest visible import or bring a reading. **Library** opens the full list. |
-| **Talk** | Open Talk beside History to choose a conversation. **New chat** starts one from the chat bar. |
-| **Scrapbook** | Browse the collection, archived items and Journal activity from the link beside History. |
 
 **Stash anything** offers five choices first. **A word**
 starts word intake and **Ask a question** goes straight to the tutor.
@@ -60,13 +57,14 @@ Rules for the landing page:
   is shown rather than showing everything at once.
 
 On a first visit, “What’s come up in your Chinese lately?” appears
-above Stash. Practice and Read sit side by side below it and stack in
-that order on a phone. The page scrolls through longer Stash flows.
+above Stash. Practice and Read each get a row below it. On desktop
+**History** sits beside Stash under one heading. On a phone it follows Read.
+The page scrolls through longer Stash flows.
 
-**History** appears below the offers as soon as there’s a dated entry.
-The full row opens its original. **Earlier entries** reveals more in
-place. Returning keeps the open list and Stash draft. A question can
-be worth keeping even when it never leads to practice.
+Open a History row to see a short preview in place. Follow its link when
+there’s more to see. A word can stand on its own. A question opens in
+Stash’s place on desktop. **Done** restores Stash. **Earlier entries**
+reveals more in place. Returning keeps the open list and draft.
 [How History groups entries](design/home.md#history)
 
 The first draw reserves the final layout, even on a slow connection.
@@ -79,11 +77,18 @@ shared appearance. The reader keeps its controls at the edges of the passage.
 
 ### Rooms
 
-The learner steps from Home into a room. Rooms can be shaped very
-differently. Each gives the learner a way back and access to the same tutor.
+**Would this control still make sense in the next room?** Home and chats
+stay on the bottom bar wherever the learner goes. Controls that act on the
+material in front of them belong near that material. This keeps Home within
+reach halfway through an article and leaves room for each activity to have
+its own tools.
 
-- **Read** opens one passage at a time. **Library** lets the learner
-  browse readings or import one.
+- **Read** keeps Library, Set bookmark, Go to bookmark and Chat about this
+  in the left margin. When the margin would crowd the passage, they sit
+  above it. The passage scrolls independently. **Library** lets the learner
+  browse readings or import one. **Chat about this** starts beside the
+  passage and opens the reading’s conversation on the bar. The learner can
+  take the chat and its draft back Home.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)
   the learner has reached across short visits. Reaching the mark leaves the
@@ -102,11 +107,11 @@ differently. Each gives the learner a way back and access to the same tutor.
   The learner can **Ask** or flag it, attach a developer note and return to
   the current practice view.
 
-- **Scrapbook** groups pieces around readings and conversations on one
+- **Saved items** groups pieces around readings and conversations on one
   scrolling page, with **Loose ends** last. A link to a piece brings it
   into view and focuses it. **Archived items** and **Journal activity**
   appear below the groups.
-- **Talk** holds conversation threads. **Topic** switches threads,
+- **Conversation** holds chat threads. **Topic** switches threads,
   **New conversation** starts one with a title and **Reflect with tutor**
   reviews the exchange. [Projects and scenes](#projects-and-scenes) are
   ideas for later.
@@ -144,8 +149,8 @@ A sentence without a reading has no button or reserved space.
 
 ### The chat bar
 
-**New chat** starts a Talk thread with the conversation partner without
-changing the thread selected in Talk. Each quick chat has a coloured tab
+**New chat** starts a thread with the conversation partner without
+changing the thread selected in Conversation. Each quick chat has a coloured tab
 and a small window. Open windows take priority on the bar, with recent
 chats filling the available places. **+N** counts the folded chats and
 expands to show their titles and close buttons. Opening one brings it onto
@@ -162,13 +167,12 @@ bar and clears its draft. A reply in progress finishes in the background.
 The journal retries quietly if it can't save the close. Once saved, the
 chat closes across devices. Closing a thread with no learner messages
 removes it from the journal. A thread with learner messages keeps its
-history in Talk and its contributions to practice.
-Continuing it in Talk leaves it off the bar. **Open in Talk** takes a chat
-from its window into the room.
+history and its contributions to practice.
+Continuing in Conversation leaves it off the bar. **Chat about this** in
+Read brings that reading’s chat back to the bar. **Open conversation**
+takes a chat from its window into the room.
 
-The rightmost tab, **师 Tutor**, opens the same tutor conversation in every
-room. A reply to a Home capture can arrive while the learner is already
-typing again. With Tutor closed, a preview
+On desktop Home a reply appears just below Stash. A preview
 shows the tutor's own words for about eight seconds. Focus or hover pauses it.
 Previews wait their turn. On phones the
 preview moves to the top if it would cover the form. Opening a preview
@@ -176,19 +180,20 @@ highlights that exchange. Reading a completed reply leaves the composer
 alone. **Follow up** selects the exchange for the next message.
 [About and room context](design/tutor-about.md) explains how that selection
 travels with a draft and when it expires.
-A fresh question marks the seal until opening. The tutor header keeps
-unresolved clarification requests reachable.
+A waiting clarification remains available beside Stash and in the
+question header. The same composer carries an unsent draft across rooms.
 
-On desktop, Home and Read reserve a column
-on the right even when Tutor is closed. Opening Tutor leaves the rooms and
-the passage in place. A floating window
-would cover part of the passage. On phones, Tutor fills the screen and
-**Back** returns to the room.
+The **Ask** tab in other rooms opens a resizable question window alongside
+quick chats. Read keeps the passage centred at the same width and ends
+its scrollable area above the open chat. On phones a question fills the
+screen and **Back** returns to the room.
 
 ### Two characters: where structure lives
 
-The split between the characters is also the split between structure and
-openness, so the learner can tell which mode they're in by who is speaking.
+**Observed, 29 December 2026.** Questions and chats still use different
+model instructions and histories. The interface lets the learner start
+with what they’re doing. Whether these conversations should share more
+memory is open.
 
 - **The tutor** is the structure: framing, beats, explanation, debrief,
   practice. Its conversation spans rooms. English cues and explanations give
@@ -315,8 +320,10 @@ North-star sketches are tagged exists, cheap, or far.
 
 - **Room offers.** The journal picks offers by rule. Should the tutor
   help choose them?
-- **Reading width.** How much does the reserved Tutor column cost on
-  smaller laptops?
+- **Phones.** Can someone reach yesterday’s question sooner while still
+  spotting Practice? Try touch navigation separately.
+- **History.** How much detail belongs in a day? Try one expandable entry
+  for words saved across the day. Keep individual source links available.
 - **[Later](#later) · Root chat.** How would it open for a new learner
   and for a returning one? When would the tutor suggest a project?
 - **[Later](#later) · A project's first episode.** What would the frame,
@@ -337,10 +344,7 @@ These describe the prototype now, not lasting rules.
 
 ## Feedback awaiting the rewrite
 
-**2026-12-28 · Returning to Home.** On a phone, stacking both desktop
-offers above History buries the first entry. How can a learner reach
-recent material quickly and still spot practice from an older question?
-Consider touch navigation separately. Leave direct tutor prompts open.
+No pending feedback.
 
 ## Decision log
 
@@ -380,3 +384,5 @@ supersede the four-room grid and fixed Stash frame.
 | 2026-12-14 | Reserve the layout from first draw. On desktop, keep the Stash anything frame in place at 1024 × 768 or larger. | [Home layout](browser-tests/home-grid.spec.mjs) and [first draw](browser-tests/first-draw.spec.mjs) |
 | 2026-12-28 | Choose Journal first for the next desktop Home. Keep Stash above Practice and Read, followed by a simple dated History. Defer the tutor banner and phone layout. | [Home study](design/home.md), design discussion with Justin |
 | 2026-12-28 | Use one scrolling Home. Stack Practice and Read on phones and keep Talk and Scrapbook beside History. | [Home layout](browser-tests/home-grid.spec.mjs), Journal first implementation brief |
+| 2026-12-29 | Give Stash and History the desktop page together. Keep replies near intake, reopen through History and use resizable question windows in other rooms. Retire the Talk and Scrapbook shortcuts. Defer phone design and daily word grouping. | [Home experiments](design/home.md), discussion with Justin |
+| 2026-12-29 | Keep Home and chats on the bottom bar. Place reading controls in the margin or above the passage so the learner can reach both while reading. | Justin, reading navigation trial |

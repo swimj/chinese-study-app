@@ -24,6 +24,9 @@ function subject(turn: Message, event?: MessageEvent) {
  * match the original event or nothing; converted events have their own IDs. */
 export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEvent>) {
   const historyExchanges: Exchange[] = [];
+  // The focused view needs the same membership as the dated row, even
+  // when a clarification was answered after intervening exchanges.
+  const tutorParents = new Map<string, string>();
   const undatedQuestions = { tutor: false, chat: false };
   const hidden = new Set([...s.board.archivedGroups, ...s.board.deletedGroups]);
   const deletedLines = new Set(s.board.deletedPieces.filter(p => p.kind === 'line').map(p => p.pieceId));
@@ -59,7 +62,10 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
         current = byMessage.get(reply);
         if (current) {
           current.more++;
-          if (id) byMessage.set(id, current);
+          if (id) {
+            byMessage.set(id, current);
+            tutorParents.set(id, current.id);
+          }
           last = Number.isFinite(time) ? time : Date.parse(current.at);
           about = current.text;
         }
@@ -84,6 +90,7 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
       }
       if (!threadId) {
         byMessage.set(id, current);
+        if (id !== current.id) tutorParents.set(id, current.id);
         if (reply) byMessage.set(reply, current);
       }
       last = time;
@@ -94,5 +101,5 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
   for (const thread of s.threads) {
     if (!hidden.has('chat:' + thread.id)) collect(thread.turns, thread.id);
   }
-  return { historyExchanges, undatedQuestions };
+  return { historyExchanges, undatedQuestions, tutorParents: Object.fromEntries(tutorParents) };
 }

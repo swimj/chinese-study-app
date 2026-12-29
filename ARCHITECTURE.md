@@ -54,7 +54,7 @@ erDiagram
     }
 ```
 
-`journal.body` holds saved pieces and the board, word intakes, tutor messages, Talk threads, readings, annotations and settings. **New chat** creates a Talk thread, and **Open in Talk** selects that same thread. The rightmost **Tutor** tab uses the separate tutor history shared across rooms.
+`journal.body` holds saved pieces and the board, word intakes, tutor messages, Talk threads, readings, annotations and settings. **New chat** creates a Talk thread, and **Open conversation** selects that same thread. The focused question on Home and the resizable **Ask** window elsewhere use the same tutor history, separate from the chat threads.
 
 Learning events, judgments, [practice requests](src/practice/practice-requests.ts), curation history, unassigned preparations, teaching events, action receipts and model traces have their own tables in the same database. For example, `receipts` identifies requests that have already committed, and `reading_import_receipts` links an import request to the document it created or reused. A practice answer can commit its attempt, learning evidence and a tutor observation together. A reading bookmark can advance the journal revision independently.
 

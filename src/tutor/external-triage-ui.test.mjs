@@ -146,7 +146,7 @@ test('the saved note updates in place through retry and links its destinations a
   for (const material of [false, true]) {
     note.triage = { status: 'done', words: [], corrections: [], material, reason: 'A place for this moment.' };
     await revisitScrapbook();
-    await until(() => outcome()?.querySelector('li')?.textContent === (material ? 'Practice material' : 'Scrapbook note'));
+    await until(() => outcome()?.querySelector('li')?.textContent === (material ? 'Practice material' : 'Saved note'));
     assert.equal(outcome().querySelectorAll('li').length, 1);
   }
 

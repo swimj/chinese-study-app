@@ -57,8 +57,13 @@ for the interface. For Home, read the [arrival study](design/home.md) alongside
 
 If `git config sm.context` names a directory, always read its `DIGEST.md` and
 consult relevant documents in its `INDEX.md`. Treat these as background only.
-Justin's request and clarifications define the work. Flag material overlap and useful
-follow-ups. Get approval before creating portfolio tasks or changing external planning records.
+Justin's request and clarifications define the work. Flag material overlap.
+
+Justin gives agents standing authorization to send relevant follow-ups, observations
+and ideas to the Chief inbox with `sm -i csa handoff`. Prefer this path for ideas
+that arise during work. Hand-ins wait for review with Justin. Get approval before
+accepting or dismissing hand-ins, creating portfolio tasks or changing other
+external planning records.
 
 Decide routine details independently. Preserve unrelated work. Discuss scope changes
 first. If interpretations differ materially, state your assumption early with an

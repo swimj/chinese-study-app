@@ -17,6 +17,7 @@ test('developer note screenshot timings', async ({ page, browser, fixtureURL }, 
       await page.locator('#practice-body').getByRole('textbox').fill('只');
     }
     if (screen === 'Tutor') {
+      await page.locator('#stash-question').click();
       await page.locator('#tutor-toggle').click();
       await expect(page.locator('#tutor-messages')).toBeVisible();
     }
