@@ -62,6 +62,8 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
     await capture('saved-day');
     for (const row of [dayRow, reading]) {
       if (row === reading) await reading.press('Enter');
+      // Both rows offer the same link. Wait for the selected detail.
+      await expect(row).toHaveAttribute('aria-expanded', 'true');
       const source = detail.getByRole('link', { name: 'Open passage · 旧报刊亭' });
       await source.evaluate(el => el.scrollIntoView({ block: 'center' }));
       const y = (await source.boundingBox()).y;
@@ -71,7 +73,11 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
       await page.goBack();
       await expect(row).toHaveAttribute('aria-expanded', 'true');
       await expect(source).toBeFocused();
-      await expect.poll(async () => (await source.boundingBox()).y).toBeCloseTo(y, 0);
+      // A bookmark acknowledgement can replace the link during Back.
+      // Measure the focused, visible link in the same browser turn.
+      await expect.poll(() => source.evaluate(el =>
+        el === document.activeElement && el.checkVisibility() ? el.getBoundingClientRect().y : Infinity
+      )).toBeCloseTo(y, 0);
     }
     for (let i = 0; i < 47; i++) state.annotationThreads.push({ ...kiosk, id: 'extra-' + i, capturedAt: when(20 + i) });
     await page.reload();
