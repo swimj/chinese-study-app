@@ -96,6 +96,7 @@ test('Chat links find a later turn in a closed chat and keep both drafts', { tag
   await page.goto(fixtureURL + '/#chat/line/' + line);
   const selected = marked(line);
   await expect(selected).toBeFocused();
+  await expect(selected).toHaveAttribute('aria-current', 'location');
   await expect(selected).toContainText(message);
   await expect(selected).toBeInViewport();
   const draft = chat.getByRole('textbox');

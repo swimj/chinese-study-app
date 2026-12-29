@@ -531,7 +531,8 @@ function acceptRailState(updated) {
 async function openChatLink({ destination, id }) {
   const hash = location.hash;
   const current = () => location.hash === hash && !account?.signal.aborted;
-  const note = destination === 'annotation' && state.annotationThreads.find(t => t.id === id && t.anchor.surface === 'chat');
+  const note = destination === 'annotation'
+    ? state.annotationThreads.find(t => t.id === id && t.anchor.surface === 'chat') : undefined;
   const threadId = destination === 'thread' ? id : destination === 'reflection'
     ? state.reflections.find(review => review.id === id)?.threadId : note?.anchor.ownerId;
   const messageId = destination === 'line' ? id : note?.anchor.startId;
@@ -1756,7 +1757,8 @@ async function navigate(initial = false) {
   const plainHome = redirectSavedLink();
   // Let native fragment navigation create the history entry, then clean it
   // before any request snapshots the route. A trailing # also has an empty hash.
-  if (/^#chat\/?$/.test(location.hash) || location.hash === '#home' || (!location.hash && location.href.endsWith('#'))) {
+  const bareChat = /^#chat\/?$/.test(location.hash);
+  if (bareChat || location.hash === '#home' || (!location.hash && location.href.endsWith('#'))) {
     history.replaceState(history.state, '', location.href.split('#')[0]);
   } else if (location.hash === '#read/import' || location.hash === '#read/import/') {
     history.replaceState(null, '', '#home/import');
@@ -1769,6 +1771,8 @@ async function navigate(initial = false) {
   const checkReading = state && target.page === 'read' && !initial && (bare ||
     (documentLink && !readingLabel(state, target.id)) ||
     (target.kind === 'annotation' && !state.annotationThreads.some(note => note.id === target.id)));
+  const checkDiscussion = state && !initial && target.destination === 'annotation' &&
+    !state.annotationThreads.some(note => note.id === target.id);
   // A waking day can roll over while the learner is elsewhere in the journal.
   const revisitPractice = state && !historyBootstrap && (previous !== 'practice' || previousAttempt) && target.page === 'practice' &&
     (!target.kind || target.kind === 'session') && !initial && !busy && !ui.pending;
@@ -1776,7 +1780,7 @@ async function navigate(initial = false) {
   // Remember the exit if an in-flight action postpones this read.
   if (previous === 'practice' && target.page !== 'practice') refreshAfterPractice = true;
   const historical = target.page === 'practice' && target.kind === 'attempt';
-  if (checkReading || revisitPractice || (state && !busy && !historical && (historyBootstrap ||
+  if (checkReading || checkDiscussion || revisitPractice || (state && !busy && !historical && (historyBootstrap ||
       (target.page !== 'practice' && refreshAfterPractice) || (attemptPage && state.practiceRevision < attemptPage.revision)))) {
     const hash = location.hash;
     const before = state;
@@ -1825,7 +1829,7 @@ async function navigate(initial = false) {
   // A restored full-screen chat would make the linked destination inert on a phone.
   const historyLink = page === 'home' && (target.kind === 'save' || target.kind === 'undated');
   const returningToHistory = page === 'home' && history.state?.historyReturn;
-  if (get('content').inert && (historyLink || returningToHistory || target.kind === 'annotation')) {
+  if (get('content').inert && (bareChat || historyLink || returningToHistory || target.kind === 'annotation')) {
     ui.quickOpen = [];
     ui.tutorOpen = false;
   }
@@ -1922,9 +1926,10 @@ async function navigate(initial = false) {
 }
 window.addEventListener('hashchange', event => {
   const previous = event.oldURL && new URL(event.oldURL).hash;
-  if (previous?.startsWith('#chat/') && !location.hash.startsWith('#chat/')) {
-    if (linkedChat) rail.fold(linkedChat);
+  if (previous?.startsWith('#chat/')) {
+    const leaving = linkedChat;
     linkedChat = undefined;
+    if (leaving && !location.hash.startsWith('#chat/')) rail.fold(leaving);
   }
   if ((!previous || previous.startsWith('#home/')) && location.hash.startsWith('#chat/')) {
     history.replaceState({ ...history.state, fromHome: true }, '');

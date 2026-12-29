@@ -104,6 +104,9 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
       const expanded = open.includes(slot.id);
       slot.tab.setAttribute('aria-expanded', String(expanded));
       if (slot.panel) {
+        // A narrower bar or a different window can fold this chat too.
+        // Reload should restore the visible windows in that case.
+        if (!expanded && !slot.panel.hidden) leaveLink(slot.id);
         slot.panel.hidden = !expanded;
         slot.minimize.ariaLabel = phone.matches ? 'Back' : 'Minimize ' + slot.tabLabel.textContent;
       }
@@ -127,8 +130,9 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     focusedId = slot.id;
     ui.quickOpen = openIds().filter(id => id !== slot.id);
     persist();
+    const returning = focus && leaveLink(slot.id, true);
     showWindows();
-    if (focus && !leaveLink(slot.id, true)) (shelf.contains(slot.host) ? slot.tab : more).focus({ preventScroll: true });
+    if (focus && !returning) (shelf.contains(slot.host) ? slot.tab : more).focus({ preventScroll: true });
   }
   function tutorChanged(open) {
     if (open && phone.matches && openIds().length) {
@@ -235,7 +239,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     images.clear(slot.id);
     writeDraft(slot.id, ''); // Persists the close and the cleared draft together.
     showWindows();
-    if (!leaveLink(slot.id)) focusAfterClose(wasInOverflow);
+    focusAfterClose(wasInOverflow);
     deliver(slot);
   }
   async function deliver(slot) {
@@ -434,7 +438,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     const log = node('div', undefined, 'quick-log');
     const turns = node('div');
     turns.setAttribute('role', 'log');
-    turns.ariaLabel = 'Conversation';
+    turns.ariaLabel = 'Chat messages';
     const preview = node('div');
     log.append(turns, preview);
     const notice = node('div', undefined, 'quick-error');
@@ -531,6 +535,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     let wasInOverflow = false;
     for (const [id, slot] of slots) {
       if (wanted.has(id)) continue;
+      leaveLink(id);
       if (slot.host.contains(document.activeElement)) {
         restoreFocus = true;
         wasInOverflow = list.contains(slot.host);
@@ -565,7 +570,9 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     open(slot, true);
     history(slot, detail);
     controls(slot);
-    slot.turns.querySelector('.linked')?.classList.remove('linked');
+    const previous = slot.turns.querySelector('.linked');
+    previous?.classList.remove('linked');
+    previous?.removeAttribute('aria-current');
     if (!messageId) {
       scrollToReply(slot);
       slot.field.focus({ preventScroll: true });
@@ -574,6 +581,7 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     const target = [...slot.turns.children].find(line => line.dataset.messageId === messageId);
     if (!target) return false;
     target.classList.add('linked');
+    target.setAttribute('aria-current', 'location');
     target.tabIndex = -1;
     target.focus({ preventScroll: true });
     slot.log.scrollTop += target.getBoundingClientRect().top - slot.log.getBoundingClientRect().top - 12;

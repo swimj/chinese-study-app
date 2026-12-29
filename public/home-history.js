@@ -591,11 +591,12 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     if (!chat) choices.hidden = true;
     if (saves) undated.append(showingUndated ? link('Dated history', '#home') : link('Undated saves', '#home/undated'));
     if (!tutor && !chat) return;
-    undated.append(' Undated ');
+    undated.append(saves ? ' · Undated ' : 'Undated ');
     if (tutor) undated.append(link('questions', '#home/words'));
     if (tutor && chat) undated.append(' and ');
     if (chat) {
       const toggle = node('button', 'chats');
+      toggle.ariaLabel = 'Undated chats';
       toggle.type = 'button';
       toggle.setAttribute('aria-controls', choices.id);
       toggle.setAttribute('aria-expanded', String(!choices.hidden));
