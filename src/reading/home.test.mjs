@@ -360,6 +360,21 @@ test('undated pieces keep their own identities and never acquire a neighboring d
   assert.equal(undated.find(row => row.key === 'annotation:n1').save.messages.length, 2);
 });
 
+test('unlinking a photo leaves the word without the image or its internal description', () => {
+  const turn = { wordId: 'window', word: { form: '橱窗' }, linked: true, focus: { x: .1, y: .2, width: .3, height: .4 } };
+  const savedAt = '2026-12-01T09:00:00Z';
+  const state = journal({ saved: [
+    { savedAt, id: 'picture', title: 'Photo', attachmentId: 'picture', photo: { turns: [turn] } },
+    { savedAt, id: 'window', kind: 'Word', title: '橱窗', word: { meaning: 'shop window' }, source: 'Photo: red coat' },
+  ] });
+  const word = () => offers(state).entries.find(e => e.key === 'saved:window').word;
+  assert.deepEqual(word().photos[0].photo.focus, turn.focus);
+  turn.linked = false;
+  assert.equal(word().photos, undefined);
+  assert.equal(word().context, undefined);
+  assert.equal(word().meaning, 'shop window');
+});
+
 test('copied tutor context does not bring deleted saves or reflection takeaways into History', () => {
   const word = { title: '再', kind: 'Word', savedAt: '2026-01-01T00:00Z', detail: 'again' };
   const state = journal({

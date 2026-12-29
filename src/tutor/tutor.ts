@@ -7,6 +7,7 @@ import type { State } from '../journal.ts';
 import { chatTurn, partnerTurnLimit, savedView, tutorTurnView } from './history-view.ts';
 import type { Cue } from './situations/recall.ts';
 import type { ExerciseAction, OpenFormat } from './situations/core.ts';
+import type { PhotoExploration } from './situations/photo-explore.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import { tutorReplyStream } from './tutor-reply-stream.ts';
 import { screenshotAskInstructions, screenshotGuidance } from './situations/ask.ts';
@@ -44,7 +45,7 @@ export class RejectedDraft extends Error {
 }
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'notice' | 'chatNotice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'photoExplore' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'notice' | 'chatNotice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes for the current submission. */
   image?: Buffer;
   earlierImage?: { label: string; bytes: Buffer };
@@ -116,6 +117,9 @@ export type TutorResult = {
   topicDescription?: string;
   everydayQuestion?: boolean;
   capture?: CaptureDecision;
+  imageEvidence?: PhotoExploration['imageEvidence'];
+  word?: PhotoExploration['word'] | null;
+  suggestion?: string | null;
   externalTriage?: ExternalTriage;
   reply?: string;
   action?: (TutorAction & { exercise?: never }) | ExerciseAction | null;
@@ -213,6 +217,7 @@ function variantFor(name: SituationName, input: TurnContext): AgentVariant {
     return { key: 'materialPractice', outputType: materialSchema, extraInstructions: materialInstructions };
   if (input.earlierImage && name !== 'ask') throw new Error('Unexpected earlier image for ' + name);
   if (input.image || input.earlierImage) {
+    if (name === 'photoExplore') return { key: name, outputType: situations.photoExplore.schema };
     if (name === 'capture')
       return { key: 'screenshotCapture', outputType: screenshotCaptureSchema, extraInstructions: screenshotCaptureInstructions };
     if (name === 'guidedAsk')

@@ -74,19 +74,67 @@ learner's own production. [How guided answers are recorded](architecture/tutor.m
 
 ## A photograph can come first
 
-Taking a photo, saving it and deciding to investigate it can happen at
-three different times. A tutor could bring it back when it becomes relevant.
-Keeping the photo carries no obligation to practice.
+A picture can be enough to start. Someone at a market might know exactly
+what they want to ask. Someone walking past a shop window might simply
+want to keep the scene. Leave **Anything to add?** optional. Keep the
+picture in place while saving and let a small ellipsis on the chosen
+button carry a longer wait.
 
-**Help me make sense of this** lets someone ask for a second opinion
-without diagnosing the source of their confusion. Let the learner point
-directly at a detail even when they cannot read it or name it. Pointing
-alone can tell the tutor where to look.
+- **Explore this** saves the picture and opens a short, specific observation
+  from the tutor in Stash’s place. **Done** works even while the tutor is
+  thinking. There is no unread conversation to clear.
+- **Come back to this** saves the picture, acknowledges it with a History
+  link and leaves Stash free. The tutor looks in the background. On a
+  later visit, [History](home.md#history) can offer the same exploration.
+- **Learn … with this photo** is a choice inside a word in a reply. The
+  learner sees the reading, meaning and example first. Learning keeps
+  the picture and the mark on that turn with the particular word save.
+  **Unlink** removes that association and keeps both originals.
 
-A [tap or drag](../public/photo-focus.js) marks a region without cropping
-the scene. On a sign saying 老板去接娃，马上回来 someone can ask about 娃
-and keep the whole message. **Just keep it** saves the photo and selection
-in History without starting a conversation or practice.
+**Starting from what is visible.** On a sign saying 老板去接娃，马上回来,
+explain that the shopkeeper has gone to pick up their child. A possible
+follow-up is “When would I say 娃 instead of 孩子?” For a scene with no
+Chinese, try “There’s a red coat in the shop window. That kind of display
+window is called a 橱窗.” A pink fruit can be 火龙果 even if the color of
+the flesh is unknown. If a wine label is unreadable, say so and offer
+这是什么葡萄品种？ rather than guessing the variety. Omit the word or
+the suggested question whenever it would be a stretch.
+
+**Following up.** The pencil temporarily expands one picture. A
+[tap or drag](../public/photo-focus.js) circles a detail and returns to
+the composer. Send the mark by itself or with a question. Each mark is
+part of its own message. The original stays intact. A chat icon or Escape
+cancels an edit. The image and notes can be reopened together in History.
+
+**Decisions from the photo session.** We tried an up-front choice of
+talking, learning a word or keeping the picture, then a tutor-led route
+in the actual Stash space. The first asked people to choose a learning
+goal too soon. A passive save left no reason for the picture to return.
+We also tried an extra picture below the conversation, freehand drawing
+and a return below Stash. The single-image editor makes the target easier
+to see. History gives the return a home even after several saves. Keep
+the invitation to collect in the first Stash choice and the learner’s own
+returning pictures. Skip reminders, collection targets and a gallery.
+
+### How a photo could return in Daily mix
+
+These are follow-ups for the existing review channel. No photo changes
+which cards are dealt, how an answer is judged or when a word comes due.
+
+1. **Lesson or review.** When Daily mix is already teaching 橱窗, put the
+   learner’s shop window beside the explanation. For review, show it after
+   reveal alongside the example. Resolve the selected word save and
+   check the link still exists before fetching the image. Fall back to
+   the ordinary text when the image is unavailable or has been unlinked.
+2. **Production recall.** For a due 火龙果, show the marked fruit and ask
+   “这个水果叫什么？” A sign that spells out the answer belongs on the
+   reveal side. Try several visually similar fruits and check whether a
+   second reasonable answer would require changes to grading before
+   shipping a prompt.
+3. **Open description.** Revisit a familiar street scene with “你在这张照片里
+   看到了什么？” when open practice returns. Keep the learner’s description
+   separate from the photographed words. Multiple marks in one message
+   and attaching a photo starting from an existing word are also open.
 
 ## How much help to offer
 
@@ -95,7 +143,7 @@ use. A decision model may suggest something specific when it helps. Offering
 nothing is a successful outcome. Give that decision a time budget so the
 ordinary flow works when the model is slow or unavailable.
 
-For a phrase or photo, **Tutor options** starts the [guide](../public/capture-choices.js).
+For a phrase, **Tutor options** starts the [guide](../public/capture-choices.js).
 Give it up to 250 ms to select two familiar actions. Fall back to local
 choices by then, sooner on error. Keep the buttons steady. A specific
 question such as **Why 有去 instead of 去了?** can arrive later while

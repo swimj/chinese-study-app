@@ -24,6 +24,9 @@ flowchart TD
     H["public/capture.js<br/>POST /api/action · capture"] -->|guided or free| C["src/journal.ts · handleHomeCapture"]
     H -->|free input with a bare URL| I["Reading importer"]
     H -->|Just keep it| S["Saved note in History"]
+    H -->|explore now or later| P["Saved photo and pending question"]
+    P -->|background| E["photoExplore · reply on the photo"]
+    E -->|learner chooses a word| W
     C -->|word| W["src/intake/word-intake.ts<br/>journal.body.wordIntakes"]
     C -->|ask or clarify| U["journal.body.tutor<br/>global Tutor conversation"]
     W -->|progress and reply| U
@@ -38,7 +41,39 @@ Only the answering call receives the pixels. The [conversation partner](../../sr
 
 ### Home capture
 
-Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../src/intake/capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question goes to `ask`. Choosing a question about a line or photo creates a `captureTask`. For a guided photo the capture situation first records image evidence.
+Home uploads images via `POST /api/attachments`. For **Photo or screenshot**,
+`capture` with `photoPath` set to `explore` or `later` first verifies the
+learner’s attachment and commits the photo, original note and pending
+question with the receipt. Hosted stores these optional fields in the
+existing saved item body. A [photo session](../../src/intake/photo.ts)
+owns its turns, including their normalized regions, locally quoted image
+evidence and any links to saved word IDs.
+
+The worker loads the owner’s image and runs [photoExplore](../../src/tutor/situations/photo-explore.ts)
+with the current question and up to four earlier exchanges about that
+picture. One vision call produces the reply, evidence and optional word
+and question. It has no tools. Only a matching pending ID can commit.
+Pending work resumes on restart. Failure retains the question for
+`retryPhoto`. The browser polls during pending work. `photoReply` checks
+the last turn and records learner input as a capture. Image evidence
+stays out of production notices. `photoSeen` clears the invitation in
+History. `photoLink` takes the expression from a stored reply, saves the
+shown usage and sends it to ordinary admission only on first link.
+
+Both photo paths add a background vision call compared with a passive
+save. Saving waits for the upload and commit. The first observation waits
+for model time and the next progress refresh. Each follow-up or retry
+takes one more vision call. For illustration, 2,000 uncached input tokens
+and 200 output tokens cost $0.006 at the [recorded standard rates](../../src/activity/activity-pricing.ts)
+for the default tutor. Actual image sizes, context and latency vary.
+Check Model activity for measured usage.
+
+For a line, **Tutor options** calls the [guide](../../src/intake/capture-guide.ts)
+at `POST /api/capture-guide`. **Just keep it** writes a note and capture
+event with the same ID. Old clients can still keep a picture without
+analysis or send a guided photo question with its selection. An explicit
+word save starts or reuses intake. A direct question goes to `ask`.
+Choosing a question about a line creates a `captureTask`.
 
 [Guided answers](../../src/tutor/situations/guided-ask.ts) appear as `guided-ask-v1` in Model activity. A guided answer cannot request a journal action. The journal saves the exchange in Tutor. For **Check my wording**, the `ask` event attributes the line to the learner. For other guided questions it keeps the line as context and records only the learner’s own response as their text. [Before and after examples](../../docs/evaluation/trials/2026-12-19-guided-questions/README.md)
 

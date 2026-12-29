@@ -153,7 +153,7 @@ function createNoteDetails({ node, link, retryControl }) {
   return { triageDetails, appendOriginalNotes };
 }
 
-export function createHomeHistory({ get, node, link, submit, loadReadingPreviews, wordSwitch }) {
+export function createHomeHistory({ openPhoto, get, node, link, submit, loadReadingPreviews, wordSwitch }) {
   const list = get('history-entries');
   const earlier = get('history-earlier');
   const undated = get('history-undated');
@@ -163,6 +163,11 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
   let undatedRows = [];
   let showingUndated = false;
   let entries = [];
+  // Pick at most one deferred encounter from the initial History, never the
+  // save that just arrived or a succession of requests to clear a backlog.
+  let returningKey;
+  let arrived = false;
+  let datedPage = [];
   let zone;
   let state;
   let expanded;
@@ -229,7 +234,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     dialog.onclose = () => {
       preview.append(frame);
       dialog.remove();
-      const trigger = list.querySelector('.history-photo');
+      const trigger = preview.closest('.history-photo') || list.querySelector('.history-photo');
       if (trigger?.dataset.historyKey === entryKey(entry)) trigger.focus({ preventScroll: true });
     };
     dialog.onkeydown = event => event.stopPropagation();
@@ -258,6 +263,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       : 'Photo · ' + entry.text;
     frame.append(image);
     const focus = createPhotoFocus(frame);
+    if (entry.photo.oval) frame.querySelector('.photo-frame').classList.add('oval');
     const caption = node('span', 'Loading photo…');
     button.append(frame, caption);
     button.disabled = true;
@@ -326,6 +332,14 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     if (triage) {
       trackDisplay(original, { kind: 'external', id: save.id });
       parent.append(triageDetails(save));
+    }
+    for (const entry of save.photos || []) parent.append(photoPreview(entry));
+    if (save.exploration) {
+      const resume = node('button', 'Explore this photo', 'photo-link');
+      resume.type = 'button';
+      if (save.exploration.links.length) resume.textContent = 'Open ' + save.exploration.links.join('、') + ' with this photo';
+      resume.onclick = () => openPhoto(save.id, () => resume.isConnected ? resume : findRow(key));
+      parent.append(resume);
     }
     if (save.offer) parent.append(wordSwitch(save.offer, () => saveElement(key)));
     if (externalNotes) appendOriginalNotes(parent, externalNotes);
@@ -426,24 +440,64 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     }
   }
 
+  function photoInvitation(entry) {
+    function returnTarget() {
+      const row = findRow(entry.key);
+      if (row) return row;
+      const title = get('history-title');
+      title.tabIndex = -1;
+      return title;
+    }
+    const box = node('div', undefined, 'photo-return');
+    const resume = node('button', undefined, 'photo-resume');
+    const image = node('img');
+    image.alt = 'Saved photo';
+    showWhenVisible(image, entry.photo.path + '?thumbnail');
+    const line = node('span');
+    const { opening } = entry.save.exploration;
+    if (opening) {
+      const seal = node('span', '师', 'tutor-seal');
+      seal.ariaHidden = 'true';
+      line.append(seal, ' ', excerpt(opening), ' ');
+    }
+    line.append(node('span', 'Explore →', 'photo-go'));
+    resume.append(image, line);
+    resume.onclick = () => openPhoto(entry.save.id, returnTarget);
+    const dismiss = node('button', '×', 'photo-dismiss');
+    dismiss.title = dismiss.ariaLabel = 'Keep in date order';
+    dismiss.onclick = async () => {
+      if (await submit({ type: 'photoSeen', photoId: entry.save.id })) returnTarget().focus({ preventScroll: true });
+    };
+    for (const button of [resume, dismiss]) {
+      button.type = 'button';
+      button.dataset.mutation = '';
+    }
+    box.append(resume, dismiss);
+    return box;
+  }
+
   function showEntries() {
     if (!state) return;
     renderUndated();
     const now = new Date();
     const active = document.activeElement;
     const focused = list.contains(active) && active.dataset.historyKey;
+    if (returningKey === expanded || returningKey === focused) returningKey = undefined;
+    const invite = !showingUndated && returningKey && entries.find(entry => entry.key === returningKey &&
+      entry.save?.exploration?.revisit && (entry.save.exploration.opening || entry.save.exploration.failed));
+    datedPage = invite ? entries.filter(entry => entry !== invite) : entries;
     for (const keep of [focused, origin?.key, expanded]) {
-      if (keep) limit = Math.max(limit, entries.findIndex(entry => entryKey(entry) === keep) + 1);
+      if (keep) limit = Math.max(limit, datedPage.findIndex(entry => entryKey(entry) === keep) + 1);
     }
-    earlier.hidden = showingUndated || entries.length <= limit;
-    const page = showingUndated ? undatedRows : entries.slice(0, limit);
+    earlier.hidden = showingUndated || datedPage.length <= limit;
+    const page = showingUndated ? undatedRows : datedPage.slice(0, limit);
     const open = expanded && page.find(entry => entryKey(entry) === expanded);
     const detail = open && previewFor(open, state);
     // Closed rows need only their labels and counts. A reading may have
     // hundreds of messages that have no effect on the collapsed list.
     const headers = page.map(({ key, time, href, text, label, more, words, photo }) =>
       [key, time, href, text, label, more, words?.length, photo]);
-    const snapshot = JSON.stringify([zone, now.toDateString(), showingUndated, headers, current, open, open?.words ? null : detail]);
+    const snapshot = JSON.stringify([zone, now.toDateString(), showingUndated, headers, invite?.key, current, open, open?.words ? null : detail]);
     if (visible === snapshot) return;
     const previous = open && findRow(expanded);
     const updating = previous?.getAttribute('aria-expanded') === 'true';
@@ -472,7 +526,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       midnight = setTimeout(showEntries, next - now);
     }
     let day;
-    const items = [];
+    const items = invite ? [photoInvitation(invite)] : [];
     for (const entry of page) {
       const heading = showingUndated ? 'Undated saves' : historyDay(entry.time, now);
       if (heading !== day) items.push(node('h3', heading));
@@ -515,7 +569,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
   }
 
   earlier.onclick = () => {
-    const firstNew = entries[limit];
+    const firstNew = datedPage[limit];
     limit += batch;
     showEntries();
     findRow(entryKey(firstNew)).focus();
@@ -567,6 +621,10 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
 
   function render({ entries: dated, undated: saves }, updated) {
     rows = dated;
+    if (!arrived) {
+      returningKey = dated.find(row => row.save?.exploration?.revisit)?.key;
+      arrived = true;
+    }
     undatedRows = saves.map(row => row.word ? { ...row, words: [row.word] } : row);
     state = updated;
     const { tutor, chat } = state.undatedQuestions ?? {};

@@ -61,25 +61,31 @@ test('a phone can reopen the ChatGPT original and see its review from History', 
 });
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-  test('keep a photo, reopen it, look up a word and resume reading at ' + viewport.width, async t => {
+  test('reopen a photo and a circled follow-up, look up a word and resume reading at ' + viewport.width, async t => {
     const app = await hostedJournal(t, {}, undefined, { models: 'off', release: 'v1' });
     const page = await app.openPage({ viewport });
     const chooser = page.waitForEvent('filechooser');
     await page.locator('#stash-photo').click();
     await (await chooser).setFiles('test/river-postcard.jpg');
-    // The point button exists while the file is still decoding. A key
-    // press at that point can submit the form instead of selecting a region.
-    const point = page.locator('#photo-focus .photo-point');
-    await expect(point).toBeVisible();
-    await point.press('Enter');
-    await expect(page.locator('#photo-focus .photo-mark')).toBeVisible();
+    await page.locator('#word-text').fill('Beside the river');
     await page.locator('#stash-keep').click();
     await page.locator('#stash-receipt a').click();
     await page.reload();
     const photo = page.locator('.history-photo img').first();
     await expect(photo).toHaveAttribute('src', /^blob:/);
     await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-    await expect(page.locator('.history-photo .photo-mark').first()).toBeVisible();
+    const explore = page.getByRole('button', { name: 'Explore this photo' });
+    const session = page.locator('#photo-session');
+    await explore.click();
+    await session.locator('.photo-pencil').click();
+    await session.locator('.photo-point').press('Enter');
+    await expect(session.locator('.photo-attachment .photo-mark')).toBeVisible();
+    await session.getByRole('button', { name: 'Send follow-up' }).click();
+    await expect(session.locator('.photo-marked .photo-mark')).toBeVisible();
+    await page.reload();
+    await explore.click();
+    await expect(session.locator('.photo-marked .photo-mark')).toBeVisible();
+    await page.locator('#photo-done').click();
 
     await page.goto(new URL('/#library', page.url()).href);
     await page.locator('#library-reading-after-the-show').click();

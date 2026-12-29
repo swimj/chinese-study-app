@@ -166,16 +166,15 @@ test('a tall photo and actions stay in the page flow with enlarged text', async 
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#stash-photo').press('Enter');
   await (await chooser).setFiles('test/river-postcard.jpg');
-  await expect(page.locator('.photo-point')).toBeVisible();
+  await expect(page.locator('#capture-image')).toBeVisible();
   await expectHomeFits(page, frame);
-  await page.locator('.photo-point').press('Enter');
-  await expect(page.locator('.photo-mark')).toBeVisible();
+  await page.locator('#word-text').fill('On the train');
   await page.screenshot({ path: info.outputPath('photo.png') });
   await page.locator('#stash-back').click();
   await expect(page.locator('#stash-photo')).toBeFocused();
   await expectHomeFits(page, frame);
   await page.locator('#stash-photo').press('Enter');
-  await expect(page.locator('.photo-mark')).toBeVisible();
+  await expect(page.locator('#word-text')).toHaveValue('On the train');
   await expectHomeFits(page, frame);
 
   await page.addStyleTag({ content: ':root { font-size: 150% }' });

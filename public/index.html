@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/journal.css" />
     <link rel="stylesheet" href="/home.css" />
     <link rel="stylesheet" href="/photo-focus.css" />
+    <link rel="stylesheet" href="/photo-session.css" />
     <link rel="stylesheet" href="/chat-rail.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -40,10 +41,14 @@
                 <section class="capture" aria-labelledby="word-heading">
                   <div id="stash-heading">
                     <h2 id="word-heading" tabindex="-1">Stash anything</h2>
+                    <button id="photo-done" type="button" hidden>Done</button>
+                    <button id="photo-back" type="button" hidden></button>
                   </div>
                   <div class="capture-body">
                     <div id="stash-receipt" role="status"></div>
                     <p id="word-refresh-error" class="sub" hidden></p>
+                    <div id="photo-session" hidden></div>
+                    <div id="photo-progress" role="status" hidden></div>
                     <form id="word-form">
                       <div id="stash-choices">
                         <button type="button" id="stash-photo" data-icon="image">Photo or screenshot</button>

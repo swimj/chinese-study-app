@@ -1,4 +1,5 @@
 import type { TurnContext, TutorResult } from '../tutor.ts';
+import { photoExplore } from './photo-explore.ts';
 import { capture } from './capture.ts';
 import { externalTriage } from './external-triage.ts';
 import { guidedAsk } from './guided-ask.ts';
@@ -21,7 +22,7 @@ import { conversationVoice, voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
-export const situations = { ask, guidedAsk, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, notice, chatNotice, teach, correctionLesson, contrastLesson, refresh, wordVariant, admit };
+export const situations = { ask, guidedAsk, photoExplore, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, notice, chatNotice, teach, correctionLesson, contrastLesson, refresh, wordVariant, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
 
@@ -29,6 +30,7 @@ export type SituationOutput<K extends SituationName> = ReturnType<(typeof situat
 export const promptVersions: Record<SituationName, string> = {
   ask: 'ask-v8',
   guidedAsk: 'guided-ask-v1',
+  photoExplore: 'photo-explore-v1',
   capture: 'capture-v2',
   externalTriage: 'external-triage-v3',
   wordIntake: 'wordIntake-v4',
@@ -51,6 +53,8 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
   switch (trigger) {
     case 'externalTriage':
       return 'externalTriage';
+    case 'photoExplore':
+      return 'photoExplore';
     case 'capture':
       return 'capture';
     case 'guidedAsk':
@@ -107,6 +111,7 @@ export function instructionsFor(name: SituationName): string {
 const validators: { [K in SituationName]: (result: TutorResult, input: TurnContext) => SituationOutput<K> } = {
   ask: ask.validate,
   guidedAsk: guidedAsk.validate,
+  photoExplore: photoExplore.validate,
   capture: capture.validate,
   externalTriage: externalTriage.validate,
   wordIntake: wordIntake.validate,

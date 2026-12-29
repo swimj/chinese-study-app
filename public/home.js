@@ -162,11 +162,23 @@ export function homeEntries(state) {
     saved.set(item.id, { ...item });
   }
   saveLinks(saved, state.wordIntakes);
+  const hiddenContext = new Set();
+  // Join by saved word ID. The spelling alone can't identify the learner's sense.
+  for (const item of state.saved) {
+    if (!item.photo) continue;
+    for (const turn of item.photo.turns) {
+      if (!turn.wordId) continue;
+      // The image evidence is for admission. Unlinking shouldn't expose it as a note.
+      hiddenContext.add(turn.wordId);
+      const word = turn.linked && saved.has(item.id) && saved.get(turn.wordId);
+      if (word) (word.photos ??= []).push({ key: 'saved:' + item.id, text: word.title,
+        photo: { path: attachmentUrl(item.attachmentId), focus: turn.focus, oval: true } });
+    }
+  }
   const readings = new Map(state.reading.documents.map(doc => [doc.id, { title: doc.title, saves: [] }]));
   const visibility = readingVisibility(state.board);
   // A routed word may carry a copy of its source note. A reused word
   // keeps its own original context, even if a later note was deleted.
-  const hiddenContext = new Set();
   for (const intake of state.wordIntakes || []) {
     if (!intake.externalNoteId || !deleted.has('saved:' + intake.externalNoteId)) continue;
     for (const id of intake.savedIds || []) {
@@ -208,6 +220,11 @@ export function homeEntries(state) {
     const save = { key, title: item.title, word: !item.attachmentId && (item.kind === 'Word' || Boolean(lookup)),
       ...lookup, ...item.word, offer: item.offer, attachmentId: item.attachmentId, focus: item.focus,
       triage: item.triage, wordDestinations: item.wordDestinations, externalNotes: item.externalNotes, id: item.id };
+    if (item.photos) save.photos = item.photos;
+    if (item.photo) {
+      save.exploration = { revisit: item.photo.revisit, opening: item.photo.turns[0]?.reply,
+        failed: !!item.photo.failed, links: item.photo.turns.filter(turn => turn.linked).map(turn => turn.word.form) };
+    }
     if (item.attachmentId && item.title === 'Photo' && item.source) save.title = item.source;
     if (item.message || item.practice) {
       if (item.message) Object.assign(save, messageSource(item.message));

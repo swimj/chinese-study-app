@@ -13,6 +13,7 @@ function turn(body) {
   let kind = keys[0] ?? 'chat';
   if (keys.includes('valid_alternative')) kind = 'feedback';
   else if (keys.includes('action')) kind = input.allowedForms ? 'exercise' : 'tutor';
+  else if (keys.includes('imageEvidence') && keys.includes('reply')) kind = 'photoExplore';
   else if (keys.includes('reply')) kind = 'guided';
   return { kind, input, images };
 }

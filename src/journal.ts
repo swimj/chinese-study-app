@@ -25,6 +25,7 @@ import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, t
 import { conversationMessage, messageSelection, resolveMessageSelection, type MessagePlace } from './tutor/message-selection.ts';
 import type { MessageSource, PracticeVisit } from './reading/reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity/activity.ts';
+import { finishPhoto, photoContext, photoLink, photoReply, photoSeen, requestReply, retryPhoto, type PhotoSession } from './intake/photo.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './storage/attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './tutor/situations/capture.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './reading/import-validation.ts';
@@ -134,6 +135,7 @@ const emptyBoard = (): Board => ({ archivedGroups: [], deletedGroups: [], delete
 
 export const actionSchema = z.discriminatedUnion('type', [
   addWordAction, clarifyWordAction, retryWordAction, switchWordSenseAction,
+  photoReply, retryPhoto, photoLink, photoSeen,
   z.object({ id, type: z.literal('externalLearningMoment'), ...learningMomentFields }),
   z.object({ id, type: z.literal('retryExternalTriage'), noteId: id }),
   z.object({
@@ -142,6 +144,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     attachmentId: attachmentIdSchema.optional(),
     captureKind: captureKindSchema.optional(),
     captureIntent: captureIntentSchema.optional(),
+    photoPath: z.enum(['explore', 'later']).optional(),
     focus: captureFocusSchema.optional(),
     question: z.string().trim().min(1).max(2048).optional(),
     response: z.string().trim().min(1).max(2000).optional(),
@@ -150,6 +153,7 @@ export const actionSchema = z.discriminatedUnion('type', [
       if (a.focus && !a.attachmentId) return false;
       if (a.attachmentId && a.captureKind && !['photo', 'anything'].includes(a.captureKind)) return false;
       if (a.captureKind === 'photo' && !a.attachmentId) return false;
+      if (a.photoPath) return a.captureKind === 'photo' && !a.captureIntent && !a.question && !a.response;
       if (a.captureKind === 'word' && (a.text.length > 320 || !/\p{Script=Han}/u.test(a.text))) return false;
       if (a.captureIntent === 'custom' ? !a.question : a.question) return false;
       if (a.response && !['understanding', 'wording', 'tone'].includes(a.captureIntent ?? '')) return false;
@@ -445,7 +449,7 @@ type Item = SavedWordItem & {
   practice?: PracticePlace;
   message?: MessagePlace;
   triage?: NoteTriage; reference?: Reference;
-  attachmentId?: string; focus?: CaptureFocus;
+  attachmentId?: string; focus?: CaptureFocus; photo?: PhotoSession;
 };
 /** landed: whether an open answer landed as an apt reply, judged by the feedback; not shown as a grade. */
 type RevealHook = { status: 'pending' | 'failed' } | { status: 'ready'; text: string };
@@ -2076,10 +2080,11 @@ async function keepCapture(s: State, a: HomeCapture, outbox: Outbox, now: string
   appendSaved(s, {
     id, savedAt: now, kind: 'Note', title, detail: longNote ? text : '',
     source: context || '', attachmentId, focus,
+    ...(a.photoPath && { photo: { revisit: a.photoPath === 'later', turns: [], pending: { id, text, focus } } }),
   });
   outbox.events.push({
     id, at: now, kind: 'capture', surface: 'home', ref: id, text,
-    context: { context, attachmentId, focus, intent: 'keep' },
+    context: { context, attachmentId, focus, intent: a.photoPath ?? 'keep' },
   });
 }
 
@@ -3091,9 +3096,48 @@ async function mutate(
   s.notice = '';
   switch (a.type) {
     case 'capture':
-      if (a.captureIntent === 'keep') return keepCapture(s, a, outbox, now);
+      if (a.captureIntent === 'keep' || a.photoPath) return keepCapture(s, a, outbox, now);
       if (isReadingLink(a)) return;
       return handleHomeCapture(s, backend, a, outbox, undefined, onChatText);
+    case 'photoSeen':
+    case 'photoReply':
+    case 'retryPhoto':
+    case 'photoLink': {
+      const item = s.saved.find(row => row.id === a.photoId);
+      if (!item?.photo || !item.attachmentId || deletedPiece(s.board, 'saved', item.id))
+        throw new JournalConflict('This photo is unavailable.');
+      const photo = item.photo;
+      if (a.type === 'photoSeen') {
+        photo.revisit = false;
+        return;
+      }
+      if (a.type === 'photoReply' || a.type === 'retryPhoto') {
+        requestReply(photo, a);
+        if (a.type === 'photoReply') outbox.events.push({
+          id: a.id, at: now, kind: 'capture', surface: 'home', ref: item.id, text: a.text,
+          context: { attachmentId: item.attachmentId, focus: a.focus, after: a.after },
+        });
+        return;
+      }
+      const turn = photo.turns.find(t => t.id === a.turnId);
+      if (!turn?.word) throw new JournalConflict('This word is unavailable.');
+      // Unlinking only changes the illustration. Reattaching it is not another admission.
+      turn.linked = a.linked;
+      if (!a.linked || turn.wordId) return;
+      const { form, ...content } = turn.word;
+      const { description, transcription } = turn.imageEvidence;
+      const context = ['Photo: ' + description, transcription, turn.reply].filter(Boolean).join('\n');
+      // Save this particular usage. Never assume two senses match just because the form does.
+      const intake: WordIntake = { id: a.id, requestId: a.id, text: form, context, intent: 'save', history: [], status: 'pending' };
+      finishWord(intake, s.saved, { kind: 'ready', saveRequested: true, explanation: turn.reply,
+        words: [{ title: form, ...content, sense: 'occurrence', reuseId: null, alternative: null }] }, outbox.sensesFor);
+      s.wordIntakes.push(intake);
+      turn.wordId = savedOf(s, intake)[0].id;
+      outbox.events.push({ id: a.id, at: now, kind: 'addWord', surface: 'home', text: form, ref: item.id,
+        context: { context, intent: 'save', photoTurnId: turn.id, attachmentId: item.attachmentId, focus: turn.focus } });
+      await judgeReusedSave(s, intake, form, outbox);
+      return;
+    }
     case 'addWord': {
       // Adding a word by name is an explicit save.
       outbox.events.push({ id: a.id, at: now, kind: 'addWord', surface: 'home', text: a.text, context: { context: a.context, intent: 'save' } });
@@ -4340,6 +4384,38 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   let closed = false;
   // Model work runs outside the user action queue. Only its short commit joins
   // the queue, so it sees intervening actions and cannot overwrite a user turn.
+  async function explorePhotos() {
+    while (!closed) {
+      const snapshot = read().s;
+      const item = snapshot.saved.find(row => row.photo?.pending && !deletedPiece(snapshot.board, 'saved', row.id));
+      if (!item?.photo?.pending) return;
+      const { photo, attachmentId, id, source } = item;
+      if (!attachmentId) throw new Error('Missing photo attachment');
+      const requestId = item.photo.pending.id;
+      await background('Explore photo', requestId, async () => {
+        let answer: SituationOutput<'photoExplore'> | undefined;
+        try {
+          const bytes = await fetchAttachment(path, attachmentId);
+          answer = await consult(backend, 'photoExplore', photoContext(photo, bytes, source));
+        } catch {
+          // Keep the original and the unanswered question together for an explicit retry.
+        }
+        await enqueue(() => {
+          if (closed) return;
+          atomic(db, () => {
+            const { s, journalRevision } = read();
+            const current = s.saved.find(row => row.id === id)?.photo;
+            if (!current || deletedPiece(s.board, 'saved', id) || !finishPhoto(current, requestId, answer)) {
+              activityOutcome('Discarded');
+              return;
+            }
+            writeJournal(s, journalRevision);
+            activityOutcome(answer ? 'Applied' : 'Failed');
+          });
+        });
+      });
+    }
+  }
   async function triageExternalNotes() {
     while (!closed) {
       const note = read().s.saved.find(item => item.triage?.status === 'pending');
@@ -5096,6 +5172,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     },
     checks: () => planChecks(practiceInputs(), read('practice').s),
   });
+  const photos = worker(explorePhotos);
   const triage = worker(triageExternalNotes);
   const words = worker(prepareWords);
   const notices = worker(prepareNotices);
@@ -5150,6 +5227,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     let { s } = snapshot;
     const { inputs } = snapshot;
     const practiceAction = practiceActions.has(a.type);
+    const photoRequest = (a.type === 'capture' && a.photoPath) || a.type === 'photoReply' || a.type === 'retryPhoto';
     const hash = createHash('sha256').update(JSON.stringify(a)).digest('hex');
     const old = repository.receiptFor(db, a.id);
     const result = (documentId?: string): ActionResult<V> => {
@@ -5160,7 +5238,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       if (a.type === 'selectThread' && a.quick) return { ...state, selectedThreadId: selectedThread(snapshot.s, a).id };
       if (a.type !== 'capture') return state;
       // Immutable intake IDs also identify the capture result on a receipt replay.
-      if (a.captureIntent === 'keep') return { ...state, captureResult: { id: a.id, kind: 'kept' } };
+      if (a.captureIntent === 'keep' || a.photoPath) return { ...state, captureResult: { id: a.id, kind: 'kept' } };
       const captureResult: CaptureResult = isReadingLink(a)
         ? { id: a.id, kind: 'reading', url: a.text }
         : { id: a.id, kind: s.wordIntakes.some(item => item.id === a.id) ? 'word' : 'tutor' };
@@ -5307,6 +5385,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         }
         if (a.type === 'reveal' && s.practice.result?.hook?.status === 'pending') activity.link('Practice reveal hook', a.id);
         if (s.practice.wordLapses?.some(l => l.pending.includes(a.id))) activity.link('Prepare word retry', a.id);
+        if (photoRequest) activity.link('Explore photo', a.id);
         if ((a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') &&
             s.saved.some(item => item.triage?.status === 'pending' && item.triage.requestId === a.id))
           activity.link('External tutor review', a.id);
@@ -5327,6 +5406,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (a.type === 'practice' && s.practice.session) activity?.practice(s.practice.session.id, s.practice.mode);
     if (a.type === 'answer' && deck.session) activity?.practice(deck.session.id, deck.mode, 'answer');
     if (practiceAction) activity?.link('Practice receipt', a.id);
+    if (photoRequest) photos.wake();
     if (a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') triage.wake();
     if (!practiceAction && s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
     if (outbox.events.length || a.type === 'timeZone') notices.wake();
@@ -5432,6 +5512,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     }
   }
   if (repository.undelivered(db).length) tutorActions.wake();
+  photos.wake();
   triage.wake();
   wakeWords();
   notices.wake();
@@ -5501,6 +5582,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         tutorActions.busy() || !!repository.undelivered(db).length ||
         curation.busy() || shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || triage.busy() || words.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() ||
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
+        photos.busy() || s.saved.some(item => item.photo?.pending && !deletedPiece(s.board, 'saved', item.id)) ||
         s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending')
       );
     },

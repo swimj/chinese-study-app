@@ -40,9 +40,15 @@ starts word intake and **Ask a question** goes straight to the tutor.
 When a word has several common meanings, name the choice in the reply
 and put the other reading and meaning on a single **Switch to** button.
 Keep the choice available in History after the preview fades.
-With **A phrase or line** or **Photo or screenshot**, the learner can
-keep the original or ask for help. They can point to a detail while
-preserving the whole picture. **Actually anything** accepts free input,
+With **A phrase or line**, keep the original or ask for help.
+**Photo or screenshot** offers **Explore this** and **Come back to this**.
+Both keep the picture first. Explore opens a short tutor observation in
+Stash’s place. The other choice lets the learner leave immediately and
+brings one picture to the top of History on a later visit. In either
+case a learner can circle a detail in a follow-up or open a word in the
+reply and choose to keep the picture with that use of the word.
+
+**Actually anything** accepts free input,
 offers optional context for Chinese text and opens import for a standalone
 web link.
 

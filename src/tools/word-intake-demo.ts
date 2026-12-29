@@ -18,7 +18,7 @@ export const demoStashGlosses: Record<string, string> = {
 };
 
 export const demoBudgetSign = { transcription: '本月预算', description: 'A label showing the budget for this month.' };
-const screenshotWord = {
+export const screenshotWord = {
   title: '预算', pinyin: 'yùsuàn', meaning: 'A budget, the amount planned for spending.',
   example: '这个月的预算是多少？', translation: 'What is the budget for this month?',
 };

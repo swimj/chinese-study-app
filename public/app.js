@@ -5,6 +5,7 @@ import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } 
 import { withIcon } from './icons.js';
 import { createChatRail } from './chat-rail.js';
 import { captureForReply, createTutorPreviews } from './tutor-previews.js';
+import { createPhotoExploration } from './photo-exploration.js';
 import { createPhotoFocus } from './photo-focus.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress, practiceWait } from './turn-progress.js';
@@ -287,7 +288,12 @@ images.bind(tutorDraft, () => 'tutor', {
     renderTutorContext();
   },
 });
+const photos = createPhotoExploration({
+  get, submit, current: () => state, canSubmit: () => Boolean(state && !busy && !ui.pending),
+  onOpen() { if (ui.tutorOpen) setTutor(false); },
+});
 const capture = createCapture({
+  onExplore: (id, preview) => photos.open(id, get('stash-photo'), preview),
   get, submit, ui, persist,
   guide: body => postJson('/api/capture-guide', body),
   savedPieceHref,
@@ -497,7 +503,7 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
-const homeHistory = createHomeHistory({ get, node, link, submit, loadReadingPreviews, wordSwitch });
+const homeHistory = createHomeHistory({ openPhoto: photos.open, get, node, link, submit, loadReadingPreviews, wordSwitch });
 function renderWall() {
   renderPracticeTicket();
   const reading = readingOffer(state);
@@ -513,6 +519,7 @@ function renderWall() {
   renderReadingProgress(book.querySelector('.home-reading-progress'), reading?.progress);
   get('continue-reading').hidden = !reading?.progress;
   get('percent-read').textContent = reading?.progress ? reading.progress.percent + '% read' : '';
+  photos.refresh();
   homeHistory.render(homeEntries(state), state);
 }
 
@@ -822,6 +829,7 @@ function renderPending() {
 function markBusy(value) {
   if (account?.signal.aborted) return;
   busy = value;
+  photos.setBusy(value || Boolean(ui.pending));
   get('retry').disabled = value;
   schedulePracticePoll();
   const waiting = value || !state || Boolean(ui.pending);
@@ -2213,9 +2221,9 @@ async function runAction(action) {
     }
     if (action.type === 'capture') {
       const result = updated.captureResult;
-      const atCapture = page === 'home' && location.hash === startingHash && !importDialog.open
-        && !get('word-text').value.trim() && !get('word-context').value.trim() && !capture.hasAttachment();
-      if (result.kind === 'kept') capture.kept(action);
+      const atHome = page === 'home' && location.hash === startingHash && !importDialog.open;
+      const atCapture = atHome && !get('word-text').value.trim() && !get('word-context').value.trim() && !capture.hasAttachment();
+      if (result.kind === 'kept') capture.kept(action, atHome && !ui.tutorOpen);
       else if (result.kind === 'reading') {
         if (atCapture) {
           importUrl = result.url;
@@ -2237,7 +2245,7 @@ async function runAction(action) {
     }
     if (err.status === 400 || err.status === 409 || (err.status === 404 && action.attachmentId)) {
       if (action.type === 'annotationPost' && action.askTutor) annotations.restore(action);
-      if (action.type === 'capture') capture.restore(action);
+      if (action.type === 'capture') capture.restore(action, err.status);
       if (action.type === 'tutor') {
         images.restore('tutor', action.attachmentId);
         if (!ui.tutorContext && !ui.tutorReply) {
