@@ -1,6 +1,8 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { sandbox } from '../../test/session.ts';
 import { openJournal } from '../journal.ts';
 import { ask } from '../tutor/situations/ask.ts';
 
@@ -8,7 +10,9 @@ test('a reading shares its recent questions in both directions, excluding notes 
   // Both sources can record turns in the same millisecond. Event order breaks ties.
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T04:00:00Z') });
   const calls: ReturnType<typeof ask.buildInput>[] = [];
-  const journal = openJournal(':memory:', {
+  const box = sandbox();
+  t.after(box.done);
+  const journal = openJournal(box.path, {
     mode: 'demo', friend: async () => assert.fail(),
     tutor: async input => {
       calls.push(ask.buildInput(input));
@@ -44,7 +48,7 @@ test('a reading shares its recent questions in both directions, excluding notes 
   assert.deepEqual(journal.get().readingQuestions[ownerId], [
     { annotationId, index: 1 }, { tutorIndex: 2 }, { annotationId, index: 3 },
   ]);
-  await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'annotation', pieceId: annotationId });
+  recordOldDeletion(box.path, 'annotation', annotationId);
   await bar('What about the umbrellas?');
   const remaining = calls.at(-1)!.recentTutorTurns;
   assert.ok(Array.isArray(remaining));

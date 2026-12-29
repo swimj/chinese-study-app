@@ -76,8 +76,6 @@ test('a closed quick chat stays addressable, splitting after three quiet hours, 
     { id: 'new question', threadId: 'quick', at: at(538), text: 'new question', more: 0 },
   ]);
   s.board.archivedGroups.push('chat:quick');
-  assert.deepEqual(rows(), [first]);
-  s.board.archivedGroups.pop();
   assert.deepEqual(rows(), [first, ...quick]);
   s.board.deletedGroups.push('chat:quick');
   s.board.deletedPieces.push({ kind: 'line', pieceId: first.id, actionId: 'deleted' });

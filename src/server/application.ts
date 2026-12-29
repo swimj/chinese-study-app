@@ -79,7 +79,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   timeZone: 'Set learning time zone', flagExercise: 'Flag practice exercise',
   lessOfThisTopic: 'Less of this topic',
   clarifyWord: 'Clarify word', retryWord: 'Retry word preparation',
-  organizeReadings: 'Organize readings', boardGroup: 'Organize board item', deletePiece: 'Delete scrapbook piece',
+  organizeReadings: 'Organize readings',
 };
 
 export class RequestError extends Error {

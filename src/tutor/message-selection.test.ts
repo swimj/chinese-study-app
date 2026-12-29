@@ -1,3 +1,4 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -71,7 +72,7 @@ test('a saved partner phrase is one expression of interest, independent of the s
   const start = reply.lastIndexOf('车站');
   const other = await j.act(capture({ ...place, start, end: start + 2 }));
   assert.equal(other.saved.length, 2);
-  await j.act({ type: 'deletePiece', id: randomUUID(), kind: 'saved', pieceId: item.id });
+  recordOldDeletion(path, 'saved', item.id);
   assert.equal((await j.act(save)).board.deletedPieces[0].pieceId, item.id);
   assert.deepEqual(j.getThread(threadId)!.turns, turns);
   assert.equal((await j.act(capture(place))).saved.length, 3);

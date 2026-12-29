@@ -1,3 +1,4 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import { recordOldReminder } from '../../test/legacy-reminders.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
@@ -52,7 +53,7 @@ export async function sealedJournal(release = 'seed', { pending = true, marker =
   const devJpeg = image(marker + 1), devShot = operator ? saveJpeg(path + '.dev-notes', devJpeg) : undefined;
   const jpeg = image(marker - 1), attachmentId = saveAttachment(path, jpeg);
   const tutorJpeg = image(marker), tutorShot = saveAttachment(path, tutorJpeg);
-  const visible = randomUUID(), hidden = randomUUID(), legacy = randomUUID(), deletion = randomUUID();
+  const visible = randomUUID(), hidden = randomUUID(), legacy = randomUUID();
   const reviewId = randomUUID(), external = randomUUID(), word = randomUUID(), deleted = randomUUID();
   const intake = randomUUID(), reply = randomUUID(), generation = randomUUID();
   const media = randomUUID(), work = randomUUID();
@@ -68,8 +69,8 @@ export async function sealedJournal(release = 'seed', { pending = true, marker =
     } });
     await journal.act({ id: visible, type: 'capture', text, attachmentId, captureKind: 'photo', captureIntent: 'keep' });
     await journal.act({ id: hidden, type: 'capture', text: '', attachmentId, captureKind: 'photo', captureIntent: 'keep' });
-    await journal.act({ id: deletion, type: 'deletePiece', kind: 'saved', pieceId: hidden });
   } finally { journal.close(); }
+  recordOldDeletion(path, 'saved', hidden);
   const db = new DatabaseSync(path);
   const language = openLanguageRelease(release);
   const lookup = readerLedger(path);

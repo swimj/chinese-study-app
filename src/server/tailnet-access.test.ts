@@ -240,7 +240,7 @@ test('JSON negotiates compression for state and errors and reports its encoded l
   assert.equal((await missing.json()).error, 'Page not found.');
 });
 
-test('stale picture controls cannot change the journal or claim a receipt', async t => {
+test('retired controls cannot change the journal or claim a receipt', async t => {
   const { port } = await start(t, 'copy', tailscale, '');
   const db = new DatabaseSync(join(app, '.local', 'live-copy.sqlite'), { readOnly: true });
   t.after(() => db.close());
@@ -251,6 +251,9 @@ test('stale picture controls cannot change the journal or claim a receipt', asyn
     { type: 'mediaReaction', mediaId: 'old', reaction: 'keep' },
     { type: 'mediaReaction', mediaId: 'old', reaction: 'notForMe' },
     { type: 'deletePiece', kind: 'media', pieceId: 'old' },
+    { type: 'deletePiece', kind: 'saved', pieceId: 'old' },
+    { type: 'boardGroup', key: 'chat:old', disposition: 'archived' },
+    { type: 'boardGroup', key: 'chat:old', disposition: 'deleted' },
   ]) {
     const response = await journalRequest(port, '127.0.0.1:' + port, '/api/action', { payload: { id: randomUUID(), ...action } });
     assert.equal(response.status, 400);
