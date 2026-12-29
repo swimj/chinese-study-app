@@ -81,7 +81,7 @@ async function promptText(prompt, text, select = false) {
   }, { text, select });
 }
 
-fixtureTest('the refresh sentence allows other lookups while protecting its target until help is open', { tag: '@webkit-phone' }, async ({ page, request, fixtureURL, isMobile }, info) => {
+fixtureTest('the refresh sentence allows other lookups while protecting its target until help is open', { tag: '@webkit-phone' }, async ({ page, request, fixtureSnapshot, fixtureURL, isMobile }, info) => {
   const practice = await openRefresh(page, fixtureURL);
   const prompt = practice.locator('.prompt');
   const mark = prompt.locator('mark');
@@ -133,7 +133,7 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
   if (isMobile) await save.tap();
   else await save.click();
   await expect(lookup).toBeHidden();
-  const saved = await (await request.get(fixtureURL + '/api/state')).json();
+  const saved = await fixtureSnapshot();
   expect(saved.saved.find(p => p.practice)).toMatchObject({ title: '演员', source: sentence });
   await expect(practice.getByRole('button', { name: 'Let me check', exact: true })).toBeVisible();
 

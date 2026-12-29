@@ -344,7 +344,8 @@ test('original tutor note preserves the lesson, draft, translation and feedback'
     translation: 'Let’s go tomorrow instead.',
     teaching: ['When plans change', '今天 or 明天？'].map(text => ({ parts: [{ kind: 'note', text }] })) };
   const { full, compact } = await journalFixture(page, request, { card });
-  full.saved.push(note);
+  await page.route(url => url.pathname === '/api/history' && url.searchParams.get('note') === note.id,
+    route => route.fulfill({ json: { note } }));
   const attempt = correctAttempt(card);
   await feedbackReads(page, [attempt], full.practiceRevision + 1);
   const writes = [];

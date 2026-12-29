@@ -206,7 +206,6 @@ test('a late guide cannot interrupt a switch to free input or overwrite its draf
 });
 
 test('a ready word can refresh its later dictionary label without polling indefinitely on failure', async t => {
-  const pending = [{ id: 'new', dictionary: { pending: true } }];
   let polls = 0;
   const { watch, get } = openComposer({}, () => true, undefined, async () => { polls++; });
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -214,13 +213,13 @@ test('a ready word can refresh its later dictionary label without polling indefi
     t.mock.timers.tick(30000);
     await Promise.resolve();
   }
-  watch([], pending, 'live');
+  watch(false, 'new');
   await advance();
   assert.equal(polls, 1);
-  watch([], [{ id: 'new', dictionary: { senseId: 'matched' } }], 'live');
+  watch(false);
   await advance();
   assert.equal(polls, 1);
-  watch([], pending, 'live');
+  watch(false, 'new');
   for (let i = 0; i < 6; i++) await advance();
   assert.equal(polls, 4);
   assert.equal(get('word-refresh-error').hidden, true);

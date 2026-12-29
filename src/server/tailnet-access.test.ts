@@ -13,7 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import type { learningMomentSchema } from '../tutor/external-learning-moment.ts';
-import type { openJournal } from '../journal.ts';
+import { readJournal, type openJournal } from '../journal.ts';
 import { maxAttachmentBytes } from '../storage/attachments.ts';
 import { seedCatalogue } from '../../test/queued.ts';
 import { writeReleaseFixture } from '../../test/reader-release-fixture.ts';
@@ -275,7 +275,10 @@ test('practice actions and revision polls return only the displayed exercise and
     return view;
   }
   const full = JSON.parse((await request('/api/state')).text);
-  assert.deepEqual(full.pending, []);
+  assert.ok(!('pending' in full));
+  assert.ok(!('historyExchanges' in full) && !('historyWords' in full) && !('saved' in full) && !('activity' in full));
+  assert.deepEqual(await request('/api/history?progress=' + full.history.revision), { status: 304, text: '' });
+  assert.equal((await request('/api/history?learnerId=foreign')).status, 400);
   assert.equal(typeof full.practiceRevision, 'number');
   const thread = await request('/api/action', { id: randomUUID(), type: 'newThread', title: 'Afternoon chat' });
   assert.equal(thread.status, 200);
@@ -391,7 +394,9 @@ test('stdio saves distinct tutoring examples and keeps one note and activity ent
   async function readState(): Promise<Pick<JournalView, 'activity' | 'saved' | 'wordIntakes'>> {
     const response = await journalRequest(port, host, '/api/state');
     assert.equal(response.status, 200);
-    return JSON.parse(response.text);
+    const state = JSON.parse(response.text);
+    assert.ok(state.history && !('saved' in state) && !('activity' in state));
+    return readJournal(join(app, '.local', 'fixture.sqlite')).view;
   }
   const before = await readState();
   const source = 'External tutor · ChatGPT';

@@ -1,3 +1,4 @@
+import { historyView } from './history-view.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -62,8 +63,11 @@ export async function journalPage(t, { page, initial, onAction, onRequest }) {
         const id = new URL(path, window.location.href).searchParams.get('attemptId');
         return Response.json({ revision: 1, attempt: state.attempts.find(a => a.id === id) });
       }
-      if (path === '/api/action') return Response.json(onAction(JSON.parse(options.body), state) ?? state);
-      if (path === '/api/state') return Response.json(state);
+      if (path === '/api/action') {
+        const result = onAction(JSON.parse(options.body), state) ?? state;
+        return Response.json(result.saved ? historyView(result) : result);
+      }
+      if (path === '/api/state' || path.startsWith('/api/history?')) return Response.json(historyView(state, path));
       if (onRequest) return onRequest(path, options);
       assert.fail('Unexpected request: ' + path);
     },

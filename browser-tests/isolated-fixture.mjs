@@ -8,7 +8,9 @@ import { test } from '@playwright/test';
 export const fixtureTest = test.extend({
   fixtureDeck: ['week', { option: true }],
   devNotes: [false, { option: true }],
-  fixtureURL: async ({ fixtureDeck, devNotes }, use) => {
+  fixtureURL: async ({ fixtureServer }, use) => use(fixtureServer.url),
+  fixtureSnapshot: async ({ fixtureServer }, use) => use(fixtureServer.snapshot),
+  fixtureServer: async ({ fixtureDeck, devNotes }, use) => {
     const reservation = createServer().listen(0, '127.0.0.1');
     await once(reservation, 'listening');
     const { port } = reservation.address();
@@ -19,21 +21,23 @@ export const fixtureTest = test.extend({
       env: { ...process.env, JOURNAL_OPEN_WRITING: ['open-writing', 'saved-expression'].includes(fixtureDeck) ? '1' : '0',
         JOURNAL_DEV_NOTES: devNotes ? '1' : '0', JOURNAL_DEMO: '1', JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_PORT: String(port) },
       cwd: fileURLToPath(new URL('../', import.meta.url)),
-      stdio: ['ignore', 'pipe', 'inherit'],
+      stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
     });
-    let startup = '';
-    let ready;
-    const listening = new Promise(resolve => { ready = resolve; });
     const closed = once(child, 'close');
-    child.stdout.setEncoding('utf8').on('data', chunk => {
-      startup += chunk;
-      if (startup.includes('demo tutor · ' + fixtureURL)) ready();
-    });
+    let startup = '';
+    child.stdout.setEncoding('utf8').on('data', chunk => { startup += chunk; });
+    const listening = once(child, 'message');
+    async function snapshot() {
+      const result = once(child, 'message');
+      child.send('snapshot');
+      const [state] = await result;
+      return state;
+    }
     try {
       await Promise.race([listening, closed.then(([code]) => {
         throw new Error('Journal fixture exited before listening (' + code + '). ' + startup);
       })]);
-      await use(fixtureURL);
+      await use({ url: fixtureURL, snapshot });
     } finally {
       child.kill();
       await closed;

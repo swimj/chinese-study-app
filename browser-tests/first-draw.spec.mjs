@@ -111,9 +111,8 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
       const response = await route.fetch();
       const state = await response.json();
       if (empty) {
-        state.saved = [];
+        state.history = { zone: state.history.zone, entries: [], hasSaved: false, hasUndated: false };
         state.annotationThreads = [];
-        state.historyExchanges = [];
         state.undatedQuestions = {};
         state.threads.forEach(t => { t.hasTurns = false; });
         state.reading.positions = {};
@@ -127,7 +126,7 @@ fixtureTest('Long offers and empty rooms share the same slots on a phone', async
         const title = 'A very long title for a reading or a conversation '.repeat(5);
         state.threads.find(t => t.id === state.activeThreadId).title = title;
         state.reading.documents.find(d => d.id === 'riverside-kiosk').title = title;
-        state.saved.at(-1).title = title;
+        state.history.entries.find(row => row.label === 'Saved').text = title;
         state.quickChats = state.threads.map(({ id, title }) => ({ id, title }));
       }
       await gate.promise;

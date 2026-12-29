@@ -60,6 +60,37 @@ Learning events, judgments, [practice requests](src/practice/practice-requests.t
 
 `GET /api/state` assembles both slices. Its full `revision` is the sum of the two revisions. `GET /api/practice?revision=P` reconciles the deck, then returns 304 if the practice revision still equals P. A change such as a new admission can invalidate that view even when the stored cards stay put. The storage design note covers migration, snapshot reads, conflicts and writes across both owners. [Carving the journal by surface](design/practice-storage.md)
 
+### History on Home
+
+Browser state and full action replies use `getHome` and `actHome` in
+[src/journal.ts](src/journal.ts). They carry 15 [History](design/home.md#history)
+previews, the selections needed by the message and practice toolbars, and
+the data other rooms use. Internal full views still expose saved items,
+definitions, exchange summaries and activity for tools and import checks.
+
+[History](src/reading/history-page.ts) groups the signed-in learner’s
+snapshot before paging. `X-Journal-Zone` supplies the device time zone for
+calendar days. The worker still loads the journal and scans its entries.
+Only an open row needs its saves’ dictionary lookups.
+
+`GET /api/history` uses the same learner scope as state. `after` names
+the last timestamp and row key. If the journal revision changed, the
+server replaces the loaded rows through that boundary and adds the next
+batch in one snapshot. `through` refreshes the visible range. `save` and
+`locate` reach a linked save or exchange, and `open` includes the row’s
+contents. Practice can request one original note and a reloaded tab can
+check a save by request ID.
+
+Home can also offer one deferred photo from beyond the loaded rows.
+`invite` keeps the same invitation for this visit. `photo` fetches one
+saved conversation. Photo actions include the affected conversation.
+
+While a word, note or photo reply is pending, `progress` checks the
+journal revision. An unchanged check returns 304. A changed check
+refreshes the loaded History range, watched and new intakes, the Tutor
+tail, routing data and the open photo conversation, if any.
+
+
 ### Files beside the database
 
 | Owner | Data that travels together |

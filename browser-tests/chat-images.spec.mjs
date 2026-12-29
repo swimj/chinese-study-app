@@ -19,10 +19,9 @@ async function attach(page, form, file) {
   expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 }
 
-test('an existing chat keeps an image through a conflicting turn, reload and a message link', async ({ page, fixtureURL, request }, info) => {
+test('an existing chat keeps an image through a conflicting turn, reload and a message link', async ({ page, fixtureSnapshot, fixtureURL, request }, info) => {
   const file = await open(page, fixtureURL);
-  const state = async () => (await request.get(fixtureURL + '/api/state')).json();
-  const before = await state();
+  const before = await fixtureSnapshot();
   await page.locator('#new-quick-chat').click();
   const panel = page.locator('[data-quick-window]:visible');
   const field = panel.getByRole('textbox');
@@ -61,7 +60,7 @@ test('an existing chat keeps an image through a conflicting turn, reload and a m
   await attach(page, panel.locator('form'), file);
   await field.press('Enter');
   await expect(log.locator('.message-attachment')).toHaveCount(2);
-  const after = await state();
+  const after = await fixtureSnapshot();
   expect(after.tutor).toEqual(before.tutor);
   expect(after.saved).toEqual(before.saved);
 });

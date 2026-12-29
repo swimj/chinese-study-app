@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { savedRows, savedDetails } from './setup/history.mjs';
 import { journal, eventually } from './setup/journal.mjs';
 import { send, texts } from './conversation.mjs';
 
@@ -102,14 +103,15 @@ test('a word promised by Tutor while reading survives a crash before the save fi
   await response.body.cancel();
   await app.restart();
   gate.resolve(decision);
-  const saved = await eventually('word saved without resending', async () => (await app.state()).saved.find(p => p.title === form));
+  const saved = await eventually('word saved without resending', async () =>
+    (await savedDetails(app, await app.state())).find(p => p.title === form));
   assert.equal(saved.detail, detail);
-  assert.equal(saved.reference.id, referenceId);
-  assert.ok(saved.source.includes(passage));
+  assert.equal(saved.href, '#read/source/' + encodeURIComponent(referenceId));
+  assert.ok(saved.context.includes(passage));
   const replay = await app.act(request);
   assert.deepEqual(texts(replay.tutor), [message, reply]);
-  assert.equal(replay.saved.length, 1);
-  assert.equal(replay.saved[0].id, saved.id);
+  const pieces = await savedDetails(app, replay);
+  assert.deepEqual(pieces.map(item => item.id), [saved.id]);
   assert.equal(app.calls('tutor').length, 1);
 });
 
@@ -183,7 +185,7 @@ test('a contextual lookup teaches a later tap, which can be rechecked and flagge
   assert.ok(!original.includes('marked wrong'));
   assert.ok((await flag()).flagged);
   assert.equal((await app.json('/api/operator/activity')).catalog.learnedSenses, 1);
-  assert.deepEqual((await app.state()).saved, [], 'a lookup alone is not an explicit save');
+  assert.deepEqual(savedRows(await app.state()), [], 'a lookup alone is not an explicit save');
 });
 
 test('asking for practice in the margin produces one exercise about that passage', async t => {

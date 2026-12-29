@@ -284,17 +284,17 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   function savedSelection(anchor) {
     if (anchor.surface === 'read') return;
     if (anchor.surface === 'practice') return savedPractice(anchor);
-    const { saved, board } = getState();
+    const { savedSelections, board } = getState();
     const { source, start, end } = messageSelectionFor(anchor);
-    return saved.find(({ id, message }) => message && message.source.kind === source.kind &&
+    return savedSelections.find(({ id, message }) => message && message.source.kind === source.kind &&
       message.source.threadId === source.threadId && message.source.messageId === source.messageId &&
       message.start === start && message.end === end &&
       !board.deletedPieces.some(piece => piece.kind === 'saved' && piece.pieceId === id));
   }
 
   function savedPractice(anchor) {
-    const { saved, board } = getState();
-    return saved.find(({ id, practice, source }) => practice &&
+    const { savedSelections, board } = getState();
+    return savedSelections.find(({ id, practice, source }) => practice &&
       practice.visitId === anchor.visitId && practice.cardId === anchor.ownerId && practice.part === anchor.startId &&
       practice.start === anchor.startOffset && practice.end === anchor.endOffset && source === anchor.text &&
       !board.deletedPieces.some(piece => piece.kind === 'saved' && piece.pieceId === id));

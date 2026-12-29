@@ -137,7 +137,7 @@ test('a chat keeps its lookup, draft and margin when reopened from a saved word'
     await expect(panel(page).locator('blockquote')).toContainText('说到车票买好了');
   });
 
-test('a new reply does not move a partially written note to another row', async ({ page, fixtureURL }) => {
+test('a new reply does not move a partially written note to another row', async ({ page, fixtureSnapshot, fixtureURL }) => {
   await page.goto(fixtureURL);
   await page.locator('#new-quick-chat').click();
   const chat = page.locator('.quick-window');
@@ -173,11 +173,11 @@ test('a new reply does not move a partially written note to another row', async 
   await field.press('Control+Enter');
   await expect(shortcut).toBeFocused();
   await expect(draft).toHaveValue('下一条');
-  const { saved } = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const { saved } = await fixtureSnapshot();
   expect(saved).toMatchObject([{ title: '车票', detail: 'Still typing', message: { sentence: '车票买好了', author: 'learner' } }]);
 });
 
-test('Tutor supports both speakers and keeps the draft while attaching a selection', async ({ page, fixtureURL }, info) => {
+test('Tutor supports both speakers and keeps the draft while attaching a selection', async ({ page, fixtureSnapshot, fixtureURL }, info) => {
   await page.goto(fixtureURL);
   await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
@@ -202,7 +202,7 @@ test('Tutor supports both speakers and keeps the draft while attaching a selecti
   await expect(draft).toHaveValue('What does that mean?');
   await draft.press('Enter');
   await expect(turns).toHaveCount(4);
-  const { tutor, saved } = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const { tutor, saved } = await fixtureSnapshot();
   expect(tutor[2].source).toContain('Selected text: 这本书值得看吗\nTutor: ');
   const ticket = saved.find(item => item.message && item.title === '车票');
   await page.goto(fixtureURL + '/#home/save/saved%3A' + ticket.id);

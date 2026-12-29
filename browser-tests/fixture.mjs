@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { demoCuration } from '../src/tools/demo-curation.ts';
-import { openJournal } from '../src/journal.ts';
+import { openJournal, readJournal } from '../src/journal.ts';
 import { openReaderCatalog } from '../src/reading/reader-catalog.ts';
 import { demoFriend, demoTutor } from '../src/practice/practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
@@ -233,4 +233,8 @@ if (process.argv[2] === 'legacy-reading') {
     db.close();
   }
 }
+// The test process can inspect the synthetic record without exposing it over HTTP.
+process.on('message', request => {
+  if (request === 'snapshot') process.send(readJournal(process.env.JOURNAL_DB).view);
+});
 await import('../src/server/server.ts');

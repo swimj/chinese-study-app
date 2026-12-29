@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { savedDetails } from './setup/history.mjs';
 import { journal, eventually } from './setup/journal.mjs';
 import { encounter, first, focus, lesson, review, word } from './setup/lesson.mjs';
 
@@ -15,12 +16,13 @@ async function learn(app) {
     const state = await app.state();
     return state.wordIntakes.find(item => item.id === capture.id)?.status === 'ready' && state;
   });
-  assert.equal(ready.saved.length, 1);
-  const [piece] = ready.saved;
+  const pieces = await savedDetails(app, ready);
+  assert.equal(pieces.length, 1);
+  const [piece] = pieces;
   assert.equal(piece.title, word.title);
-  assert.equal(piece.source, encounter);
-  assert.equal(piece.word.meaning, word.meaning);
-  assert.equal(piece.word.pinyin, word.pinyin);
+  assert.equal(piece.context, encounter);
+  assert.equal(piece.meaning, word.meaning);
+  assert.equal(piece.pinyin, word.pinyin);
   assert.ok(ready.tutor.some(turn => turn.role === 'assistant' && turn.text.includes('attention wandered')));
   assert.equal(app.calls('wordDecision')[0].input.wordIntake.context, encounter);
   const { input } = app.calls('admission')[0];
@@ -123,7 +125,7 @@ test('a saved word returns for first recall, then a fresh review on the next loc
   assert.equal(current.practice.card.id, fresh.id);
   assert.equal(current.practice.result, null);
   assert.equal(current.attempts.filter(a => a.card.id === card.id).length, 1);
-  assert.equal(current.saved.find(item => item.id === piece.id).source, encounter);
+  assert.equal((await savedDetails(app, current)).find(item => item.id === piece.id).context, encounter);
   assert.equal((await app.act(answer(fresh, word.title))).practice.result.correct, true);
 });
 
@@ -184,7 +186,7 @@ test('a miss interrupted during grading resumes once and Wrap up keeps the retry
   assert.equal(correct.practice.result.correct, true);
   const state = await app.state();
   assert.deepEqual(state.attempts.map(a => a.result.correct), [false, true]);
-  assert.equal(state.saved.filter(s => s.title === aside.text).length, 1);
+  assert.equal((await savedDetails(app, state)).filter(s => s.title === aside.text).length, 1);
   assert.equal(correct.practice.result.oneCorrectLeft, true);
   const last = await app.act({ type: 'next', cardId: retry.practice.card.id });
   assert.equal(last.practice.card.kind, 'recall');
@@ -272,7 +274,7 @@ test('removing an expression and undoing it keeps the saved word and the answere
   await app.restart();
   const state = await app.state();
   assert.equal(state.practice.undoRemoval.withdrawalId, remove.id);
-  assert.equal(state.saved.find(item => item.id === piece.id).source, encounter);
+  assert.equal((await savedDetails(app, state)).find(item => item.id === piece.id).context, encounter);
   assert.equal(state.attempts[0].id, submission.id);
   const undo = { type: 'undoAdmissionWithdrawal', withdrawalId: state.practice.undoRemoval.withdrawalId };
   assert.equal((await app.act(undo)).practice.undoRemoval, null);
@@ -286,5 +288,5 @@ test('removing an expression and undoing it keeps the saved word and the answere
   const after = await app.state();
   assert.equal(after.attempts.length, 1);
   assert.equal(after.attempts[0].result.correct, true);
-  assert.equal(after.saved.find(item => item.id === piece.id).word.meaning, word.meaning);
+  assert.equal((await savedDetails(app, after)).find(item => item.id === piece.id).meaning, word.meaning);
 });

@@ -110,8 +110,16 @@ it. Opening or dismissing it restores its original dated position. Keep
 a direct link to that date working, and never list the same photo twice.
 A new save cannot promote itself on the page that made it.
 
-Read the dated entries from the newest day down. **Earlier entries** adds another 15 rows.
-Calendar days follow the device time zone, including when the learner travels.
+Home gets the 15 newest row previews. **Earlier entries** fetches the
+next 15. If the request fails, the learner can retry with the current
+rows still in place. A day’s words count as one row however many there
+are. Calendar days follow the device time zone, including when the
+learner travels.
+
+Opening a save or reading fetches its contents. A saved link loads
+through the right row, even on a fresh visit. Back restores the open row,
+disclosures and place in the list. As a save finishes, refresh the rows
+the learner has reached and keep their place.
 
 - **Read** shows each visited reading once, at its last recorded visit.
   Without a recorded visit, use its latest dated save or list the reading

@@ -1,19 +1,20 @@
 import { expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { fixtureTest as test } from './isolated-fixture.mjs';
+import { mockHistory } from './history-fixture.mjs';
 
 const address = id => '/#home/save/' + encodeURIComponent('saved:' + id);
 const openRow = '.history-entry[aria-expanded="true"]';
 
 test('a saved passage returns to the reading or the day that opened it', { tag: '@chrome-phone' },
-  async ({ page, fixtureURL, isMobile }, info) => {
+  async ({ page, fixtureSnapshot, fixtureURL, isMobile }, info) => {
     const response = await page.request.post(fixtureURL + '/api/action', { data: {
       type: 'captureReading', id: crypto.randomUUID(), note: 'When the audience leaves',
       anchor: { surface: 'read', ownerId: 'after-the-show', startId: 'opening', endId: 'opening',
         startOffset: 3, endOffset: 5, quote: '散场' },
     } });
     await expect(response).toBeOK();
-    const state = await response.json();
+    const state = await fixtureSnapshot();
     const passage = state.annotationThreads.at(-1);
     const at = new Date().setHours(0, 0, 0, 0);
     const when = seconds => new Date(at + seconds * 1000).toISOString();
@@ -34,7 +35,7 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
       } } });
     state.historyWords['saved:chat'] = { pinyin: 'sànbù', meaning: 'take a walk' };
     for (const item of state.saved) if (![day, state.saved.at(-1)].includes(item)) item.savedAt = when(-86400);
-    await page.route('**/api/state', route => route.fulfill({ json: state }));
+    await mockHistory(page, state);
     if (!isMobile) await page.setViewportSize({ width: 1440, height: 1180 });
     await page.goto(fixtureURL);
     const history = page.locator('#history-entries');
@@ -74,12 +75,15 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
     }
     for (let i = 0; i < 47; i++) state.annotationThreads.push({ ...kiosk, id: 'extra-' + i, capturedAt: when(20 + i) });
     await page.reload();
-    const elapsed = await reading.evaluate(button => {
+    const start = await reading.evaluate(button => {
       const start = performance.now();
       button.click();
-      document.querySelector('.history-preview').getBoundingClientRect();
-      return performance.now() - start;
+      return start;
     });
+    const elapsed = await detail.locator('.history-more').evaluate(el => {
+      el.getBoundingClientRect();
+      return performance.now();
+    }) - start;
     await writeFile(info.outputPath('open-50.json'), JSON.stringify({ milliseconds: elapsed }));
     await expect(detail.getByRole('link', { name: 'Continue reading' })).toBeVisible();
     await expect(detail.getByRole('link', { name: /Open passage/ })).toHaveCount(3);
@@ -90,8 +94,8 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
     await page.screenshot({ path: info.outputPath('reading-large.png'), scale: 'css' });
   });
 
-test('long originals, old and undated destinations, retries and a review that finishes in place', async ({ page, fixtureURL }, info) => {
-  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+test('long originals, old and undated destinations, retries and a review that finishes in place', async ({ page, fixtureSnapshot, fixtureURL }, info) => {
+  const state = await fixtureSnapshot();
   const savedAt = '2020-01-01T00:00:00Z';
   const note = { id: 'original', title: 'Talking about rain', kind: 'Note', source: 'External tutor · ChatGPT',
     detail: '“昨天再下雨了。”\n\nChatGPT feedback · Use 又 for something that already happened.',
@@ -105,13 +109,13 @@ test('long originals, old and undated destinations, retries and a review that fi
   const done = { status: 'done', corrections: ['再 → 又'], material: true, words: [{ form: '又', intakeId: intake.id }],
     reason: 'You were describing a second rainy day in the past.' };
   const actions = [];
-  await page.route('**/api/state', route => route.fulfill({ json: state }));
+  const response = await mockHistory(page, state);
   await page.route('**/api/action', route => {
     const action = route.request().postDataJSON();
     actions.push(action);
     if (action.type === 'retryExternalTriage') note.triage = { status: 'pending' };
     if (action.type === 'retryWord') intake.status = 'pending';
-    return route.fulfill({ json: state });
+    return route.fulfill({ json: response() });
   });
   await page.goto(fixtureURL + address(note.id));
   const row = page.locator(openRow);
@@ -170,9 +174,9 @@ test('long originals, old and undated destinations, retries and a review that fi
   await expect(page).toHaveURL(fixtureURL + '/');
 });
 
-test('Back from a waiting question leaves a phone on the note, with the reply draft intact', async ({ page, fixtureURL }) => {
+test('Back from a waiting question leaves a phone on the note, with the reply draft intact', async ({ page, fixtureSnapshot, fixtureURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const state = await fixtureSnapshot();
   const intake = { id: 'bank-intake', requestId: 'bank-request', text: '行', status: 'clarify', question: 'Which sense of 行?' };
   state.wordIntakes.push(intake);
   state.tutor.push({ id: 'bank-question', role: 'assistant', wordIntakeId: intake.id, wordRequestId: intake.requestId, text: intake.question });
@@ -180,7 +184,7 @@ test('Back from a waiting question leaves a phone on the note, with the reply dr
     source: 'External tutor · ChatGPT', detail: 'How do I read 行?',
     triage: { status: 'done', words: [{ form: '行', intakeId: intake.id }], corrections: [] } };
   state.saved.push(note);
-  await page.route('**/api/state', route => route.fulfill({ json: state }));
+  await mockHistory(page, state);
   await page.goto(fixtureURL);
   await expect(page.getByRole('link', { name: 'Undated saves' })).toHaveCount(0);
   await page.locator('.history-entry').filter({ hasText: note.title }).press('Enter');
@@ -199,8 +203,8 @@ test('Back from a waiting question leaves a phone on the note, with the reply dr
   await expect(page.locator('.history-preview .external-triage')).toHaveText('Saved noteKeeping this for context.');
 });
 
-test('old bookmarks open History, a margin note or plain Home', { tag: '@chrome-phone' }, async ({ page, fixtureURL }) => {
-  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+test('old bookmarks open History, a margin note or plain Home', { tag: '@chrome-phone' }, async ({ page, fixtureSnapshot, fixtureURL }) => {
+  const state = await fixtureSnapshot();
   for (let i = 0; i < 30; i++) {
     state.saved.unshift({ id: 'older-' + i, kind: 'Note', title: 'Earlier note ' + i, detail: '我们改天再去吧。',
       savedAt: '2020-01-01T00:00:00Z' });
@@ -208,7 +212,7 @@ test('old bookmarks open History, a margin note or plain Home', { tag: '@chrome-
   const deleted = state.saved[0];
   const chat = state.historyExchanges.find(e => e.threadId);
   state.board.deletedPieces.push({ kind: 'saved', pieceId: deleted.id });
-  await page.route('**/api/state', route => route.fulfill({ json: state }));
+  await mockHistory(page, state);
   await page.goto(fixtureURL);
   await page.locator('.history-entry').filter({ hasText: '屠龙之技' }).click();
   const words = page.locator('.history-words li');
@@ -245,3 +249,47 @@ test('old bookmarks open History, a margin note or plain Home', { tag: '@chrome-
   }
   await expect(page.locator('a[href^="#scrapbook"], a[href^="#saved"], [data-page="scrapbook"]')).toHaveCount(0);
 });
+
+test('Earlier entries retries without losing the open row, and an old save opens in a fresh tab',
+  async ({ page, fixtureURL, context }) => {
+    const ids = [];
+    for (let i = 0; i < 18; i++) {
+      const id = crypto.randomUUID();
+      ids.push(id);
+      const response = await page.request.post(fixtureURL + '/api/action', { data: {
+        type: 'capture', captureKind: 'phrase', captureIntent: 'keep', text: 'Meeting a friend · ' + i, id,
+      } });
+      await expect(response).toBeOK();
+      const state = await response.json();
+      expect(state.history.entries.length).toBeLessThanOrEqual(15);
+      expect(state).not.toHaveProperty('saved');
+    }
+    await page.goto(fixtureURL);
+    const rows = page.locator('.history-entry');
+    await expect(rows).toHaveCount(15);
+    await rows.first().press('Enter');
+    const opened = page.locator(openRow);
+    await expect(opened).toBeFocused();
+    const key = await opened.getAttribute('data-history-key');
+    await page.route(url => url.pathname === '/api/history' && url.searchParams.has('after'),
+      route => route.fulfill({ status: 503, json: { error: 'Offline' } }), { times: 1 });
+    await page.locator('#history-earlier').press('Enter');
+    const retry = page.getByRole('alert').getByRole('button', { name: 'Retry' });
+    await expect(retry).toBeVisible();
+    await expect(rows).toHaveCount(15);
+    await expect(opened).toHaveAttribute('data-history-key', key);
+    await retry.press('Enter');
+    await expect(rows.nth(15)).toBeFocused();
+    await expect(opened).toHaveAttribute('data-history-key', key);
+    const keys = await rows.evaluateAll(items => items.map(item => item.dataset.historyKey));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toEqual(expect.arrayContaining(ids.map(id => 'saved:' + id)));
+    const tab = await context.newPage();
+    await tab.goto(fixtureURL + address(ids[0]));
+    await expect(tab.locator(openRow)).toHaveAttribute('data-history-key', 'saved:' + ids[0]);
+    await tab.locator('#stash-word').click();
+    await tab.locator('#word-text').fill('银行');
+    await tab.reload();
+    await expect(tab.locator(openRow)).toBeFocused();
+    await expect(tab.locator('#word-text')).toHaveValue('银行');
+  });

@@ -50,10 +50,8 @@ test('a phone can reopen the ChatGPT original and see its review from History', 
       learnerQuote: '昨天再下雨了。', difficulty: 'It already happened.', explicitSave: true }),
   });
   expect(response.status).toBe(200);
-  await eventually('completed review', async () => (await app.state()).saved[0]?.triage?.status === 'done');
   const page = await app.openPage({ viewport: { width: 390, height: 844 } });
-  const original = (await app.state()).saved[0];
-  await page.locator('.history-entry').filter({ hasText: original.title }).click();
+  await page.locator('.history-entry').filter({ hasText: 'Talking about rain' }).click();
   const list = page.locator('.history-preview');
   await expect(list.getByText('External tutor · ChatGPT', { exact: true })).toBeVisible();
   await expect(list.locator('.external-quote')).toContainText('昨天再下雨了。');

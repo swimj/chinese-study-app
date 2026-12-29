@@ -131,7 +131,7 @@ async function enqueue(req: IncomingMessage, res: ServerResponse, { scope, check
 }
 
 function permitted(method: string | undefined, path: string) {
-  if (method === 'GET') return ['/api/state','/api/practice','/api/practice/attempt','/api/operator/activity',
+  if (method === 'GET') return ['/api/state','/api/history','/api/practice','/api/practice/attempt','/api/operator/activity',
     '/operator/dictionary','/api/dev-notes'].includes(path) ||
     /^\/api\/(attachments|reading|threads|operator\/activity|dev-notes\/screenshots)\//.test(path);
   return method === 'POST' && ['/api/action','/api/attachments','/api/display','/api/practice/time',
@@ -310,7 +310,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   // Persist only the fields consumed by the common handler. No credentials,
   // client-supplied scope, forwarding headers or session tokens enter jobs.
   const headers: Record<string, string> = {};
-  for (const name of ['content-type', 'accept', 'x-practice-interval', 'x-journal-request']) {
+  for (const name of ['content-type', 'accept', 'x-practice-interval', 'x-journal-request', 'x-journal-zone']) {
     const value = req.headers[name];
     if (typeof value === 'string') headers[name] = value;
   }

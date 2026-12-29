@@ -17,31 +17,6 @@ export function historyDay(time, now) {
     year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
 
-// Input is newest first. Keep the newest slot and group before paging.
-// The local date also identifies a singleton when the second word arrives.
-export function dailyEntries(rows) {
-  const days = new Map();
-  const entries = [];
-  for (const row of rows) {
-    if (!row.word) {
-      entries.push(row);
-      continue;
-    }
-    const key = 'words:' + new Date(row.time).toDateString();
-    if (!days.has(key)) {
-      const entry = { key, time: row.time, label: row.label, words: [] };
-      days.set(key, entry);
-      entries.push(entry);
-    }
-    days.get(key).words.push({ ...row.word, title: row.text });
-  }
-  for (const entry of days.values()) {
-    const sample = entry.words.slice(0, 3).map(word => word.title);
-    entry.text = sample.join('、') + (entry.words.length > sample.length ? '…' : '');
-  }
-  return entries;
-}
-
 function excerpt(text) {
   const characters = Array.from(text.trim());
   return characters.length > 180 ? characters.slice(0, 179).join('') + '…' : text.trim();
@@ -66,7 +41,7 @@ function previewFor(entry, state) {
     text = reply.text;
   } else if (chat) {
     // Only the selected chat has a transcript in the Home response.
-    const threadId = state.historyExchanges.find(exchange => exchange.id === id)?.threadId;
+    const threadId = entry.threadId;
     const thread = state.threads.find(thread => thread.id === threadId);
     if (thread?.title !== entry.text) text = thread?.title;
   }
@@ -153,13 +128,17 @@ function createNoteDetails({ node, link, retryControl }) {
   return { triageDetails, appendOriginalNotes };
 }
 
-export function createHomeHistory({ openPhoto, get, node, link, submit, loadReadingPreviews, wordSwitch }) {
+export function createHomeHistory({ openPhoto, get, node, link, submit, loadReadingPreviews, readHistory, wordSwitch }) {
   const list = get('history-entries');
   const earlier = get('history-earlier');
   const undated = get('history-undated');
-  const batch = 15;
-  let limit = batch;
-  let rows = [];
+  let lastSnapshot;
+  let extended = false;
+  let loaded;
+  let openedRow;
+  let generation = 0;
+  let loading = false;
+  let refreshDue = false;
   let undatedRows = [];
   let showingUndated = false;
   let entries = [];
@@ -167,7 +146,6 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
   // save that just arrived or a succession of requests to clear a backlog.
   let returningKey;
   let arrived = false;
-  let datedPage = [];
   let zone;
   let state;
   let expanded;
@@ -183,7 +161,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
   // Several saved words and the original exchange can link to one message.
   function entryKey({ key, href }) { return key || href; }
 
-  function row({ label, text, more, photo, time, words: saves }, key) {
+  function row({ label, text, more, photo, time, wordCount }, key) {
     const button = node('button', undefined, 'history-entry');
     button.type = 'button';
     button.dataset.historyKey = key;
@@ -204,7 +182,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       words.append(image);
     }
     words.append(node('span', label === 'Saved' || label === 'Noted' ? excerpt(text) : text, 'entry-text'));
-    if (saves?.length > 1) words.append(node('small', saves.length + ' words'));
+    if (wordCount > 1) words.append(node('small', wordCount + ' words'));
     if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     button.append(node('span', label, 'entry-label'), words);
     return button;
@@ -338,7 +316,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       const resume = node('button', 'Explore this photo', 'photo-link');
       resume.type = 'button';
       if (save.exploration.links.length) resume.textContent = 'Open ' + save.exploration.links.join('、') + ' with this photo';
-      resume.onclick = () => openPhoto(save.id, () => resume.isConnected ? resume : findRow(key));
+      resume.onclick = () => resumePhoto(save.id, () => resume.isConnected ? resume : findRow(key));
       parent.append(resume);
     }
     if (save.offer) parent.append(wordSwitch(save.offer, () => saveElement(key)));
@@ -440,6 +418,13 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     }
   }
 
+  function resumePhoto(id, returnTo) {
+    const hash = location.hash;
+    request({ photo: id }, ({ photoSession }) => {
+      if (hash === location.hash && photoSession) openPhoto(photoSession, returnTo);
+    });
+  }
+
   function photoInvitation(entry) {
     function returnTarget() {
       const row = findRow(entry.key);
@@ -454,7 +439,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     image.alt = 'Saved photo';
     showWhenVisible(image, entry.photo.path + '?thumbnail');
     const line = node('span');
-    const { opening } = entry.save.exploration;
+    const { opening } = entry;
     if (opening) {
       const seal = node('span', '师', 'tutor-seal');
       seal.ariaHidden = 'true';
@@ -462,11 +447,11 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     }
     line.append(node('span', 'Explore →', 'photo-go'));
     resume.append(image, line);
-    resume.onclick = () => openPhoto(entry.save.id, returnTarget);
+    resume.onclick = () => resumePhoto(entry.id, returnTarget);
     const dismiss = node('button', '×', 'photo-dismiss');
     dismiss.title = dismiss.ariaLabel = 'Keep in date order';
     dismiss.onclick = async () => {
-      if (await submit({ type: 'photoSeen', photoId: entry.save.id })) returnTarget().focus({ preventScroll: true });
+      if (await submit({ type: 'photoSeen', photoId: entry.id })) returnTarget().focus({ preventScroll: true });
     };
     for (const button of [resume, dismiss]) {
       button.type = 'button';
@@ -483,21 +468,15 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     const active = document.activeElement;
     const focused = list.contains(active) && active.dataset.historyKey;
     if (returningKey === expanded || returningKey === focused) returningKey = undefined;
-    const invite = !showingUndated && returningKey && entries.find(entry => entry.key === returningKey &&
-      entry.save?.exploration?.revisit && (entry.save.exploration.opening || entry.save.exploration.failed));
-    datedPage = invite ? entries.filter(entry => entry !== invite) : entries;
-    for (const keep of [focused, origin?.key, expanded]) {
-      if (keep) limit = Math.max(limit, datedPage.findIndex(entry => entryKey(entry) === keep) + 1);
-    }
-    earlier.hidden = showingUndated || datedPage.length <= limit;
-    const page = showingUndated ? undatedRows : datedPage.slice(0, limit);
-    const open = expanded && page.find(entry => entryKey(entry) === expanded);
+    const candidate = loaded?.invitation;
+    const invite = !showingUndated && returningKey && returningKey === candidate?.key &&
+      (candidate.opening || candidate.failed) && candidate;
+    const dated = invite ? entries.filter(entry => entry.key !== returningKey) : entries;
+    earlier.hidden = showingUndated || !loaded?.next;
+    const page = showingUndated ? undatedRows : dated;
+    const open = expanded && page.some(entry => entryKey(entry) === expanded) && openedRow;
     const detail = open && previewFor(open, state);
-    // Closed rows need only their labels and counts. A reading may have
-    // hundreds of messages that have no effect on the collapsed list.
-    const headers = page.map(({ key, time, href, text, label, more, words, photo }) =>
-      [key, time, href, text, label, more, words?.length, photo]);
-    const snapshot = JSON.stringify([zone, now.toDateString(), showingUndated, headers, invite?.key, current, open, open?.words ? null : detail]);
+    const snapshot = JSON.stringify([zone, now.toDateString(), showingUndated, page, invite, current, open, open?.words ? null : detail]);
     if (visible === snapshot) return;
     const previous = open && findRow(expanded);
     const updating = previous?.getAttribute('aria-expanded') === 'true';
@@ -510,6 +489,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       [...list.querySelectorAll('[data-save-key]')].find(el => el.getBoundingClientRect().bottom > 0));
     // A refreshed definition can gain or lose a line. Hold the visible
     // word still, even when the link below that definition has focus.
+    if (!anchor && focused && active.getBoundingClientRect().bottom > 0) anchor = active;
     if (open?.words && anchor === active) {
       const word = active.closest('[data-save-key]');
       if (word && word.getBoundingClientRect().top >= 0) anchor = word;
@@ -533,8 +513,8 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       day = heading;
       const button = row(entry, entryKey(entry));
       items.push(button);
-      if (entry === open) {
-        const content = preview(entry, detail);
+      if (open && entryKey(entry) === expanded) {
+        const content = preview(open, detail);
         content.id = 'history-detail';
         button.setAttribute('aria-controls', content.id);
         items.push(content);
@@ -550,7 +530,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       loadReadingPreviews();
     }
     if (anchor && list.checkVisibility()) {
-      const replacement = anchor === previous ? findRow(expanded) : controlAt(place) || saveElement(place.save);
+      const replacement = anchor.dataset.historyKey ? findRow(anchor.dataset.historyKey) : controlAt(place) || saveElement(place.save);
       if (replacement) window.scrollBy(0, replacement.getBoundingClientRect().top - top);
     }
     if (focus || focused) {
@@ -568,23 +548,75 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       history.replaceState(history.state, '', showingUndated ? '#home/undated' : location.href.split('#')[0]);
   }
 
+  function windowQuery() {
+    return { ...(returningKey && { invite: returningKey }), ...(loaded?.edge && { through: loaded.edge }), ...(expanded && { open: expanded }),
+      ...(showingUndated && { undated: '1' }) };
+  }
+
+  const failure = node('p');
+  failure.hidden = true;
+  failure.setAttribute('role', 'alert');
+  earlier.after(failure);
+
+  // Superseded reads must not fold a newer row, move focus or replace a
+  // receipt. Keep the last good window until its replacement is complete.
+  async function request(query, accept) {
+    const ticket = ++generation;
+    loading = true;
+    failure.hidden = true;
+    list.setAttribute('aria-busy', 'true');
+    try {
+      const page = await readHistory(query);
+      if (ticket !== generation || session?.signal.aborted) return;
+      return accept(page);
+    } catch {
+      if (ticket !== generation || session?.signal.aborted) return;
+      const retry = node('button', 'Retry', 'text-button');
+      retry.type = 'button';
+      retry.onclick = () => request(query, accept);
+      failure.replaceChildren('Could not load History. ', retry);
+      failure.hidden = false;
+    } finally {
+      if (ticket === generation) {
+        loading = false;
+        list.removeAttribute('aria-busy');
+        if (refreshDue) {
+          refreshDue = false;
+          refresh();
+        }
+      }
+    }
+  }
+
   earlier.onclick = () => {
-    const firstNew = datedPage[limit];
-    limit += batch;
-    showEntries();
-    findRow(entryKey(firstNew)).focus();
+    const previous = new Set(entries.map(entryKey));
+    const boundary = entries.at(-1);
+    request({ after: loaded.next, revision: loaded.revision, ...(returningKey && { invite: returningKey }),
+      ...(expanded && { open: expanded }) }, page => {
+      apply(page);
+      const firstNew = entries.find(entry => entry.time <= boundary.time && !previous.has(entryKey(entry)) && findRow(entryKey(entry)));
+      if (firstNew) findRow(entryKey(firstNew))?.focus();
+    });
   };
   list.addEventListener('click', event => {
     const button = event.target.closest('.history-entry');
     if (button) {
       const key = button.dataset.historyKey;
-      expanded = key === expanded ? undefined : key;
       clearSaveAddress();
-      showEntries();
-      const opened = findRow(key);
-      opened.focus({ preventScroll: true });
-      // Closing a long preview above this row can move it off screen.
-      if (opened.getBoundingClientRect().top < 0) opened.scrollIntoView({ block: 'start' });
+      function toggle(row) {
+        openedRow = row;
+        expanded = row && key;
+        showEntries();
+        const opened = findRow(key);
+        opened?.focus({ preventScroll: true });
+        // Closing a long preview above this row can move it off screen.
+        if (opened?.getBoundingClientRect().top < 0) opened.scrollIntoView({ block: 'start' });
+      }
+      const header = (showingUndated ? undatedRows : entries).find(entry => entryKey(entry) === key);
+      if (key === expanded || header.label === 'Asked' || header.label === 'Chatted') {
+        cancel();
+        toggle(key === expanded ? undefined : header);
+      } else request({ open: key }, page => toggle(page.detail));
       return;
     }
     const a = event.target.closest('a');
@@ -592,7 +624,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       // Remember the row on this Home visit, so Back works even after
       // reloading a linked exchange. Pasted links have no return marker.
       origin = { key: expanded, ...locationInRow(a), top: window.scrollY, disclosures: disclosures(),
-        offset: a.getBoundingClientRect().top, limit, view: session?.view };
+        offset: a.getBoundingClientRect().top, through: loaded.edge, view: session?.view };
       history.replaceState({ ...history.state, historyReturn: origin }, '');
     }
   });
@@ -600,39 +632,81 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     if (event.key !== 'Escape' || !expanded) return;
     event.preventDefault();
     const key = expanded;
+    cancel();
     clearSaveAddress();
     expanded = undefined;
     showEntries();
     findRow(key)?.focus();
   });
 
-  function regroup() {
-    zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    entries = dailyEntries(rows);
-    // A first passage visit can give an undated reading its first date.
-    if (showingUndated && entries.some(entry => entryKey(entry) === expanded)) showingUndated = false;
+  function cancel() {
+    ++generation;
+    loading = false;
+    refreshDue = false;
+    failure.hidden = true;
+    list.removeAttribute('aria-busy');
+  }
+
+  function apply(page) {
+    loaded = page;
+    extended = page.append || page.entries.length > 15;
+    zone = page.zone;
+    entries = page.append ? entries.concat(page.entries) : page.entries;
+    undatedRows = page.undated || [];
+    if ('detail' in page) {
+      openedRow = page.detail;
+      expanded = openedRow ? entryKey(openedRow) : undefined;
+    }
+    if (!page.hasUndated || (expanded && entries.some(entry => entryKey(entry) === expanded))) showingUndated = false;
+    const { tutor, chat } = state.undatedQuestions ?? {};
+    get('home-welcome').hidden = Boolean(entries.length || page.hasUndated || tutor || chat || page.hasSaved ||
+      state.threads.some(t => t.hasTurns) || Object.keys(state.reading.positions).length);
+    get('history-title').hidden = get('home-history').hidden = !entries.length && !page.hasUndated;
     showEntries();
   }
+
+  function refresh() {
+    if (!loaded) return;
+    // A bookmark reply can land while Back is restoring an earlier row.
+    // Finish the user’s navigation before refreshing its new range.
+    if (loading) {
+      refreshDue = true;
+      return;
+    }
+    const query = windowQuery();
+    if (expanded && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone && openedRow?.words) {
+      query.save = document.activeElement.closest('[data-save-key]')?.dataset.saveKey || openedRow.words[0].key;
+      delete query.open;
+    }
+    return request(query, apply);
+  }
   function checkZone() {
-    if (state && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone) regroup();
+    if (loaded && zone !== Intl.DateTimeFormat().resolvedOptions().timeZone) refresh();
   }
   window.addEventListener('focus', checkZone);
   document.addEventListener('visibilitychange', checkZone);
 
-  function render({ entries: dated, undated: saves }, updated) {
-    rows = dated;
+  function render(updated) {
     if (!arrived) {
-      returningKey = dated.find(row => row.save?.exploration?.revisit)?.key;
+      returningKey = updated.history.invitation?.key;
       arrived = true;
     }
-    undatedRows = saves.map(row => row.word ? { ...row, words: [row.word] } : row);
     state = updated;
-    const { tutor, chat } = state.undatedQuestions ?? {};
-    get('home-welcome').hidden = Boolean(rows.length || saves.length || tutor || chat || state.saved.length ||
-      state.threads.some(t => t.hasTurns) || Object.keys(state.reading.positions).length);
-    get('history-title').hidden = get('home-history').hidden = !rows.length && !saves.length;
-    if (!saves.length) showingUndated = false;
-    regroup();
+    if (state.history === lastSnapshot) return showEntries();
+    lastSnapshot = state.history;
+    if (loading || expanded || showingUndated || extended ||
+        (returningKey && lastSnapshot.invitation && lastSnapshot.invitation.key !== returningKey)) return refresh();
+    cancel();
+    apply(lastSnapshot);
+  }
+
+  async function progress(params, accept) {
+    if (loading) return;
+    const ticket = generation;
+    const result = await readHistory({ ...windowQuery(), ...params });
+    if (ticket !== generation || !result || !accept(result)) return;
+    lastSnapshot = state.history;
+    apply(result);
   }
 
   function renderUndated() {
@@ -640,7 +714,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     const ids = new Set(state.undatedChatIds);
     const chats = state.threads.filter(t => ids.has(t.id));
     const chat = chats.length > 0;
-    const saves = Boolean(undatedRows.length);
+    const saves = loaded?.hasUndated;
     const options = JSON.stringify([tutor, chats, saves, showingUndated]);
     if (options === sources) return;
     sources = options;
@@ -673,47 +747,52 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     }
   }
 
-  function restore({ kind, id }, plainHome = false) {
+  async function restore({ kind, id }, plainHome = false) {
     if (!state) return false;
     if (plainHome) expanded = origin = undefined;
     const { historyReturn, ...rest } = history.state || {};
-    const target = historyReturn || (!kind && origin);
-    origin = undefined;
-    if (historyReturn) history.replaceState(rest, '');
-    if (target && target.view === session?.view) {
-      showingUndated = undatedRows.some(entry => entryKey(entry) === target.key);
-      limit = Math.max(limit, target.limit);
-      expanded = target.key;
+    const back = historyReturn || (!kind && origin);
+    const target = back?.view === session?.view && back;
+    const hash = location.hash;
+    const query = windowQuery();
+    delete query.open;
+    delete query.undated;
+    if (target) {
+      query.open = target.key;
+      if (target.through) query.through = target.through;
+    } else if (kind === 'save' && id) query.save = id;
+    else if (kind === 'undated') query.undated = '1';
+    else {
+      const fromUndated = showingUndated;
+      showingUndated = false;
+      if (fromUndated) expanded = undefined;
       showEntries();
-      reveal(target.disclosures || []);
-      const control = target.save && controlAt(target);
-      const more = control && control.closest('.history-more');
-      if (more) more.open = true;
-      const row = findRow(target.key);
-      if (row) {
+      if (fromUndated) (list.querySelector('button') || undated.querySelector('a'))?.focus();
+      return false;
+    }
+
+    return request(query, page => {
+      if (hash !== location.hash) return;
+      origin = undefined;
+      if (historyReturn) history.replaceState(rest, '');
+      const row = page.detail;
+      expanded = row && entryKey(row);
+      showingUndated = !!page.undated?.length;
+      apply(page);
+      if (row && target) {
+        reveal(target.disclosures || []);
+        const control = target.save && controlAt(target);
+        const more = control && control.closest('.history-more');
+        if (more) more.open = true;
         window.scrollTo(0, control && target.top ? window.scrollY + control.getBoundingClientRect().top - target.offset : target.top);
-        (control || row).focus({ preventScroll: true });
+        (control || findRow(expanded))?.focus({ preventScroll: true });
         return true;
       }
-    }
-    if (kind === 'undated' && undatedRows.length) {
-      showingUndated = true;
-      expanded = undefined;
-      showEntries();
-      list.querySelector('button').focus();
-      return true;
-    }
-    if (kind === 'save' && id) {
-      const matches = id.startsWith('line:')
-        ? entry => entry.label === 'Chatted' && entry.href === '#chat/line/' + encodeURIComponent(id.slice('line:'.length))
-        : entry => entry.save?.key === id || entry.words?.some(word => word.key === id);
-      // Prefer the day over a second occurrence under a reading.
-      const row = entries.find(matches) || undatedRows.find(matches) ||
-        [...entries, ...undatedRows].find(entry => entry.saves?.some(save => save.key === id));
-      if (row) {
-        showingUndated = undatedRows.includes(row);
-        expanded = entryKey(row);
-        showEntries();
+      if (kind === 'undated' && showingUndated) {
+        list.querySelector('button').focus();
+        return true;
+      }
+      if (row && kind === 'save') {
         const save = saveElement(id);
         const more = save?.closest('.history-more');
         if (more) more.open = true;
@@ -722,19 +801,9 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
         dest.scrollIntoView({ block: 'start' });
         return true;
       }
-    }
-    if (kind === 'save' || kind === 'undated') {
-      expanded = undefined;
-      history.replaceState(rest, '', location.href.split('#')[0]);
-    }
-    const fromUndated = showingUndated;
-    showingUndated = false;
-    showEntries();
-    if (fromUndated) {
-      const first = list.querySelector('button') || undated.querySelector('a');
-      first?.focus();
-    }
-    return false;
+      if (kind === 'save' || kind === 'undated') history.replaceState(rest, '', location.href.split('#')[0]);
+      return false;
+    });
   }
   const exchangeKey = id => '#home/exchange/' + encodeURIComponent(id);
   function focusQuestion(id) {
@@ -742,7 +811,8 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     if (key === current) return;
     current = key;
     if (expanded === current) expanded = undefined;
+    if (key && loaded?.next && !findRow(key)) request({ locate: key }, apply);
     showEntries();
   }
-  return { render, restore, focusQuestion, destination: id => findRow(exchangeKey(id)) };
+  return { render, restore, focusQuestion, refresh, progress, destination: id => findRow(exchangeKey(id)) };
 }

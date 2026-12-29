@@ -1,19 +1,18 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
+import { mockHistory } from './history-fixture.mjs';
 
-test('History sits beside Stash and follows the compact offers as Home narrows', async ({ page, fixtureURL }, info) => {
+test('History sits beside Stash and follows the compact offers as Home narrows', async ({ page, fixtureSnapshot, fixtureURL }, info) => {
   const response = await page.request.post(fixtureURL + '/api/action', { data: {
     id: crypto.randomUUID(), type: 'capture', captureKind: 'question', text: 'How do I suggest another day?',
   } });
   await expect(response).toBeOK();
   // The fixture replays its week in seconds. Spread it over local days for the return view.
-  await page.route('**/api/state', async route => {
-    const state = await (await route.fetch()).json();
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    for (const piece of state.saved) piece.savedAt = yesterday.toISOString();
-    await route.fulfill({ json: state });
-  });
+  const state = await fixtureSnapshot();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  for (const piece of state.saved) piece.savedAt = yesterday.toISOString();
+  await mockHistory(page, state);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(fixtureURL);
   await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
@@ -59,14 +58,12 @@ test('History sits beside Stash and follows the compact offers as Home narrows',
   await expect(page.locator('.reader-scroll')).toBeVisible();
 });
 
-test('a word without another source can be read in History without leaving Stash', async ({ page, fixtureURL }) => {
-  await page.route('**/api/state', async route => {
-    const state = await (await route.fetch()).json();
-    for (const piece of state.saved) piece.savedAt = '2020-01-01T00:00:00Z';
-    state.saved.push({ kind: 'Word', id: 'standalone', title: '散步', detail: 'sànbù · take a walk',
-      word: { pinyin: 'sànbù', meaning: 'take a walk' }, savedAt: new Date().toISOString() });
-    await route.fulfill({ json: state });
-  });
+test('a word without another source can be read in History without leaving Stash', async ({ page, fixtureSnapshot, fixtureURL }) => {
+  const state = await fixtureSnapshot();
+  for (const piece of state.saved) piece.savedAt = '2020-01-01T00:00:00Z';
+  state.saved.push({ kind: 'Word', id: 'standalone', title: '散步', detail: 'sànbù · take a walk',
+    word: { pinyin: 'sànbù', meaning: 'take a walk' }, savedAt: new Date().toISOString() });
+  await mockHistory(page, state);
   await page.goto(fixtureURL);
   await page.locator('#stash-word').click();
   const field = page.locator('#word-text');
@@ -212,8 +209,8 @@ test.describe('first visit', () => {
   });
 });
 
-test('expanded History keeps focus and place across updates and navigation', async ({ page, fixtureURL }, info) => {
-  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+test('expanded History keeps focus and place across updates and navigation', async ({ page, fixtureSnapshot, fixtureURL }, info) => {
+  const state = await fixtureSnapshot();
   const old = new Date();
   old.setDate(old.getDate() - 8);
   const title = '在河边的报刊亭等朋友的时候，忽然想起来上一次来看报纸已经是很久以前的事了。';
@@ -228,16 +225,11 @@ test('expanded History keeps focus and place across updates and navigation', asy
   const update = Promise.withResolvers();
   const waiting = state.saved.at(-1);
   waiting.triage = { status: 'pending' };
-  let first = true;
+  const response = await mockHistory(page, state, () => update.promise);
   // A reader visit saves a position. Keep the synthetic long title in that
   // response too, so the rows above the return link stay the same height.
   await page.route('**/api/action', route => route.request().postDataJSON().type === 'readingPosition'
-    ? route.fulfill({ json: state }) : route.continue());
-  await page.route('**/api/state', async route => {
-    if (!first) await update.promise;
-    first = false;
-    await route.fulfill({ json: state });
-  });
+    ? route.fulfill({ json: response() }) : route.continue());
   await page.goto(fixtureURL);
   await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
   await page.addStyleTag({ content: ':root { font-size: 150% }' });
@@ -275,14 +267,14 @@ test('expanded History keeps focus and place across updates and navigation', asy
 });
 
 test('daily words keep the exact link, place and draft through a new save and a passage visit',
-  { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+  { tag: '@chrome-phone' }, async ({ page, fixtureSnapshot, fixtureURL, isMobile }, info) => {
     const response = await page.request.post(fixtureURL + '/api/action', { data: {
       type: 'captureReading', id: crypto.randomUUID(), note: 'When the audience leaves',
       anchor: { surface: 'read', ownerId: 'after-the-show', startId: 'opening', endId: 'opening',
         startOffset: 3, endOffset: 5, quote: '散场' },
     } });
     await expect(response).toBeOK();
-    const state = await response.json();
+    const state = await fixtureSnapshot();
     const passage = state.annotationThreads.at(-1);
     // Keep the synthetic spread within one local day even at midnight.
     const when = new Date(passage.capturedAt).setHours(12, 0, 0, 0);
@@ -312,11 +304,7 @@ test('daily words keep the exact link, place and draft through a new save and a 
     const growth = Promise.withResolvers();
     const update = Promise.withResolvers();
     let refresh = 0;
-    await page.route('**/api/state', async route => {
-      if (++refresh === 2) await growth.promise;
-      else if (refresh > 2) await update.promise;
-      await route.fulfill({ json: state });
-    });
+    await mockHistory(page, state, () => ++refresh === 1 ? growth.promise : update.promise);
     if (!isMobile) await page.setViewportSize({ width: 1280, height: 920 });
     await page.goto(fixtureURL);
     const row = page.getByRole('button', { name: /Saved.*改天.*25 words/ });

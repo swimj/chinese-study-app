@@ -348,6 +348,7 @@ test('a lost message save can be retried beside the note without disturbing the 
   assert.equal(rows.length, 2);
   assert.notEqual(rows[0].dataset.historyKey, rows[1].dataset.historyKey);
   rows[0].click();
+  await until(() => query('.history-preview'), 'saved message');
   assert.match(query('.history-preview').textContent, /You in chat · 车站在哪里？How to ask for directions/);
   assert.equal(query('.history-preview a').hash, '#chat/line/line');
   query('.history-entry:nth-of-type(2)').click();
@@ -374,7 +375,7 @@ test('History opens saved chat, tutor and practice words together without anothe
   };
   const { query, lookups } = await journal(t, { page: 'home', initial });
   query('.history-entry').click();
-  const list = query('.history-words');
+  const list = await until(() => query('.history-words'), 'daily words');
   assert.equal(list.children.length, 3);
   assert.match(list.children[0].textContent, /chēzhàn · bus stopYou in chat · 车站在哪儿？At the bus stop/);
   assert.match(list.children[1].textContent, /车站在哪儿？/);
