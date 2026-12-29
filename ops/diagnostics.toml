@@ -25,3 +25,9 @@ when = "Use a known ID to investigate a confusing card or grade. This returns pr
 url = "http://127.0.0.1:4317/api/diagnostics/card"
 [practice-card.params]
 id = "Required card ID or answer ID. Use an answer ID for a specific attempt."
+
+[dev-notes]
+kind = "collection"
+read = "/sm/reports"
+confirm = "/sm/reports/confirm"
+credential = "journal_operator"
