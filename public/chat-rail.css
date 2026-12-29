@@ -489,7 +489,6 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
     bottom: auto;
   }
   #tutor-announcement.raised #tutor-preview::after { display: none; }
-  body.picking-piece #layout.with-tutor #tutor { visibility: hidden; transform: none; }
   #layout.with-tutor #tutor-context { flex-shrink: 1; overflow: auto; }
 }
 

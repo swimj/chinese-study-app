@@ -1,4 +1,4 @@
-import { libraryReadings } from './scrapbook.js';
+import { libraryReadings } from './home.js';
 import { readingVisibility } from './reading.js';
 
 export function createLibrary({ get, node, link, href, submit }) {

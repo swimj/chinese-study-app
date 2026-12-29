@@ -45,8 +45,7 @@ const files = new Map([
   ['/study.css', ['study.css', 'text/css']],
   ['/style.css', ['style.css', 'text/css']],
   ['/home-history.js', ['home-history.js', 'text/javascript']],
-  ['/scrapbook.js', ['scrapbook.js', 'text/javascript']],
-  ['/scrapbook.css', ['scrapbook.css', 'text/css']],
+  ['/home.js', ['home.js', 'text/javascript']],
 ]);
 // Only the PDF.js resources used by text extraction have public URLs.
 const pdfBuild = dirname(fileURLToPath(import.meta.resolve('pdfjs-dist')));

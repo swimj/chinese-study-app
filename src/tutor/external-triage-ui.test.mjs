@@ -82,13 +82,15 @@ test('the saved note updates in place through retry and links its destinations a
   });
 
   await import('../../public/app.js');
-  const noteCard = () => document.querySelector('#saved-items [data-piece="saved:' + noteId + '"] .scrap');
+  const cardFor = id => document.querySelector('[data-save-key="saved:' + id + '"]');
+  const noteCard = () => cardFor(noteId);
   const outcome = () => noteCard()?.querySelector('.external-triage');
   await until(() => outcome()?.textContent.includes('Checking where this note fits'));
-  assert.equal(noteCard().querySelector('.gloss').textContent, detail);
+  assert.equal(noteCard().querySelector('.external-quote').textContent, detail);
   note.triage = { status: 'failed' };
   const retry = await until(() => outcome()?.querySelector('button:not(:disabled)'));
-  assert.ok(document.activeElement === noteCard());
+  assert.equal(window.location.hash, noteHref);
+  assert.ok(document.activeElement.matches('.history-entry[aria-expanded="true"]'));
   assert.equal(retry.textContent, 'Retry note review');
   retry.focus();
   retry.click();
@@ -104,23 +106,21 @@ test('the saved note updates in place through retry and links its destinations a
   state.wordIntakes.push({ id: 'intake', requestId: 'request', externalNoteId: noteId, status: 'ready', savedIds: [wordId] });
   state.tutor.push({ role: 'assistant', wordIntakeId: 'intake', wordRequestId: 'request', text: 'Again.' });
   await until(() => outcome()?.querySelector('ul'));
-  assert.equal(noteCard().querySelector('.gloss').textContent, detail);
+  assert.equal(noteCard().querySelector('.external-quote').textContent, detail);
   assert.deepEqual([...outcome().querySelectorAll('li')].map(li => li.textContent), ['Word intake · 又', 'Noticed correction · 再 → 又', 'Practice material']);
   assert.ok(document.activeElement === outcome());
   assert.equal(outcome().querySelector('p').textContent, note.triage.reason);
-  assert.equal(outcome().querySelector('a').hash, '#scrapbook/piece/saved%3A' + wordId);
-  assert.equal(document.querySelector('#saved-items [data-piece="saved:' + wordId + '"] a').hash, noteHref);
+  assert.equal(outcome().querySelector('a').hash, '#home/save/saved%3A' + wordId);
   assert.equal(document.querySelector('#tutor-history a').hash, noteHref);
-  const wordCard = () => document.querySelector('[data-piece="saved:' + wordId + '"] .scrap');
   outcome().querySelector('a').click();
-  await until(() => document.activeElement === wordCard());
-  wordCard().querySelector('a').click();
-  await until(() => document.activeElement.matches('.history-entry[aria-expanded="true"]'));
+  const back = await until(() => cardFor(wordId)?.querySelector('a'));
+  assert.equal(back.hash, noteHref);
+  back.click();
+  await until(noteCard);
   assert.equal(document.querySelector('.history-preview .external-quote').textContent, detail);
   assert.equal(document.querySelector('.history-preview a').hash, '#home/save/saved%3A' + wordId);
   const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
   assert.equal(ids.length, new Set(ids).size);
-  assert.equal(document.querySelectorAll('[data-piece]').length, 2);
 
   for (const [route, selector] of [
     ['#practice', '#practice-body'], ['#practice/attempt/correction', '#attempt-detail'], ['#practice/attempt/word', '#attempt-detail'],
@@ -140,15 +140,16 @@ test('the saved note updates in place through retry and links its destinations a
 
   assert.equal(actions.length, 1);
 
-  async function revisitScrapbook() {
-    window.location.hash = '#home';
-    await until(() => document.body.dataset.view === 'home');
-    window.location.hash = '#scrapbook';
-    await until(() => document.body.dataset.view === 'scrapbook');
+  async function revisitNote() {
+    // Leaving practice refreshes the full journal, including edits from another tab.
+    window.location.hash = '#practice/attempt/word';
+    await until(() => document.body.dataset.view === 'practice' && document.querySelector('#attempt-detail'));
+    window.location.hash = noteHref;
+    await until(() => document.body.dataset.view === 'home' && noteCard());
   }
   for (const material of [false, true]) {
     note.triage = { status: 'done', words: [], corrections: [], material, reason: 'A place for this moment.' };
-    await revisitScrapbook();
+    await revisitNote();
     await until(() => outcome()?.querySelector('li')?.textContent === (material ? 'Practice material' : 'Saved note'));
     assert.equal(outcome().querySelectorAll('li').length, 1);
   }
@@ -157,7 +158,7 @@ test('the saved note updates in place through retry and links its destinations a
   Object.assign(intake, { text: '行', status: 'pending', savedIds: [] });
   note.triage = { status: 'done', words: [{ form: '行', intakeId: intake.id }], corrections: [],
     material: false, reason: 'The learner asked about 行.' };
-  await revisitScrapbook();
+  await revisitNote();
   await until(() => outcome()?.textContent.includes('Preparing…'));
 
   intake.status = 'failed';
@@ -197,18 +198,21 @@ test('the saved note updates in place through retry and links its destinations a
     { id: bankId, kind: 'Word', title: '银行', word: { meaning: 'bank' } },
     { id: industryId, kind: 'Word', title: '行业', word: { meaning: 'industry' } },
   );
-  await revisitScrapbook();
+  await revisitNote();
   const forward = () => [...outcome().querySelectorAll('a')];
-  const backToNotes = () => [...document.querySelectorAll('#saved-items [data-piece="saved:' + bankId + '"] a')];
+  async function backToNotes() {
+    forward()[0].click();
+    const bank = await until(() => cardFor(bankId));
+    return [...bank.querySelectorAll('a')];
+  }
   await until(() => forward().some(a => a.textContent === '银行'));
   assert.deepEqual(forward().map(a => a.textContent), ['银行', '行业']);
-  assert.deepEqual(backToNotes().map(a => a.hash), [noteHref, '#home/save/saved%3A' + secondNoteId]);
-  assert.deepEqual(backToNotes().map(a => a.textContent), ['Repeat visits (1) ↗', 'Repeat visits (2) ↗']);
+  const links = await backToNotes();
+  assert.deepEqual(links.map(a => a.hash), [noteHref, '#home/save/saved%3A' + secondNoteId]);
+  assert.deepEqual(links.map(a => a.textContent), ['Repeat visits (1) ↗', 'Repeat visits (2) ↗']);
 
   state.board.deletedPieces.push({ kind: 'saved', pieceId: secondNoteId }, { kind: 'saved', pieceId: industryId });
-  await revisitScrapbook();
-  window.location.hash = legacyHref;
-  await until(() => window.location.hash === legacyHref && document.activeElement === noteCard());
+  await revisitNote();
   assert.deepEqual(forward().map(a => a.textContent), ['银行']);
-  assert.deepEqual(backToNotes().map(a => a.textContent), ['Original tutor note ↗']);
+  assert.deepEqual((await backToNotes()).map(a => a.textContent), ['Original tutor note ↗']);
 });

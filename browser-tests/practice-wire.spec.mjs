@@ -74,9 +74,9 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   expect(fullReads).toBe(1);
 
   Object.assign(full, { practiceRevision: ready.revision, practice: ready.practice });
-  full.activity.push({ at: new Date().toISOString(), text: 'Finished the fixture exercise.' });
-  await page.evaluate(() => { location.hash = 'scrapbook'; });
-  await expect(page.locator('#activity-list')).toContainText('Finished the fixture exercise.');
+  full.saved.push({ id: 'new', kind: 'Note', savedAt: new Date().toISOString(), title: 'Finished the fixture exercise.' });
+  await page.evaluate(() => { location.hash = 'home'; });
+  await expect(page.locator('#history-entries')).toContainText('Finished the fixture exercise.');
   expect(fullReads).toBe(2);
 });
 
@@ -89,12 +89,12 @@ test('leaving unchanged practice picks up an unrelated journal edit', async ({ p
   await page.goto('/#practice');
   await expect(page.locator('.session-waiting')).toBeVisible();
   full.revision++;
-  full.activity.push({ at: new Date().toISOString(), text: 'Added elsewhere while practicing.' });
+  full.saved.push({ id: 'new', kind: 'Note', savedAt: new Date().toISOString(), title: 'Added elsewhere while practicing.' });
   const poll = await unchanged;
   expect(poll.status()).toBe(304);
   expect(new URL(poll.url()).searchParams.get('revision')).toBe(String(full.practiceRevision));
-  await page.evaluate(() => { location.hash = 'scrapbook'; });
-  await expect(page.locator('#activity-list')).toContainText('Added elsewhere while practicing.');
+  await page.evaluate(() => { location.hash = 'home'; });
+  await expect(page.locator('#history-entries')).toContainText('Added elsewhere while practicing.');
 });
 
 test('leaving during an answer restores the full journal for the destination and its historical links', async ({ page, request }) => {
@@ -123,7 +123,7 @@ test('leaving during an answer restores the full journal for the destination and
     full.practiceRevision++;
     full.practice.result = result;
     full.attempts.push(attempt);
-    full.activity.push({ at: new Date().toISOString(), text: 'Review yesterday.',
+    full.saved.push({ id: 'new', kind: 'Note', savedAt: new Date().toISOString(), title: 'Review yesterday.',
       reference: { kind: 'attempt', id: older.id, label: 'Earlier answer' } });
     await route.fulfill({ json: { revision: full.practiceRevision, practice: full.practice, attempts: [attempt], notice: '', observations: [] } });
   });
@@ -134,11 +134,11 @@ test('leaving during an answer restores the full journal for the destination and
   await expect(page.locator('.turn-working')).toBeVisible();
   await page.clock.fastForward(15_000);
   await expect(page.locator('.turn-working')).toBeVisible();
-  await page.evaluate(() => { location.hash = 'scrapbook'; });
-  await expect(page.locator('[data-page="scrapbook"]')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'home'; });
+  await expect(page.locator('[data-page="home"]')).toBeVisible();
   finishAction.resolve();
-  await page.locator('#activity-disclosure summary').click();
-  const earlier = page.getByRole('link', { name: /Earlier answer/ });
+  await page.locator('.history-entry').filter({ hasText: 'Review yesterday.' }).click();
+  const earlier = page.getByRole('link', { name: 'Open answer' });
   await expect(earlier).toBeVisible();
   await earlier.click();
   await expect(page.locator('#attempt-detail .prompt')).toHaveText(older.card.prompt);

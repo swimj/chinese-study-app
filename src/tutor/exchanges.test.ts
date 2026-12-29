@@ -77,9 +77,11 @@ test('a closed quick chat stays addressable, splitting after three quiet hours, 
   ]);
   s.board.archivedGroups.push('chat:quick');
   assert.deepEqual(rows(), [first, ...quick]);
+  assert.deepEqual(exchangeHistory(s, new Map()).chatParents, { 'which train?': '你好。', 'and when?': '你好。' });
   s.board.deletedGroups.push('chat:quick');
   s.board.deletedPieces.push({ kind: 'line', pieceId: first.id, actionId: 'deleted' });
   assert.deepEqual(rows(), []);
+  assert.deepEqual(exchangeHistory(s, new Map()).chatParents, {});
 });
 
 test('reopening reads existing same-ID events, never dates converted messages or repeats questions from Read', t => {

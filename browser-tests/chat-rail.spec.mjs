@@ -251,8 +251,8 @@ test('two quick chats keep their replies and drafts while Talk stays on its own 
   await expect(page.locator('#chat-history')).toContainText('演出还没完');
 });
 
-test('phone tabs open a full screen and return to the room, including picking a tutor source', { tag: ['@phone-only', '@webkit-phone'] }, async ({ page, fixtureURL }, info) => {
-  await page.goto(fixtureURL + '/#scrapbook');
+test('phone tabs open a full screen and return to the room', { tag: ['@phone-only', '@webkit-phone'] }, async ({ page, fixtureURL }, info) => {
+  await page.goto(fixtureURL + '/#library');
   const chat = await newChat(page);
   await send(chat.draft, birds);
   await expect(chat.panel).toContainText('麻雀');
@@ -264,16 +264,13 @@ test('phone tabs open a full screen and return to the room, including picking a 
   expect(box.height).toBeGreaterThan(height * .85);
   await page.screenshot({ path: info.outputPath('rail-phone-chat.png') });
   await chat.panel.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page).toHaveURL(fixtureURL + '/#scrapbook');
+  await expect(page).toHaveURL(fixtureURL + '/#library');
   await expect(chat.panel).toBeHidden();
   const tab = page.locator('[data-quick-tab]').filter({ hasText: birds });
   await expect(tab).toBeVisible();
   await page.screenshot({ path: info.outputPath('rail-phone-tabs.png') });
 
   await page.locator('#tutor-toggle').click();
-  await page.getByRole('button', { name: 'Point to something' }).click();
-  await page.locator('#saved-items .scrap').first().tap();
-  await expect(page.locator('#tutor-context')).toBeVisible();
   await expect(page.locator('#tutor-draft')).toBeFocused();
   await page.screenshot({ path: info.outputPath('rail-phone-tutor.png') });
   await page.getByRole('button', { name: 'Back', exact: true }).click();

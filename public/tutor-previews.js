@@ -76,8 +76,7 @@ export function createTutorPreviews({ get, ui, persist, openExchange }) {
     ui.waitingForTutor ??= [];
     if (!ui.waitingForTutor.includes(result.id)) ui.waitingForTutor.push(result.id);
   }
-  function render(state) {
-    const turns = state.tutor;
+  function render(state, turns) {
     questionIds = turns.filter(turn => replyTarget(state, turn)).map(turn => turn.id).reverse();
     questions.hidden = !questionIds.length;
     questions.textContent = questionIds.length > 1 ? 'Next question' : 'View question';

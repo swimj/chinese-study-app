@@ -559,14 +559,6 @@ footer {
   font: 1.1rem/1.5 var(--serif);
   margin: .6rem 0;
 }
-.reflection-quote {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  margin: .35rem 0;
-  text-decoration-thickness: 1px;
-  text-underline-offset: .18em;
-}
 .text-button {
   display: inline-flex;
   align-items: center;
@@ -599,16 +591,6 @@ footer {
 }
 .source-link + .message-text {
   margin-top: 8px;
-}
-.message.observation {
-  background: transparent;
-  border-radius: 0;
-  padding: 6px 0 7px 11px;
-  border-inline-start: 2px solid var(--clay);
-}
-.observation .small {
-  display: block;
-  margin-bottom: 5px;
 }
 .feedback {
   border-block: 1px solid var(--line);
@@ -673,28 +655,6 @@ footer {
   margin-inline-start: auto;
   padding: 3px 6px;
   font-size: 1.2rem;
-}
-.activity-disclosure {
-  margin-top: 32px;
-  border-block: 1px solid var(--line);
-  padding: 12px 0;
-}
-.activity-disclosure summary {
-  cursor: pointer;
-  font: normal 1.35rem/1.5 var(--serif);
-}
-.activity-disclosure ol {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-}
-.activity-disclosure li {
-  overflow-wrap: anywhere;
-  border-top: 1px solid var(--line);
-  padding: 10px 0;
-}
-.activity-disclosure p {
-  margin: 3px 0;
 }
 #chat-form,
 .thread-tools,
@@ -775,3 +735,70 @@ footer {
 
 .masthead { flex-wrap: wrap; gap: .2rem 1.2rem; }
 .masthead nav { display: flex; align-items: baseline; gap: .4rem 1.2rem; flex-wrap: wrap; }
+
+.board-dialog {
+  width: min(27rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: #fffef8;
+  color: var(--ink);
+  box-shadow: 0 1rem 3rem #213d3126;
+}
+.board-dialog::backdrop { background: #253d334d; }
+.board-dialog h2 { margin: 0; font: 500 1.55rem/1.3 var(--serif); overflow-wrap: anywhere; }
+.board-dialog p { margin: .65rem 0 1.25rem; line-height: 1.5; }
+.board-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.board-buttons button {
+  min-height: 2.6rem;
+  padding: .4rem .75rem;
+  border-radius: .45rem;
+  border: 1px solid var(--line);
+}
+
+.turn-progress {
+  align-self: stretch;
+  min-width: 0;
+  margin: .75rem 0;
+  padding: .25rem .8rem;
+  border-left: 2px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.turn-submitted { margin: 0; white-space: pre-wrap; }
+.turn-source, .turn-progress-line {
+  color: var(--quiet);
+  font-size: .9rem;
+}
+.turn-source { margin: .15rem 0 0; white-space: pre-wrap; }
+.turn-progress-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; }
+.turn-submitted:not([hidden]) ~ .turn-progress-line { margin-top: .25rem; }
+.turn-progress-line button { padding: .25rem 0; text-decoration: underline; }
+.turn-working [role='status']::before {
+  content: '';
+  display: inline-block;
+  width: .45em;
+  height: .45em;
+  margin-right: .45em;
+  border-radius: 50%;
+  background: var(--clay);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-working [role='status']::before { animation: session-breathe 1.8s ease-in-out infinite; }
+}
+.exercise.answer-submitted > :is(form, .options) { display: none; }
+.capture .turn-submitted, .capture .turn-source, .capture-handoffs {
+  max-height: min(7rem, 18dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.capture-handoff {
+  display: flex;
+  gap: .5rem;
+  align-items: baseline;
+  padding: .4rem 0;
+  font-size: .9rem;
+}
+.capture-handoff span { min-width: 0; overflow-wrap: anywhere; }
+.capture-handoff button { flex: 0 0 auto; text-decoration: underline; }

@@ -198,3 +198,49 @@ test('Back from a waiting question leaves a phone on the note, with the reply dr
   await page.reload();
   await expect(page.locator('.history-preview .external-triage')).toHaveText('Saved noteKeeping this for context.');
 });
+
+test('old bookmarks open History, a margin note or plain Home', { tag: '@chrome-phone' }, async ({ page, fixtureURL }) => {
+  const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+  for (let i = 0; i < 30; i++) {
+    state.saved.unshift({ id: 'older-' + i, kind: 'Note', title: 'Earlier note ' + i, detail: '我们改天再去吧。',
+      savedAt: '2020-01-01T00:00:00Z' });
+  }
+  const deleted = state.saved[0];
+  const chat = state.historyExchanges.find(e => e.threadId);
+  state.board.deletedPieces.push({ kind: 'saved', pieceId: deleted.id });
+  await page.route('**/api/state', route => route.fulfill({ json: state }));
+  await page.goto(fixtureURL);
+  await page.locator('.history-entry').filter({ hasText: '屠龙之技' }).click();
+  const words = page.locator('.history-words li');
+  const standalone = words.filter({ hasText: '分心' });
+  await expect(standalone).toContainText('fēnxīn');
+  await expect(standalone.locator('a')).toHaveCount(0);
+  const contextual = words.filter({ hasText: '屠龙之技' });
+  await expect(contextual).toContainText('他自嘲学了一身屠龙之技');
+  await expect(contextual.locator('a')).toHaveCount(0);
+  const saved = state.saved.find(item => item.title === '屠龙之技');
+  await page.goto(fixtureURL + '/#scrapbook/piece/saved%3A' + saved.id);
+  await expect(page).toHaveURL(fixtureURL + '/#home/save/saved%3A' + saved.id);
+  await expect(contextual).toBeFocused();
+  await page.reload();
+  await expect(contextual).toBeFocused();
+  await expect(contextual).toBeInViewport();
+  const passage = state.annotationThreads.find(t => t.anchor.quote === '旧报刊亭');
+  await page.goto(fixtureURL + '/#scrapbook/piece/annotation%3A' + passage.id);
+  const dialog = page.getByRole('dialog', { name: 'Margin note' });
+  await expect(dialog).toContainText(passage.anchor.quote);
+  await page.reload();
+  await expect(dialog).toContainText(passage.anchor.quote);
+  await page.goto(fixtureURL + '/#scrapbook/piece/line%3A' + chat.id);
+  await expect(page.locator(openRow)).toContainText(chat.text);
+  await page.reload();
+  await expect(page.locator(openRow)).toContainText(chat.text);
+  for (const path of ['saved', 'saved/archive', 'scrapbook', 'scrapbook/list', 'scrapbook/archive',
+    'scrapbook/piece/saved%3A' + deleted.id, 'scrapbook/piece/annotation%3Amissing']) {
+    await page.goto(fixtureURL + '/#' + path);
+    await expect(page).toHaveURL(fixtureURL + '/');
+    await expect(page.locator('.home')).toBeVisible();
+    await expect(page.locator('#notice')).toBeHidden();
+  }
+  await expect(page.locator('a[href^="#scrapbook"], a[href^="#saved"], [data-page="scrapbook"]')).toHaveCount(0);
+});

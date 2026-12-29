@@ -1,6 +1,8 @@
 /* Shared learner-room appearance. The operator page uses its own stylesheet. */
 html:root {
   --bg: white;
+  --desk-dots: radial-gradient(#c7d4c9 1.1px, transparent 1.2px);
+  --tutor-tint: #fff6f1;
   --paper: white;
   --panel: white;
   --table: white;
@@ -24,7 +26,7 @@ html:root {
     font: inherit;
   }
   & :focus-visible { outline: 2px solid var(--solid); outline-offset: 3px; }
-  & body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]),
+  & body:is([data-view="library"], [data-view="chat"], [data-view="practice"]),
   & body[data-view="read"] :is(.page.article, .layout) {
     background: var(--paper);
   }
@@ -99,7 +101,6 @@ html:root {
     color: var(--solid);
   }
   & .practice-paper :is(.prompt, .beat-chinese) mark,
-  & .scrap mark { background: #fff2a7; border-radius: 0; }
   & .session-progress progress,
   & .session-progress progress::-webkit-progress-bar { border-radius: 0; }
   & .session-progress progress::-webkit-progress-value { border-radius: 0; }
@@ -186,31 +187,11 @@ html:root {
     border: 1px solid var(--line);
     color: var(--ink);
   }
-  & #tutor .message.observation { border-width: 0 0 0 2px; border-color: var(--clay); }
   & .conversation-sheet .reflection-summary { border-inline-start: 1px solid var(--line); }
   & .conversation-sheet .reflection-summary summary { color: var(--solid); }
 
-  /* Scrapbook */
-  & .scrap {
-    border: 1px solid var(--line);
-    border-radius: 0;
-    box-shadow: none;
-    background: var(--paper);
-  }
-  & a.scrap, & .cluster-title[href] { color: var(--solid); text-decoration: underline; }
-  & a.scrap .pinyin, & a.scrap .gloss { color: var(--ink); }
-  & .cluster-head h2 { letter-spacing: normal; }
-  & .progress { background: #dedede; border-radius: 0; }
-  & :is(.tutor-note, .yours-note:lang(zh)) { color: var(--quiet); }
-  & :is(.seal-mini, .board-action, .board-more) {
-    border-radius: 0;
-    box-shadow: none;
-  }
-  & .board-archive li { flex-wrap: wrap; }
-  & .board-buttons button { border-radius: 0; }
-  & #board-delete-action { color: var(--clay); }
-
   /* Shared dialogs and toolbar */
+  & .board-buttons button { border-radius: 0; }
   & :is(.an-panel, .an-quote-action, .home-import-panel, .board-dialog) {
     border: 1px solid var(--line);
     border-radius: 0;

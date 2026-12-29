@@ -162,7 +162,7 @@ test('the tutor follows the selected reading while document loads overlap, then 
   const requests = new Map();
   const questions = [];
   const reading = { ...initialReading(), recentIds: [], documents: ['First', 'Second'].map(title => ({
-    id: title.toLowerCase(), title, kind: 'Story', matchingSavedIds: [],
+    id: title.toLowerCase(), title, kind: 'Story',
   })) };
   const { window, query } = await journal(t, {
     page: 'library', initial: { reading },

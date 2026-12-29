@@ -1,4 +1,4 @@
-import { createNoteDetails } from './scrapbook.js';
+import { savedPieceHref } from './home.js';
 import { trackDisplay } from './display.js';
 import { readingPreviewUrl } from './reading.js';
 import { showScreenshot, showWhenVisible } from './images.js';
@@ -71,6 +71,86 @@ function previewFor(entry, state) {
     if (thread?.title !== entry.text) text = thread?.title;
   }
   return { lines: [text], action: chat ? 'Resume chat' : 'Reopen question' };
+}
+
+function createNoteDetails({ node, link, retryControl }) {
+  function wordDestination({ form, intakeId, status, words }) {
+    const entry = node('li', 'Word intake · ');
+    const formLabel = node('span', form);
+    formLabel.lang = 'zh';
+    if (words.length === 1 && words[0].title === form) {
+      const word = link(form, savedPieceHref(words[0].id));
+      word.lang = 'zh';
+      entry.append(word);
+      return entry;
+    }
+    entry.append(formLabel);
+    if (status === 'pending') entry.append(node('span', 'Preparing…', 'external-intake-status'));
+    if (status === 'clarify') {
+      entry.append(link('Reply to tutor', '#home/words/' + encodeURIComponent(intakeId), 'external-intake-status'));
+    }
+    if (status === 'failed') {
+      entry.append(node('span', 'Couldn’t prepare this word.', 'external-intake-status'),
+        retryControl('Retry word intake', { type: 'retryWord', intakeId }));
+    }
+    if (status === 'ready') {
+      if (!words.length) entry.append(node('span', 'This word is no longer saved.', 'external-intake-status'));
+      for (const word of words) {
+        const destination = link(word.title, savedPieceHref(word.id), 'external-intake-status');
+        destination.lang = 'zh';
+        entry.append(destination);
+      }
+    }
+    return entry;
+  }
+
+  function triageDetails(save) {
+    const triage = save.triage;
+    const details = node('div', undefined, 'external-triage');
+    details.tabIndex = -1;
+    if (triage.status === 'pending') {
+      details.append(node('p', 'Checking where this note fits…'));
+    } else if (triage.status === 'failed') {
+      details.append(node('p', 'Couldn’t review this note.'),
+        retryControl('Retry note review', { type: 'retryExternalTriage', noteId: save.id }));
+    } else {
+      const choices = node('ul');
+      for (const intake of save.wordDestinations) choices.append(wordDestination(intake));
+      for (const form of triage.corrections) {
+        const entry = node('li', 'Noticed correction · ');
+        const label = node('span', form);
+        label.lang = 'zh';
+        entry.append(label);
+        choices.append(entry);
+      }
+      if (triage.material) choices.append(node('li', 'Practice material'));
+      if (!choices.childElementCount) choices.append(node('li', 'Saved note'));
+      details.append(choices);
+      if (triage.reason) details.append(node('p', triage.reason));
+    }
+    return details;
+  }
+
+  function appendOriginalNotes(el, notes) {
+    if (notes.length === 1) {
+      el.append(link('Original tutor note ↗', savedPieceHref(notes[0].id), 'text-button'));
+      return;
+    }
+    const choices = node('ul', undefined, 'external-notes');
+    const seen = new Map();
+    for (const note of notes) {
+      const occurrence = (seen.get(note.title) || 0) + 1;
+      seen.set(note.title, occurrence);
+      const duplicateTitle = notes.some(other => other.id !== note.id && other.title === note.title);
+      const label = duplicateTitle ? note.title + ' (' + occurrence + ')' : note.title;
+      const entry = node('li');
+      entry.append(link(label + ' ↗', savedPieceHref(note.id), 'text-button'));
+      choices.append(entry);
+    }
+    el.append(node('p', 'Original tutor notes', 'small'), choices);
+  }
+
+  return { triageDetails, appendOriginalNotes };
 }
 
 export function createHomeHistory({ get, node, link, submit, loadReadingPreviews }) {
@@ -251,7 +331,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     for (const [index, message] of (messages || []).entries()) {
       const tutor = message.role === 'assistant';
       const line = fullText(parent, (tutor ? 'Tutor · ' : '') + message.text, tutor ? 'history-reply' : 'history-note');
-      if (tutor) trackDisplay(line, { kind: 'annotation', id: key.slice('annotation:'.length), index });
+      if (tutor) trackDisplay(line, { kind: 'annotation', id: key.slice('annotation:'.length), index: index + (save.firstMessageIndex || 0) });
     }
     if (action) {
       const a = link(action, href);
@@ -542,7 +622,9 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       return true;
     }
     if (kind === 'save' && id) {
-      const matches = entry => entry.save?.key === id || entry.words?.some(word => word.key === id);
+      const matches = id.startsWith('line:')
+        ? entry => entry.label === 'Chatted' && entry.href === '#chat/line/' + encodeURIComponent(id.slice('line:'.length))
+        : entry => entry.save?.key === id || entry.words?.some(word => word.key === id);
       // Prefer the day over a second occurrence under a reading.
       const row = entries.find(matches) || undatedRows.find(matches) ||
         [...entries, ...undatedRows].find(entry => entry.saves?.some(save => save.key === id));
