@@ -1,4 +1,6 @@
 import { readingPreviewUrl } from './reading.js';
+import { showScreenshot, showWhenVisible } from './images.js';
+import { createPhotoFocus } from './photo-focus.js';
 import { session } from './session.js';
 
 // Like the Journal's time zone report, use the learner's current device zone.
@@ -55,7 +57,7 @@ function previewFor(entry, state) {
   }
   if (label === 'Saved') {
     const item = state.saved.find(item => 'saved:' + item.id === id);
-    const source = item.source !== item.title && item.source !== item.detail ? item.source : '';
+    const source = item.source !== entry.text && item.source !== item.detail ? item.source : '';
     return { lines: [source, item.detail], action: 'Open saved item' };
   }
   const chat = label === 'Chatted';
@@ -94,17 +96,103 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
   // Several saved words and the original exchange can link to one message.
   function entryKey({ key, saveId, href }) { return key || saveId || href; }
 
-  function row({ label, text, more, words: saves }, key) {
+  function row({ label, text, more, photo, time, words: saves }, key) {
     const button = node('button', undefined, 'history-entry');
     button.type = 'button';
     button.dataset.historyKey = key;
     if (key === current) button.setAttribute('aria-current', 'true');
     button.setAttribute('aria-expanded', String(expanded === key));
     const words = node('span');
+    if (photo) {
+      const image = node('img', undefined, 'history-thumbnail');
+      image.alt = photo.focus ? 'Photo with a marked detail' : 'Attached photo';
+      if (text === 'Photo') {
+        const when = new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        text = (photo.focus ? 'Marked photo' : 'Photo') + ' · ' + when;
+        image.alt = 'Photo from ' + new Date(time).toLocaleString();
+      }
+      image.onerror = () => { image.style.visibility = 'hidden'; };
+      showWhenVisible(image, photo.path + '?thumbnail');
+      words.className = 'entry-with-photo';
+      words.append(image);
+    }
     words.append(node('span', text, 'entry-text'));
     if (saves?.length > 1) words.append(node('small', saves.length + ' words'));
     if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     button.append(node('span', label, 'entry-label'), words);
+    return button;
+  }
+
+  function viewPhoto(entry, image) {
+    const dialog = node('dialog', undefined, 'history-viewer');
+    dialog.ariaLabel = image.alt;
+    const close = node('button', 'Close');
+    close.onclick = () => dialog.close();
+    const zoom = node('button', 'Actual size');
+    const stage = node('div', undefined, 'history-stage');
+    // Move the loaded frame so zoom never needs another request or decode.
+    const frame = image.closest('.photo-frame');
+    const preview = frame.parentElement;
+    stage.classList.add('photo-focus');
+    stage.append(frame);
+    stage.tabIndex = -1;
+    stage.setAttribute('role', 'region');
+    stage.ariaLabel = 'Photo';
+    zoom.onclick = () => {
+      const actual = stage.classList.toggle('actual-size');
+      stage.tabIndex = actual ? 0 : -1;
+      zoom.textContent = actual ? 'Fit to screen' : 'Actual size';
+    };
+    dialog.append(close, zoom, stage);
+    dialog.onclose = () => {
+      preview.append(frame);
+      dialog.remove();
+      const trigger = list.querySelector('.history-photo');
+      if (trigger?.dataset.historyKey === entryKey(entry)) trigger.focus({ preventScroll: true });
+    };
+    dialog.onkeydown = event => event.stopPropagation();
+    document.body.append(dialog);
+    dialog.showModal();
+    zoom.hidden = image.naturalWidth <= image.width && image.naturalHeight <= image.height;
+  }
+
+  function photoPreview(entry) {
+    const button = node('button', undefined, 'history-photo');
+    button.type = 'button';
+    button.dataset.historyKey = entryKey(entry);
+    button.setAttribute('aria-haspopup', 'dialog');
+    const frame = node('span');
+    // Reserve the space before fetching the original. A thumbnail can
+    // already tell us this is a wide image, or even a tiny one.
+    const thumb = findRow(entryKey(entry))?.querySelector('img');
+    if (thumb?.naturalWidth) {
+      frame.style.aspectRatio = thumb.naturalWidth + ' / ' + thumb.naturalHeight;
+      if (Math.max(thumb.naturalWidth, thumb.naturalHeight) < 128)
+        frame.style.maxWidth = thumb.naturalWidth + 'px';
+    } else frame.style.height = 'var(--photo-max-height)';
+    const image = node('img');
+    image.alt = entry.text === 'Photo'
+      ? 'Photo from ' + new Date(entry.time).toLocaleString()
+      : 'Photo · ' + entry.text;
+    frame.append(image);
+    const focus = createPhotoFocus(frame);
+    const caption = node('span', 'Loading photo…');
+    button.append(frame, caption);
+    button.disabled = true;
+    image.onload = () => {
+      focus.set(entry.photo.focus);
+      caption.textContent = 'View full size';
+      button.disabled = false;
+    };
+    image.onerror = () => {
+      frame.style.visibility = 'hidden';
+      caption.textContent = 'Photo unavailable';
+    };
+    button.onclick = () => {
+      button.focus({ preventScroll: true });
+      viewPhoto(entry, image);
+    };
+    showScreenshot(image, entry.photo.path);
     return button;
   }
 
@@ -141,6 +229,7 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
   function preview(entry, { words, lines = [], url, action }) {
     if (words) return wordPreview(entry, words);
     const detail = node('div', undefined, 'history-preview');
+    if (entry.photo) detail.append(photoPreview(entry));
     for (const text of lines) if (text) detail.append(node('p', excerpt(text)));
     if (url) {
       const passage = node('p');
@@ -208,7 +297,7 @@ export function createHomeHistory({ get, node, link, loadReadingPreviews }) {
   }
 
   function findRow(key) {
-    return [...list.querySelectorAll('button')].find(button => button.dataset.historyKey === key);
+    return [...list.querySelectorAll('.history-entry')].find(button => button.dataset.historyKey === key);
   }
 
   earlier.onclick = () => {

@@ -42,6 +42,25 @@ test('each Stash starts an exchange, About changes it and a late clarification r
   ]);
 });
 
+test('History keeps the opening photo, its selection and the learner’s custom question', () => {
+  const s = initial();
+  const attachmentId = 'a'.repeat(64);
+  const focus = { x: 0.1, y: 0.2, width: 0.4, height: 0.3 };
+  s.tutor = [
+    { ...turn('at the station', 0), captureKind: 'photo', captureIntent: 'custom',
+      sourceLabel: 'Which exit?', attachmentId, focus },
+    { ...turn('another photo', 1), attachmentId: 'b'.repeat(64) },
+  ];
+  s.threads = [{ id: 'chat', title: 'Trip', turns: [
+    turn('tickets', 2), { ...turn('map', 3), attachmentId }, { ...turn('where?', 190), attachmentId },
+  ] }];
+  assert.deepEqual(exchangeHistory(s, new Map()).historyExchanges, [
+    { id: 'at the station', text: 'Which exit?', at: start, more: 1, attachmentId, focus },
+    { id: 'tickets', threadId: 'chat', text: 'tickets', at: at(2), more: 1 },
+    { id: 'where?', threadId: 'chat', text: 'where?', at: at(190), more: 0, attachmentId },
+  ]);
+});
+
 test('a closed quick chat stays addressable, splitting after three quiet hours, with no transcript in Home', () => {
   const s = initial();
   s.threads.push({ id: 'quick', title: 'Trains', hiddenFromBar: true, quickChatAt: start, turns: [

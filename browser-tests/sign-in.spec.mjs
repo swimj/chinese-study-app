@@ -321,8 +321,15 @@ test('a thumbnail and its new-tab original both require the current session', as
   await request.post(fixtureURL + '/api/action', { data: { type: 'capture', id: crypto.randomUUID(),
     captureKind: 'photo', captureIntent: 'keep', attachmentId, text: 'Postcard' } });
   const failures = await signIn(page, fixtureURL);
-  await page.goto(fixtureURL + '/#saved');
-  const image = page.locator('#saved-items .saved-photo img').first();
+  const row = page.locator('.history-entry').filter({ hasText: 'Postcard' });
+  await expect(row.locator('img')).toHaveAttribute('src', /^blob:/);
+  await row.click();
+  await page.locator('.history-photo').click();
+  const viewer = page.locator('.history-viewer img');
+  await expect(viewer).toHaveAttribute('src', /^blob:/);
+  const saved = await page.context().newPage();
+  await saved.goto(fixtureURL + '/#saved');
+  const image = saved.locator('#saved-items .saved-photo img').first();
   await expect(image).toHaveAttribute('src', /^blob:/);
   const opened = page.context().waitForEvent('page');
   await image.click();
@@ -332,7 +339,9 @@ test('a thumbnail and its new-tab original both require the current session', as
   await expect.poll(() => photo.locator('#photo img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   await photo.locator('#exit').click();
   await expect(page.locator('#gate')).toContainText('Sign-in changed');
-  await expect(page.locator('#saved-items')).toHaveCount(0);
+  await expect(saved.locator('#saved-items')).toHaveCount(0);
+  await expect(viewer).toHaveCount(0);
+  await expect(row).toHaveCount(0);
   expect(failures).toEqual([]);
 });
 

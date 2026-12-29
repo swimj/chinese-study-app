@@ -1,4 +1,4 @@
-import { contentPath, contentResponse } from './content.ts';
+import { contentPath, contentResponse, imageBytes } from './content.ts';
 import { practiceInterval } from '../practice/practice-time.ts';
 import { displayInput } from '../practice/teaching-events.ts';
 import { randomUUID } from 'node:crypto';
@@ -217,7 +217,8 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         image:async (_,id) => imageRoute ? readJpeg(imageRoute.directory,id) : undefined,
       },req.url!,!!notes);
       if (!Buffer.isBuffer(value)) return json(status,value);
-      const bytes = value;
+      const bytes = await imageBytes(req.url!, value);
+      if (!bytes) return json(404, { error: 'Screenshot unavailable.' });
       res.writeHead(200, {
         'Content-Type': 'image/jpeg',
         'Content-Length': bytes.length,

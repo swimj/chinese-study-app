@@ -1,4 +1,4 @@
-import { contentPath, contentResponse } from '../src/server/content.ts';
+import { contentPath, contentResponse, imageBytes } from '../src/server/content.ts';
 import { content } from './storage/content.ts';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -242,7 +242,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       await requireSession(db,sid);
       return contentResponse(content(db,id),url,operator);
     });
-    if (Buffer.isBuffer(result.body)) return send(200,result.body,'image/jpeg');
+    if (Buffer.isBuffer(result.body)) {
+      const bytes = await imageBytes(url, result.body);
+      return bytes ? send(200, bytes, 'image/jpeg') : send(404);
+    }
     return journalResponse(req,res,performance.now()).json(result.status,result.body);
   }
   const payload = await readBody(req, jsonBodyLimit);

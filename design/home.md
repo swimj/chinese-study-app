@@ -100,8 +100,22 @@ Calendar days follow the device time zone, including when the learner travels.
   and deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
 - **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat
   closed from the bar. The first learner message supplies the date and
-  up to 200 characters of text. A photo can use the selected action.
+  up to 200 characters of text.
   A small count shows how many more learner messages followed.
+
+A kept photo or a photo in the opening message of a question or chat
+appears as a small picture beside the entry. Use the learner’s question,
+note or chosen action when available. For a photo alone, show the time.
+A later attachment stays in its conversation.
+
+Open the row to see the whole photo with the [marked detail](stash-anything.md#a-photograph-can-come-first)
+and the usual preview and link. **View full size** opens it over Home.
+**Actual size** lets the learner pan across a large picture. **Close** or
+Escape returns to the open row, keeping the learner’s place and Stash draft.
+
+Only visible rows request thumbnails. The Journal makes each one from the
+learner’s original on demand, including older photos. Opening a row requests
+the original. If a picture is unavailable, the text and link still work.
 
 [Exchange grouping](../src/tutor/exchanges.ts) runs separately for Tutor
 and each conversation. Stash starts a new exchange, as does choosing a

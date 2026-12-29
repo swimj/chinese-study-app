@@ -2,11 +2,12 @@ import type { State } from '../journal.ts';
 
 type Message = State['tutor'][number];
 type MessageEvent = { at: string | null; surface: string };
-type Exchange = { id: string; threadId?: string; at: string; text: string; more: number };
+type Exchange = Pick<Message, 'attachmentId' | 'focus'> & { id: string; threadId?: string; at: string; text: string; more: number };
 const pause = 3 * 60 * 60 * 1000;
 
 function excerpt(turn: Message) {
-  const text = turn.text.trim() || (turn.captureIntent && turn.sourceLabel) || 'Photo';
+  const question = turn.attachmentId && turn.captureIntent === 'custom' && turn.sourceLabel;
+  const text = question || turn.text.trim() || (turn.captureIntent && turn.sourceLabel) || 'Photo';
   if (text.length <= 200) return text;
   const characters = Array.from(text);
   return characters.length <= 200 ? text : characters.slice(0, 199).join('') + '…';
@@ -20,7 +21,7 @@ function subject(turn: Message, event?: MessageEvent) {
   if (event?.surface !== 'chat') return turn.sourceLabel;
 }
 
-/** Project only an opening line and an address per exchange. Message IDs
+/** Project the opening line, photo reference and address per exchange. Message IDs
  * match the original event or nothing; converted events have their own IDs. */
 export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEvent>) {
   const historyExchanges: Exchange[] = [];
@@ -83,6 +84,10 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
       const selection = threadId ? undefined : subject(turn, event);
       if (!current || reply || turn.captureKind || turn.fromStash || time - last >= pause || (selection && selection !== about)) {
         current = { id, ...(threadId && { threadId }), at, text: excerpt(turn), more: 0 };
+        if (turn.attachmentId) {
+          current.attachmentId = turn.attachmentId;
+          if (turn.focus) current.focus = turn.focus;
+        }
         historyExchanges.push(current);
         about = selection;
       } else {

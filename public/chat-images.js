@@ -1,4 +1,4 @@
-import { showScreenshot, attachmentUrl, prepareScreenshot } from './images.js';
+import { showScreenshot, showWhenVisible, attachmentUrl, prepareScreenshot } from './images.js';
 import { withIcon } from './icons.js';
 
 export function thumbnail(id) {
@@ -10,7 +10,7 @@ export function thumbnail(id) {
   open.rel = 'noopener';
   open.ariaLabel = 'Open screenshot in a new tab';
   const image = document.createElement('img');
-  showScreenshot(image, url, open);
+  showWhenVisible(image, url, open);
   image.alt = 'Screenshot';
   open.append(image);
   return open;
