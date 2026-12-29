@@ -66,11 +66,6 @@ export function renderReadingFolio(folio, { kind, sourceUrl }) {
   folio.append(' · ', source);
 }
 
-function sourceFor(document, paragraph) {
-  const paragraphs = paragraph ? [paragraph] : document.paragraphs;
-  return [document.title, ...paragraphs.map((entry) => entry.text)].join('\n');
-}
-
 // Follow the paragraph crossing the upper third of the reading viewport.
 export function paragraphAtScroll(scroller, rows, currentParagraphId) {
   if (scroller.scrollHeight <= scroller.clientHeight) return currentParagraphId;
@@ -86,7 +81,7 @@ export function paragraphAtScroll(scroller, rows, currentParagraphId) {
 
 export function createReading({
   pendingPositions, persist, savePosition, resumeOnReload,
-  host, importPanel, loadParagraphs, submit, canSubmit, getPending, retryPending, chatAboutReading, openImported, openAnnotation, refreshAnnotations,
+  host, importPanel, loadParagraphs, submit, canSubmit, getPending, retryPending, openImported, openAnnotation, refreshAnnotations,
 }) {
   let state;
   let documentView;
@@ -269,13 +264,6 @@ export function createReading({
   importProgress.hidden = true;
   importPanel.append(importForm, pdfTools, importProgress);
 
-  const chat = withIcon(button('Chat about this', () => {
-    chatAboutReading({
-      title: documentView.title,
-      source: importedDocument(documentView) ? documentView.id : sourceFor(documentView),
-    });
-  }), 'talk');
-  chat.title = 'Chat about this reading';
   const resume = withIcon(button('Go to bookmark', () => {
     focusPassage(state.reading.positions[documentView.id]);
   }), 'resume');
@@ -307,7 +295,7 @@ export function createReading({
   roomActions.setAttribute('role', 'group');
   roomActions.ariaLabel = 'Reading tools';
   // Let the real controls wrap at the available width before the passage arrives.
-  roomActions.append(bookmarkButton, resume, chat, bookmarkStatus);
+  roomActions.append(bookmarkButton, resume, bookmarkStatus);
   function showReadingTools(ready) {
     roomActions.style.visibility = ready ? '' : 'hidden';
     progress.hidden = !ready;
@@ -317,6 +305,27 @@ export function createReading({
   libraryLink.append(library, progress);
   returnControl.append(libraryLink, roomActions);
   host.replaceChildren(returnControl, scroller);
+  // Keep line breaks and the vertical reading position. Move the column only
+  // as far as needed to clear a window, leaving room for the margin markers.
+  function fitWindows(windows, barTop) {
+    const width = passage.getBoundingClientRect().width;
+    const center = scroller.clientWidth / 2;
+    const tools = window.getComputedStyle(returnControl).position === 'absolute' ? returnControl.getBoundingClientRect().right : 0;
+    const gap = parseFloat(window.getComputedStyle(host).fontSize);
+    const left = center - width / 2;
+    const right = center + width / 2 + 2.5 * gap;
+    let shift = 0;
+    let bottom = 0;
+    for (const panel of windows) {
+      const overlap = right - panel.left;
+      if (overlap <= 0 || panel.right <= left - shift) continue;
+      if (left - overlap >= tools + gap) shift = Math.max(shift, overlap);
+      else bottom = Math.max(bottom, barTop - panel.top);
+    }
+    sheet.style.right = shift + 'px';
+    scroller.style.marginBottom = bottom + 'px';
+  }
+
   function updateProgress() {
     if (!active) return;
     const distance = scroller.scrollHeight - scroller.clientHeight;
@@ -381,7 +390,6 @@ export function createReading({
     if (!documentView) return;
     resume.disabled = !state.reading.positions[documentView.id];
     bookmarkButton.setAttribute('aria-disabled', String(!canSubmit()));
-    chat.disabled = busy;
   }
 
   function focusPassage(paragraphId) {
@@ -574,6 +582,7 @@ export function createReading({
   }, { passive: true });
 
   return {
+    fitWindows,
     render(nextState) {
       state = nextState;
       if (!state.reading) return;
@@ -653,7 +662,7 @@ export function createReading({
       if (paragraphId !== undefined && !rows.has(paragraphId)) return { source: 'Reading', title: 'Reading' };
       const paragraph = documentView.paragraphs.find(p => p.id === currentParagraphId);
       return {
-        source: sourceFor(documentView, paragraph).slice(0, 12000),
+        source: (document.title + '\n' + paragraph.text).slice(0, 12000),
         title: document.title, referenceId: document.id + '/' + paragraph.id,
       };
     },
@@ -678,4 +687,23 @@ export function createReading({
       if (!busy && positionTimer === undefined) flushPosition();
     },
   };
+}
+
+// Reading questions share the Tutor window. Keep margin IDs out of Tutor's
+// message lookup path and link the quote back to the original discussion.
+export function readingTurns(state, documentId) {
+  const threads = new Map(state.annotationThreads.map(thread => [thread.id, thread]));
+  return (state.readingQuestions?.[documentId] || []).flatMap(location => {
+    if ('tutorIndex' in location) {
+      const index = location.tutorIndex;
+      return [state.tutor[index], state.tutor[index + 1]];
+    }
+    const { annotationId, index } = location;
+    const { anchor, messages } = threads.get(annotationId);
+    const reference = { kind: 'annotation', id: annotationId, label: anchor.quote };
+    return [
+      { role: 'user', text: messages[index].text, reference },
+      { role: 'assistant', text: messages[index + 1].text, annotationId, index: index + 1 },
+    ];
+  });
 }

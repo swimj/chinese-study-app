@@ -338,7 +338,8 @@ test('daily words keep the exact link, place and draft through a new save and a 
     expect((await passageLink.boundingBox()).y).toBeCloseTo(y, 0);
     if (isMobile) await passageLink.tap();
     else await passageLink.press('Enter');
-    await expect(page.locator('.reader-scroll')).toBeVisible();
+    // Back during the loading placeholder cancels the visit.
+    await expect(page.getByRole('dialog', { name: 'Saved passage' })).toContainText('散场');
     await expect(page).toHaveURL(/#read\/annotation\//);
     await page.goBack();
     // The opening visit can refresh the Read row after Back, replacing

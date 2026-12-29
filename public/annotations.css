@@ -218,7 +218,7 @@
   color: var(--on);
 }
 .an-ask { color: var(--solid); }
-.an-asking .an-save { color: var(--solid); background: transparent; }
+.an-actions .an-all-questions { margin-inline-end: auto; padding-inline-start: 0; color: var(--solid); text-decoration: underline; }
 .an-asking .an-ask { color: var(--on); background: var(--solid); }
 ::highlight(journal-note) {
   text-decoration: underline dotted var(--clay);

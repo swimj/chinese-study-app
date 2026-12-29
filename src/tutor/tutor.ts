@@ -74,6 +74,8 @@ export interface TurnContext {
   source: string;
   /** Omit the inline window for an ask while keeping tutorHistory available to recall. */
   omitRecentTutorTurns?: boolean;
+  /** Recent turns in this reading, leaving the full Tutor history available to recall. */
+  readingHistory?: State['tutor'];
   tutorHistory: State['tutor'];
   chatHistory: { role: 'user' | 'assistant'; text: string; source?: string }[];
   saved: State['saved'];

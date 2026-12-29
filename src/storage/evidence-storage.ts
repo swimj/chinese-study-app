@@ -101,12 +101,12 @@ export function eventById(db: Store, id: string): RecordedEvent | undefined {
 /** Home needs dates and the room of origin, without loading event bodies
  * or scanning the whole hosted ledger once per message. */
 export function messageEvents(db: Store) {
-  const events = new Map<string, { at: string | null; surface: string }>();
+  const events = new Map<string, { at: string | null; surface: string; seq: number }>();
   if (!hasRecord(db)) return events;
-  const rows = isUnit(db) ? db.rows.events.filter(e => ['chat', 'ask', 'capture', 'addWord'].includes(e.kind))
-    : db.prepare("SELECT id, at, surface FROM events WHERE kind IN ('chat','ask','capture','addWord')").iterate();
+  const rows = isUnit(db) ? db.rows.events.filter(e => ['chat', 'ask', 'capture', 'addWord', 'annotation'].includes(e.kind))
+    : db.prepare("SELECT id, at, surface, seq FROM events WHERE kind IN ('chat','ask','capture','addWord','annotation')").iterate();
   for (const row of rows) events.set(String(row.id), {
-    at: row.at === null ? null : String(row.at), surface: String(row.surface),
+    at: row.at === null ? null : String(row.at), surface: String(row.surface), seq: Number(row.seq),
   });
   return events;
 }

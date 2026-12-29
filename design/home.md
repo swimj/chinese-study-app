@@ -49,12 +49,11 @@ the page feel split.
 The learner can feel remembered through what they can pick up again.
 Reserving a third of the window for a running transcript left a blank
 space in Home and Read. On desktop, History now sits beside Stash.
-In other rooms **Ask** opens a resizable chat above the bar. The reader
-keeps the passage centred and makes space above the open window.
+In other rooms **Ask** opens a resizable window above the bar. The reader
+uses the space beside the passage before giving up lines of text.
 **Home** stays at the left of the bottom bar, even deep in a reading.
-A bookmark belongs to that passage. A chat about it can come Home with
-the learner. This is the first example of the [room controls](../DESIGN.md#rooms)
-principle.
+A bookmark belongs to that passage. This is the first example of the
+[room controls](../DESIGN.md#rooms) principle.
 
 A blank composer lost the care in the different ways to bring something
 in. Four equal rooms asked the learner to choose a tool before seeing what
@@ -65,6 +64,31 @@ The tutor can help choose an activity by making reading inviting after
 practice. Repeating yesterday’s word gave little help with that choice.
 Set the tutor banner aside. Revisit a more direct invitation to try a
 harder task or reconsider a goal when the answer can change what happens.
+
+### Questions in Read
+
+On 29 December 2026 Justin tried two versions of **Ask** on a word in
+the reader. He chose **A**, keeping the answer beside the sentence. A
+marker returns to that exchange. **B** carried the selection into the
+question window. It gave the learner one place to type at the cost of
+looking away from the passage to read even a short translation.
+
+The tension in A was how to ask about the scene as a whole. The bar
+already offers **Ask** without a selection. **All questions** opens that
+same window from the margin. Both views draw on recent exchanges in
+this reading, so the learner can go from a word to the scene without
+explaining the word again. A direct translation and thinking aloud both
+fit there. Neither needs its own button.
+
+We dropped **Chat about this** because it started a separate partner
+conversation for a job the tutor already covers. Existing partner chats
+remain in Talk. The [reading map](../DESIGN.md#questions-while-reading)
+describes the remaining controls.
+
+**Follow-ups.** Defer word lookup inside margin replies. It could help
+with unfamiliar Chinese in an answer, but opening a second popup inside
+a short aside adds another place to lose focus. Revisit if readers get
+stuck there. Collecting whole passages for enjoyment is a separate idea.
 
 ## What goes where
 

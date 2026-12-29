@@ -3,7 +3,7 @@ import { chatMessage, editPastes, restoreChatDraft } from './chat-drafts.js';
 import { thumbnail } from './chat-images.js';
 import { withIcon } from './icons.js';
 
-export function createChatRail({ get, node, ui, images, annotations, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
+export function createChatRail({ get, node, fitReader, ui, images, annotations, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
   const shelf = get('quick-shelf');
   const newChat = get('new-quick-chat');
   const overflow = get('quick-overflow');
@@ -13,6 +13,17 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
   const wide = window.matchMedia('(min-width: 70em)');
   const capacity = () => phone.matches ? 1 : wide.matches ? 3 : 2;
   const slots = new Map();
+  const bar = get('chat-rail');
+  const tutor = get('tutor');
+  function fitWindowsAroundReader() {
+    if (document.body.dataset.view !== 'read') return;
+    const windows = [tutor, ...shelf.querySelectorAll('.quick-window:not([hidden])')];
+    fitReader(phone.matches ? [] : windows.flatMap(panel => [...panel.getClientRects()]), bar.getBoundingClientRect().top);
+  }
+  const windowSizes = new ResizeObserver(fitWindowsAroundReader);
+  // The reader can appear after the windows have already settled.
+  for (const element of [bar, shelf, tutor, overflow, document.querySelector('.reader-passage')])
+    windowSizes.observe(element);
   const openIds = () => ui.quickOpen || [];
   const queue = id => ui.quickPending?.[id] || [];
   const pending = id => queue(id)[0];
@@ -97,6 +108,7 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
       }
     }
     roomAccess();
+    fitWindowsAroundReader();
   }
   function open(slot) {
     expandOverflow(false);
@@ -108,12 +120,6 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     showWindows();
     slot.field.focus({ preventScroll: true });
     if (!pending(slot.id)) refresh(slot);
-  }
-  function openThread(id) {
-    const slot = slots.get(id);
-    if (!slot || closing(id)) return false;
-    open(slot);
-    return true;
   }
   function minimize(slot, focus = true) {
     focusedId = slot.id;
@@ -406,6 +412,7 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     const panel = node('section', undefined, 'quick-window');
     panel.id = 'quick-window-' + id;
     panel.dataset.quickWindow = id;
+    windowSizes.observe(panel);
     panel.hidden = true;
     tab.setAttribute('aria-controls', panel.id);
     const head = node('header', undefined, 'chat-window-head');
@@ -530,6 +537,7 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
       }
       slot.host.remove();
       slot.unbind?.();
+      if (slot.panel) windowSizes.unobserve(slot.panel);
       slots.delete(id);
     }
     for (const id of wanted) {
@@ -547,9 +555,5 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     showWindows();
     if (restoreFocus) focusAfterClose(wasInOverflow);
   }
-  // The tallest visible conversation sets the lower edge of the passage.
-  new ResizeObserver(([entry]) => {
-    document.documentElement.style.setProperty('--shelf-height', entry.contentRect.height + 'px');
-  }).observe(shelf);
-  return { render, setDraft, openThread, tutorChanged, roomAccess };
+  return { render, setDraft, tutorChanged, roomAccess };
 }

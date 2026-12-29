@@ -386,17 +386,11 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   }
   #quick-shelf .quick-slot:has(.quick-tab[aria-expanded="true"]) { min-width: min(14rem, 30%); }
   body:not([data-view="home"]):has(.with-tutor) #chat-rail #tutor-toggle { width: var(--tutor-width); }
-  /* Keep the reading column centred even with a question open. The lines
-     keep their width and the visible passage ends above the chat. */
   body:not([data-view="home"], [data-view="read"]) #layout.with-tutor {
     padding-bottom: var(--question-size);
   }
   html:has(body:not([data-view="home"]) .with-tutor) {
     scroll-padding-bottom: calc(var(--rail-foot) + var(--question-size) + .75rem);
-  }
-  body[data-view="read"] #layout.with-tutor { --open-question: var(--question-size); }
-  body[data-view="read"] #layout {
-    padding-bottom: max(var(--shelf-height, 0px), var(--rail-foot) + var(--open-question, 0px));
   }
   #home-focus #tutor :is(.quick-resize, .quick-reset),
   #home-focus #tutor-back::after,

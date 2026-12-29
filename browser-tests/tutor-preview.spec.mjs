@@ -81,9 +81,9 @@ test('an exchange uses the Stash column and leaves History in place', async ({ p
   }
 });
 
-test('a resizable question leaves the reading centred and uncovered', async ({ page, fixtureURL, isMobile }, info) => {
+test('a resizable question uses the margin before shortening the reading', async ({ page, fixtureURL, isMobile }, info) => {
   test.skip(isMobile, 'The phone opens Tutor full screen.');
-  await page.setViewportSize({ width: 1220, height: 860 });
+  await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto(fixtureURL + '/#read/library/after-the-show');
   const opening = page.locator('[data-annotation-owner="after-the-show"][data-annotation-block="opening"]');
   await expect(opening).toContainText('演唱会散场了');
@@ -93,15 +93,17 @@ test('a resizable question leaves the reading centred and uncovered', async ({ p
   await field.fill('What does 散场 mean in 演唱会散场了?');
   await field.press('Enter');
   await expect(page.locator('#tutor-history .message').last()).toContainText('sànchǎng');
-  expect(await opening.boundingBox()).toEqual(closed);
   const panel = page.locator('#tutor');
   const passage = page.locator('.reader-scroll:visible');
-  const check = async () => {
+  const beside = async () => {
     const box = await passage.boundingBox();
-    expect(box.y + box.height).toBeLessThanOrEqual((await panel.boundingBox()).y + 1);
-    expect(await opening.boundingBox()).toEqual(closed);
+    const window = await panel.boundingBox();
+    expect(box.y + box.height).toBeGreaterThan(window.y + 100);
+    const shifted = await opening.boundingBox();
+    expect(shifted.x + shifted.width).toBeLessThan(window.x);
+    expect(shifted).toEqual({ ...closed, x: shifted.x });
   };
-  await check();
+  await beside();
   const before = await panel.boundingBox();
   const grip = await panel.locator('.quick-resize').boundingBox();
   await page.mouse.move(grip.x + 5, grip.y + 5);
@@ -109,7 +111,11 @@ test('a resizable question leaves the reading centred and uncovered', async ({ p
   await page.mouse.move(grip.x - 50, grip.y - 50);
   await page.mouse.up();
   expect((await panel.boundingBox()).height).toBeGreaterThan(before.height);
-  await check();
+  await expect.poll(async () => {
+    const box = await passage.boundingBox();
+    return box.y + box.height;
+  }).toBeLessThanOrEqual((await panel.boundingBox()).y + 1);
+  expect(await opening.boundingBox()).toEqual(closed);
   await panel.locator('.quick-reset').click();
   await expect.poll(() => panel.boundingBox()).toEqual(before);
   await page.screenshot({ path: info.outputPath('reader-question.png') });
@@ -117,7 +123,9 @@ test('a resizable question leaves the reading centred and uncovered', async ({ p
   await field.press('Escape');
   await page.locator('#tutor-toggle').click();
   await expect(field).toHaveValue('And after a play?');
-  await check();
+  await beside();
+  await field.press('Escape');
+  expect(await opening.boundingBox()).toEqual(closed);
 });
 
 test('a direct question about tone can be picked up from the seal', async ({ page, fixtureURL }) => {
