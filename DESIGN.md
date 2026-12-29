@@ -33,7 +33,7 @@ be a passing acknowledgement or the beginning of a longer conversation.
 | Room | What Home offers |
 | --- | --- |
 | **Practice** | Start or resume Daily mix or see when practice is ready. |
-| **Read** | Resume a reading, open the latest visible import or bring a reading. **Library** opens the full list. |
+| **Read** | Resume a reading, open the latest visible import or bring a reading. **Library** opens a short list with the full collection in reach. |
 
 **Stash anything** offers five choices first. **A word**
 starts word intake and **Ask a question** goes straight to the tutor.
@@ -87,7 +87,13 @@ its own tools.
 - **Read** keeps Library, Set bookmark and Go to bookmark
   in the left margin. When the margin would crowd the passage, they sit
   above it. The passage scrolls independently. **Library** lets the learner
-  browse readings or import one. [Questions while reading](#questions-while-reading)
+  resume a recent bookmark or import a reading. **Up next** limits the
+  ordinary reading order to five titles. **All** opens the active list
+  and **Archived** holds readings set aside. Keep the list still while
+  the learner selects titles, with one action for the whole selection.
+  Archive is reversible here. Confirm deletion and explain what stays
+  before applying it. A passage link still opens the original text with
+  its status beside Library. [Questions while reading](#questions-while-reading)
   stay with that reading.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)

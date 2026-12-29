@@ -17,7 +17,8 @@ import { answerParts, feedbackParts } from './practice-text.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, readingTurns, referenceForSource } from './reading.js';
 import { createHomeHistory } from './home-history.js';
-import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, homeEntries } from './scrapbook.js';
+import { createLibrary } from './library.js';
+import { createScrapbook, dailyMixSummary, exhaustedDailyMix, practiceOffer, readingOffer, savedPieceHref, homeEntries } from './scrapbook.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
@@ -351,7 +352,7 @@ const reader = createReading({
     state.reading = readingFrom(updated);
     reader.render(state);
     renderScrapbook();
-    if (page === 'library') renderLibrary();
+    if (page === 'library') library.render(state);
     loadReadingPreviews();
     return 'saved';
   },
@@ -438,26 +439,7 @@ pointButton.onclick = event => {
     done: () => setPointing(false),
   });
 };
-function renderLibrary() {
-  const list = get('library-readings');
-  const focused = list.contains(document.activeElement) && document.activeElement.id;
-  const readings = libraryReadings(state);
-  list.hidden = !readings.length;
-  get('library-empty').hidden = Boolean(readings.length);
-  list.replaceChildren(...readings.map(({ id, title, progress, finished }) => {
-    const row = node('li');
-    const entry = link(undefined, href('read', 'library', id));
-    entry.id = 'library-reading-' + id;
-    const name = node('span', title, 'library-name');
-    if (/\p{Script=Han}/u.test(title)) name.lang = 'zh';
-    const place = progress ? 'In progress · ' + progress.percent + '%'
-      : finished ? 'Finished' : 'Not started';
-    entry.append(name, node('span', place, 'library-place'));
-    row.append(entry);
-    return row;
-  }));
-  if (focused) get(focused)?.focus({ preventScroll: true });
-}
+const library = createLibrary({ get, node, link, href, submit });
 // Reading snapshots are immutable. Fetch the short excerpts for the visible room once.
 const readingPreviews = new Map();
 function loadReadingPreviews() {
@@ -1806,7 +1788,7 @@ function renderState() {
   watchScrapbookProgress();
   reader.render(state);
   renderScrapbook();
-  if (page === 'library') renderLibrary();
+  if (page === 'library') library.render(state);
   markBusy(busy);
   loadReadingPreviews();
 }
@@ -1915,6 +1897,7 @@ async function navigate(initial = false) {
   if (page === 'scrapbook') history.scrollRestoration = 'manual';
   else if (previous === 'scrapbook') history.scrollRestoration = 'auto';
   if (previous === 'read' && page !== 'read') reader.leave();
+  if (previous === 'library' && page !== 'library') library.leave();
   if (previous && previous !== page) {
     displayedPracticeCard = undefined;
     expireUnusedAbout();
@@ -1977,7 +1960,7 @@ async function navigate(initial = false) {
     if (!await submit({ type: 'selectThread', threadId: target.id }) || location.hash !== href('chat', 'thread', target.id)) return;
   }
   if (page === 'library') {
-    renderLibrary();
+    library.render(state, previous === 'read' && reader.documentId());
     if (previous === 'read' && !target.kind) get('library-reading-' + reader.documentId())?.focus();
   }
   if (importing) {

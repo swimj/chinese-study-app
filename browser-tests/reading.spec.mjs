@@ -258,3 +258,67 @@ fixtureTest('the margin and All questions keep their own drafts and the passage 
     await page.locator('.an-with-note').click();
     await expect(margin).toHaveValue('A note I am still writing');
   });
+
+fixtureTest('Library keeps a short first view and clears a run of readings in place', { tag: '@chrome-phone' },
+  async ({ page, request, fixtureURL, isMobile }, info) => {
+    const titles = '雨后的老街 春日散步 青岛的海风 小城的早市 山里的茶园 末班车 从上海到杭州 海边的家 走进故宫 城市的声音 一碗牛肉面 剧场里的夏天 一路向北 十年后的书店 清晨的公园 上海的春天 桂花开了 小巷里的理发店 图书馆的一天 过年的味道 看海的人 候鸟的旅行 北京的胡同 看一场京剧 我家的阳台 今天吃什么 胡同里的猫 地铁上的故事 远方的朋友 夜市里的小吃 回乡的路 纸上的春天 茶馆里的午后 沿着西湖慢慢走 一个人的火车旅行 今天的菜市场 为什么年轻人喜欢在周末去山里徒步'.split(' ');
+    for (const [index, title] of titles.entries()) {
+      const response = await request.post(fixtureURL + '/api/action', { data: {
+        id: crypto.randomUUID(), type: 'importReading', url: 'https://example.org/story/' + index,
+        pastedText: title + '\n每天早上，我们都到这儿来。\n附近有一家很小的书店，店里养了一只猫。',
+      } });
+      await expect(response).toBeOK();
+    }
+    await page.goto(fixtureURL + '/#library');
+    const checks = page.locator('#library-readings').getByRole('checkbox');
+    const activate = control => isMobile ? control.tap() : control.press('Enter');
+    const select = async control => {
+      await control.evaluate(el => el.scrollIntoView({ block: 'center' }));
+      if (isMobile) await control.tap();
+      else await control.press('Space');
+    };
+    const shot = name => page.screenshot({ path: info.outputPath('library-' + name + '.png'), scale: 'css' });
+    await expect(checks).toHaveCount(5);
+    await expect(checks.first()).toHaveAccessibleName('Select 河边的报刊亭');
+    await shot('next');
+    await activate(page.getByRole('button', { name: 'All', exact: true }));
+    await expect(checks).toHaveCount(40);
+    await shot('all');
+    const neighbor = await checks.nth(20).getAttribute('id');
+    await checks.nth(10).evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const top = (await checks.nth(10).boundingBox()).y;
+    await select(checks.nth(10));
+    expect((await checks.nth(10).boundingBox()).y).toBe(top);
+    for (let i = 11; i < 20; i++) await select(checks.nth(i));
+    await expect(page.locator('#library-count')).toHaveText('10 selected');
+    await shot('selection');
+    const move = page.locator('#library-move');
+    if (!isMobile) {
+      await checks.nth(19).press('Enter');
+      await expect(move).toBeFocused();
+    }
+    await activate(move);
+    await expect(checks).toHaveCount(30);
+    await expect(page.locator('#' + neighbor)).toBeFocused();
+    await expect(page.locator('#' + neighbor)).toBeInViewport();
+    await page.reload();
+    await activate(page.getByRole('button', { name: 'Archived', exact: true }));
+    await expect(checks).toHaveCount(10);
+    await select(checks.first());
+    await expect(move).toHaveText('Restore');
+    await activate(move);
+    await expect(checks).toHaveCount(9);
+    await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
+    await select(checks.first());
+    await shot('enlarged');
+    await activate(page.locator('#library-delete'));
+    await expect(page.locator('#library-cancel')).toBeFocused();
+    await shot('confirmation');
+    await page.keyboard.press('Escape');
+    await expect(checks.first()).toBeChecked();
+    await activate(page.locator('#library-delete'));
+    await activate(page.locator('#library-confirm-delete'));
+    await expect(checks).toHaveCount(8);
+    await expect(checks.first()).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });

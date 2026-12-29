@@ -44,6 +44,17 @@ export function readingPreviewUrl(documentId, paragraphId = '') {
   return '/api/reading/' + encodeURIComponent(documentId) + '?preview=' + encodeURIComponent(paragraphId);
 }
 
+// A mark changes discovery, never whether an existing link can open the text.
+export function readingVisibility(board) {
+  const shelves = new Map();
+  for (const key of board?.archivedGroups || []) shelves.set(key, 'archived');
+  for (const key of board?.deletedGroups || []) shelves.set(key, 'deleted');
+  return id => {
+    const shelf = shelves.get('read:' + id) || 'visible';
+    return { shelf, inHistory: shelf !== 'deleted' };
+  };
+}
+
 export function importedDocument(document) {
   return Boolean(document.sourceUrl) || document.importMethod === 'pdf';
 }
@@ -302,7 +313,8 @@ export function createReading({
   }
   showReadingTools(false);
   const libraryLink = node('div', undefined, 'reader-index');
-  libraryLink.append(library, progress);
+  const statusLabel = node('span', '', 'reader-disposition');
+  libraryLink.append(library, statusLabel, progress);
   returnControl.append(libraryLink, roomActions);
   host.replaceChildren(returnControl, scroller);
   // Keep line breaks and the vertical reading position. Move the column only
@@ -388,6 +400,8 @@ export function createReading({
     pasteSave.disabled = blocked;
 
     if (!documentView) return;
+    const { shelf } = readingVisibility(state.board)(documentView.id);
+    statusLabel.textContent = shelf === 'archived' ? 'Archived' : shelf === 'deleted' ? 'Deleted' : '';
     resume.disabled = !state.reading.positions[documentView.id];
     bookmarkButton.setAttribute('aria-disabled', String(!canSubmit()));
   }

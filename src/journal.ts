@@ -255,6 +255,8 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ id, type: z.literal('flagExercise'), attemptId: text }),
   z.object({ id, type: z.literal('lessOfThisTopic'), attemptId: text }),
   z.object({ id, type: z.literal('saveReading'), title: text, detail: text, source }),
+  z.object({ id, type: z.literal('organizeReadings'), documentIds: z.array(text).nonempty(),
+    disposition: z.enum(['visible', 'archived', 'deleted']) }),
   z.object({ id, type: z.literal('boardGroup'), key: text, disposition: z.enum(['visible', 'archived', 'deleted']) }),
   z.object({ id, type: z.literal('deletePiece'), kind: pieceKind, pieceId: text }),
   // The browser reports its IANA zone; learning days follow it (src/practice/day.ts).
@@ -760,19 +762,29 @@ function pieceExists(s: State, kind: PieceKind, id: string) {
   }
 }
 
-function setBoardGroup(s: State, { key, disposition }: Extract<Action, { type: 'boardGroup' }>) {
-  const exists = s.threads.some(t => 'chat:' + t.id === key) || documentsFor(s.reading).some(d => 'read:' + d.id === key);
-  if (!exists) throw new JournalConflict('This board item is unavailable.');
-  if (s.board.deletedGroups.includes(key)) {
-    if (disposition === 'deleted') return;
-    throw new JournalConflict('This board item has been deleted.');
+function setBoardGroups(s: State, keys: string[], disposition: Extract<Action, { type: 'boardGroup' }>['disposition']) {
+  const available = new Set([...s.threads.map(t => 'chat:' + t.id), ...documentsFor(s.reading).map(d => 'read:' + d.id)]);
+  const archived = new Set(s.board.archivedGroups);
+  const deleted = new Set(s.board.deletedGroups);
+  for (const key of keys) {
+    if (!available.has(key)) throw new JournalConflict('This board item is unavailable.');
+    if (deleted.has(key) && disposition !== 'deleted') throw new JournalConflict('This board item has been deleted.');
+    if (disposition === 'archived') archived.add(key);
+    else archived.delete(key);
+    if (disposition === 'deleted') deleted.add(key);
   }
-  if (disposition === 'archived') {
-    if (!s.board.archivedGroups.includes(key)) s.board.archivedGroups.push(key);
-    return;
-  }
-  s.board.archivedGroups = s.board.archivedGroups.filter(k => k !== key);
-  if (disposition === 'deleted') s.board.deletedGroups.push(key);
+  s.board.archivedGroups = [...archived];
+  s.board.deletedGroups = [...deleted];
+}
+
+// Only a fresh import can reopen a deletion. Old action receipts and stale
+// Restore buttons must not undo a later decision on another device.
+function reopenImport(board: Board, documentId: string) {
+  const key = 'read:' + documentId;
+  if (!board.archivedGroups.includes(key) && !board.deletedGroups.includes(key)) return false;
+  board.archivedGroups = board.archivedGroups.filter(k => k !== key);
+  board.deletedGroups = board.deletedGroups.filter(k => k !== key);
+  return true;
 }
 
 function activeThread(s: State): Thread {
@@ -3360,7 +3372,9 @@ async function mutate(
       return;
     }
     case 'boardGroup':
-      return setBoardGroup(s, a);
+      return setBoardGroups(s, [a.key], a.disposition);
+    case 'organizeReadings':
+      return setBoardGroups(s, a.documentIds.map(id => 'read:' + id), a.disposition);
     case 'deletePiece':
       if (deletedPiece(s.board, a.kind, a.pieceId)) return;
       if (!pieceExists(s, a.kind, a.pieceId)) throw new JournalConflict('This piece is unavailable.');
@@ -5171,6 +5185,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       ? await applyAction(s, delivery, context(s, 'ask', delivery.request.message, delivery.request.surface, delivery.source),
           outbox, a.id, delivery.reference, deleted => receiptPrecedes(deleted, a.id))
       : await mutate(s, a, backend, reviewImport, outbox, onChatText);
+    if (imported && (a.type === 'importReading' || a.type === 'importPdf')) reopenImport(s.board, imported.documentId);
     // A stash admission can finish after shutdown. Leave its delivery for the next open.
     if (delivery && closed) throw new Error('Journal closed during tutor action delivery.');
     atomic(db, () => {
@@ -5383,7 +5398,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       return enqueue(() => {
         const { s, journalRevision } = read();
         const { documentId, created } = importRenderedReading(s.reading.imports, input);
-        if (created) writeJournal(s, journalRevision);
+        if (created || reopenImport(s.board, documentId)) writeJournal(s, journalRevision);
         return { documentId };
       });
     },

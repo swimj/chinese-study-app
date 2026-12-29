@@ -36,9 +36,11 @@ test('Chrome returns the exact saved snapshot on concurrent imports, retries and
     // An extension-opened tab keeps progress without choosing a reading for another tab.
     await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: first.documentId, paragraphId: 'p2', bookmarkOnly: true });
     await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: changed.documentId, paragraphId: 'p1' });
+    await journal.act({ id: randomUUID(), type: 'boardGroup', key: 'read:' + first.documentId, disposition: 'deleted' });
     journal.close();
     journal = openJournal(path);
     assert.deepEqual(await journal.importFromExtension({ ...page, sourceUrl: 'https://example.org/river#end', title: '新标题' }), first);
+    assert.deepEqual(journal.get().board.deletedGroups, []);
     const after = journal.get().reading;
     assert.equal(after.positions[changed.documentId], 'p1');
     assert.equal(after.positions[first.documentId], 'p2');

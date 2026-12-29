@@ -134,6 +134,20 @@
                 <h1 id="library-title">Library</h1>
                 <a id="library-import" href="#library/import">Import reading</a>
               </header>
+              <div class="library-tools">
+                <div id="library-views" role="group" aria-label="Show readings">
+                  <button value="next">Up next</button>
+                  <button value="all">All</button>
+                  <button value="archived">Archived</button>
+                </div>
+                <div id="library-actions" role="group" aria-label="Selected readings" inert>
+                  <span id="library-count">0 selected</span>
+                  <button id="library-move" data-mutation>Archive</button>
+                  <button id="library-delete" data-mutation>Delete</button>
+                  <button id="library-clear">Clear</button>
+                </div>
+              </div>
+              <span id="library-status" class="sr" role="status"></span>
               <p id="library-empty" hidden>Your Library is empty.</p>
               <ul id="library-readings" aria-label="Readings" role="list"></ul>
             </div>
@@ -294,6 +308,14 @@
         <button type="button" class="text-button" autofocus>Close</button>
       </div>
       <div class="practice-note-body" tabindex="0"></div>
+    </dialog>
+    <dialog id="library-confirm" class="board-dialog" aria-labelledby="library-confirm-title" aria-describedby="library-consequences">
+      <h2 id="library-confirm-title"></h2>
+      <p id="library-consequences">Delete hides readings from the Library, Home’s reading offer and their own History rows, but keeps the full record, saved words in History and practice intact.</p>
+      <div class="board-buttons">
+        <button id="library-cancel" autofocus>Cancel</button>
+        <button id="library-confirm-delete" data-mutation>Delete</button>
+      </div>
     </dialog>
     <dialog id="board-actions" class="board-dialog" aria-labelledby="board-action-title" aria-describedby="board-action-description">
       <h2 id="board-action-title"></h2>

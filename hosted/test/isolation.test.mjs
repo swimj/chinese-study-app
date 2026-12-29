@@ -437,3 +437,22 @@ test('message selections belong to one journal and survive a worker restart and 
   assert.equal(result.annotationThreads.at(-1).messages.at(-1).text, '我在车站。');
   assert.deepEqual((await a.json('/api/threads/' + threadId)).turns, turns);
 });
+
+test('Library changes persist for one learner and reimport restores only the matched reading', async t => {
+  const a = await hostedJournal(t, {});
+  const b = await a.account('B');
+  const request = { type: 'importReading', url: 'https://example.org/story', pastedText: '我回家了。' };
+  const { documentId } = await a.act(request);
+  const other = await b.act(request);
+  const ids = [documentId, 'after-the-show'];
+  const organize = disposition => a.act({ type: 'organizeReadings', documentIds: ids, disposition });
+  const archived = await organize('archived');
+  assert.deepEqual(archived.board.archivedGroups, ids.map(id => 'read:' + id));
+  await a.restart();
+  assert.deepEqual((await a.state()).board, archived.board);
+  assert.deepEqual((await organize('visible')).board.archivedGroups, []);
+  const removed = await organize('deleted');
+  assert.deepEqual(removed.board.deletedGroups, ids.map(id => 'read:' + id));
+  assert.deepEqual((await b.state()).board, other.board);
+  assert.deepEqual((await a.act(request)).board.deletedGroups, ['read:after-the-show']);
+});
