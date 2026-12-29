@@ -77,12 +77,6 @@ export function createTurnProgress({ get, retryPending }) {
         }, pending);
         return;
       }
-      case 'reflect':
-        if (state && (!action.threadId || action.threadId === state.activeThreadId)) {
-          show(get('chat-messages'), { label: 'Reflecting…' }, pending);
-          return;
-        }
-        break;
       case 'answer':
         if (!onCard || !exercise) break;
         show(exercise, { text: answering ? action.answer : '', label: 'Checking your answer…' }, pending);

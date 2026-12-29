@@ -473,11 +473,13 @@ fixture_dir=$(mktemp -d)
 JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4388 JOURNAL_DB="$fixture_dir/fixture.sqlite" npm start
 ```
 
-1. Open the printed address. In **Talk**, send **窗台上搁着半杯茶。**, **门口挂着一桶伞，上面写着“没带伞就拿一把”。** and **下乡这个事情并不能看待得那么绝对。** as separate messages. Choose **Reflect with tutor**. After **Language notice** records the slip, wait for [background curation](#trace-practice-curation) or restart the same server with the same fixture path to trigger it. The other lines provide context for identifying the slip.
-2. Open **Practice**. The first beat quotes your line and acknowledges the point you were making. Choose **Continue** to see **我觉得不能把下乡这件事看得太绝对。** alongside **你怎么看待下乡这件事？**
-3. Continue through any intervening cards. In an empty journal the recall can come immediately. When asked about children using phones, type **把这件事看得太绝对** in the blank and choose **Check answer**. Reloading during the gap resumes the session.
+1. Open the printed address with `#chat` at the end. Type **下乡这个事情并不能看待得那么绝对。** and press **Enter**. The private check skips pasted text.
+2. Leave the conversation quiet for five minutes with the server running. In [Model activity](#inspect-model-activity), open **Send chat message** under **App actions** and look for **Language notice** in its trace.
+3. To trigger [practice curation](#trace-practice-curation) now, stop the server with **Ctrl+C** and rerun just the `JOURNAL_DEMO=1 … npm start` line in the same terminal. Keep the same `fixture_dir`.
+4. Open **Practice** from Home. The lesson quotes your line. Choose **Continue** once for **我觉得不能把下乡这件事看得太绝对。** and again for **你怎么看待下乡这件事？**
+5. Continue to the question about children using phones. Enter **把这件事看得太绝对** in the blank and choose **Check answer**. Expect **Correct**.
 
-The automated fixture in `src/practice/noticed-practice.test.ts` also checks that the lesson and graded answer identify the same source line. Run it with `node --test src/practice/noticed-practice.test.ts`.
+Run `node --test src/tutor/chat-notices.test.ts` to check the quiet period, lesson and graded recall with the shorter example **昨天再下雨了。**
 
 ## Try a revision card
 

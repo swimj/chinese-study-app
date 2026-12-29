@@ -112,10 +112,10 @@ its own tools.
   scrolling page, with **Loose ends** last. A link to a piece brings it
   into view and focuses it. **Archived items** and **Journal activity**
   appear below the groups.
-- **Conversation** holds chat threads. **Topic** switches threads,
-  **New conversation** starts one with a title and **Reflect with tutor**
-  reviews the exchange. [Projects and scenes](#projects-and-scenes) are
-  ideas for later.
+- **Conversation** holds chat threads. **Topic** switches threads and
+  **New conversation** starts one with a title. Past reflections open in
+  place, with quotes that link to the original messages.
+  [Projects and scenes](#projects-and-scenes) are ideas for later.
 
 ### Lesson sentences
 
@@ -214,8 +214,9 @@ memory is open.
 
   Grammar patterns and natural expression belong to the tutor. What the
   partner explains or recasts can count as teaching. See the
-  [teaching records](MODEL.md#teaching-and-follow-ups). The journal reviews
-  Talk exchanges through **Reflect with tutor**.
+  [teaching records](MODEL.md#teaching-and-follow-ups). After five quiet
+  minutes, the Journal privately checks new messages in conversations
+  and quick chats for points worth practising.
 
 ### Phone
 

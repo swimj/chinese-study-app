@@ -782,9 +782,6 @@ function markBusy(value) {
   get('tutor-form').querySelector('button[type="submit"]').disabled = waiting || Boolean(ui.tutorRetry);
   images.refresh();
   get('wrap-practice').disabled = waiting || Boolean(state?.practice.pendingRecall);
-  const lastSnapshot = state && threadReflections().at(-1);
-  get('reflect').disabled = waiting || !state?.chat.length;
-  get('reflect').textContent = lastSnapshot && state.chat.length === lastSnapshot.end ? 'View reflection' : 'Reflect with tutor';
   reader.setBusy(waiting);
   if (state) annotations.render();
 }
@@ -2480,22 +2477,6 @@ get('chat-form').onsubmit = (e) => {
   images.send(threadId, message, attachmentId => {
     if (threadId === state.activeThreadId && chatDraft.value.trim() === message) submit({ ...action, attachmentId });
   });
-};
-get('reflect').onclick = async () => {
-  const latest = threadReflections().at(-1);
-  if (latest && latest.end === state.chat.length) {
-    showReflection(latest.id);
-    return;
-  }
-  const start = location.hash;
-  if (await submit({ type: 'reflect', threadId: state.activeThreadId, source: thread().title })) {
-    const reflection = threadReflections().at(-1);
-    if (reflection && location.hash === start) {
-      const details = get('reflection-' + reflection.id);
-      if (details) details.open = true;
-      if (document.activeElement === document.body || document.activeElement === get('reflect')) showReflection(reflection.id);
-    }
-  }
 };
 function tutorDestination() {
   const target = route();
