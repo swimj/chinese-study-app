@@ -248,7 +248,7 @@ same digest and can finish work.
    Stick to the [scripted examples](../src/tools/word-intake-demo.ts). An “outside
    the offline examples” message means the word did not save.
 2. Use **Photo or screenshot** and **Just keep it** with a different
-   nonpersonal image on each device. Reload, browse Scrapbook and reopen
+   nonpersonal image on each device. Reload, browse History on Home and reopen
    the word and photo. Check that they also open on the other device.
 3. In **Library** choose **Import reading** and use a public article URL.
    Scroll several paragraphs, choose **Set bookmark** and reopen the

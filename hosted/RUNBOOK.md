@@ -157,7 +157,8 @@ The second command is for a **made-up test account**. The flag allows
 scripted demo answers and grades. Use distinct Clerk subjects for each
 test. To make the operator's test journal replace `invite` with `operator`.
 That role can open Model activity, dictionary tools and developer notes
-only for that account.
+only for that account. Find **Model activity** under **Developer tools**
+at the bottom of Home.
 
 For an actual learner create a disabled account first, without the
 synthetic flag. For existing material follow [Import](IMPORT.md) **instead**
@@ -360,10 +361,10 @@ one started by `npm run start:live`, could send notes to the wrong journal.
 **Check the first note.** In a fresh ChatGPT web or iPhone chat with the
 plugin selected, ask “What does 散场 mean after a movie? Please save this
 to my Mandarin Journal.” After the ✅ receipt, refresh the hosted Journal
-and open **Scrapbook**. Look for one **External tutor · ChatGPT** note with
-your wording. Review can follow later. If review fails, use **Retry note
+and check Home’s **History** for one note with your wording. Open it to see
+**External tutor · ChatGPT**. Review can follow later. If it fails, use **Retry note
 review** on the note. If ChatGPT cannot confirm a save within 45 seconds,
-check Scrapbook again after service resumes before retrying. A queued save
+check History again after service resumes before retrying. A queued save
 can finish after a lost reply. There is no local fallback or sync.
 
 **Turn it off.** Ctrl-C stops the client. To cut off the token, reopen the

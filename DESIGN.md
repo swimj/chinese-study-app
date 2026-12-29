@@ -61,9 +61,9 @@ above Stash. Practice and Read each get a row below it. On desktop
 **History** sits beside Stash under one heading. On a phone it follows Read.
 The page scrolls through longer Stash flows.
 
-Open a History row to see a short preview in place. Follow its link when
-there’s more to see. The day’s saved words share one expandable row with
-links back to their sources. A question opens in
+Open a History row to read a save in full or return to its source.
+The day’s saved words share one expandable row. Each reading gathers
+its words and margin notes under **Saved here**. A question opens in
 Stash’s place on desktop. **Done** restores Stash. **Earlier entries**
 reveals more in place. Returning keeps the open list and draft.
 [How History groups entries](design/home.md#history)
@@ -113,13 +113,9 @@ its own tools.
   The learner can **Ask** or flag it, attach a developer note and return to
   the current practice view.
 
-- **Saved items** groups pieces around readings and conversations on one
-  scrolling page, with **Loose ends** last. A link to a piece brings it
-  into view and focuses it. **Archived items** and **Journal activity**
-  appear below the groups.
 - **Conversation** holds chat threads. **Topic** switches threads and
   **New conversation** starts one with a title. Past reflections open in
-  place, with quotes that link to the original messages.
+  place. **Discuss reflection** attaches the overview to a Tutor question.
   [Projects and scenes](#projects-and-scenes) are ideas for later.
 
 ### Lesson sentences
@@ -256,7 +252,6 @@ grid stacks in narrow spaces, and phone chats open one at a time.
 
 - **Personalization.** Learners could arrange their own content, practices
   and decorations within a shared frame.
-- **Scrapbook highlights** could appear on Home alongside the rooms.
 - **What's alive.** A handful of post-its, not twenty, for recent points that
   are still solidifying, perhaps cycling. Each one leads with its tie to the
   past (the moment or scene it came from), with the language point
@@ -319,7 +314,7 @@ These are ordered by how often they decide something.
 7. **Three loops, each with a place in the journal**
    - *companion* through Stash anything and Tutor
    - *gym* through Practice
-   - *journey* through Talk and the Scrapbook, with projects as a later possibility
+   - *journey* through Talk and History, with projects as a later possibility
 8. **Voices.** Learner surfaces speak in a companion voice (warm, in the
    moment) or an instrument voice (orientation, such as today’s progress).
    The workshop voice (machinery and queues) belongs only in operator views
@@ -416,3 +411,4 @@ supersede the four-room grid and fixed Stash frame.
 | 2026-12-29 | Give Stash and History the desktop page together. Keep replies near intake, reopen through History and use resizable question windows in other rooms. Retire the Talk and Scrapbook shortcuts. Defer phone design and daily word grouping. | [Home experiments](design/home.md), discussion with Justin |
 | 2026-12-29 | Keep Home and chats on the bottom bar. Place reading controls in the margin or above the passage so the learner can reach both while reading. | Justin, reading navigation trial |
 | 2026-12-29 | Keep word questions in the margin, share context within a reading and retire Chat about this. | Justin, [reader trial](design/home.md#questions-in-read) |
+| 2026-12-29 | Retire Saved items. Use History to revisit saves and the Library to manage readings. Keep past reflections in Talk. | Justin, Saved items removal brief |

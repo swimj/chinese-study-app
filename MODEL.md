@@ -12,9 +12,9 @@ opportunities, prepares cards and records decisions.
 
 ## The learning record
 
-- **Pieces** have identities in the scrapbook. Archiving or removing a piece
-  changes the board. Deleting a margin note also removes it from the passage
-  or conversation. Its event, judgments and targets retain their own history.
+- **Saves** have stable identities in [History](design/home.md#history).
+  Archiving or deleting a reading in the Library preserves its saves,
+  events, judgments and practice targets.
 - **Events** are immutable. They preserve the learner's words and what they
   responded to. Each **judgment** adds an interpretation with its source
   and version. Reruns preserve earlier judgments. Derive target state from this
@@ -107,9 +107,9 @@ When the learner asks the tutor for focused practice, the journal records
 the aim and attempts to prepare a card in the background. While open writing
 is paused, the tutor declines requests for free writing and suggests a
 focused alternative. The journal attempts a focused card for an existing
-request when its aim supports one. If preparation fails, Journal activity
-names the request. A question about meaning or practice status alone
-creates no request.
+request when its aim supports one. A terminal failure ends preparation for that
+request and leaves a record in the [internal activity log](design/practice-storage.md#prepared-openings-and-their-history).
+A question about meaning or practice status alone creates no request.
 
 For its own picks the tutor works through an [open list](design/practice-curation.md#what-the-tutor-compares).
 A subject starts there if it has never been practised. Preparing a card takes

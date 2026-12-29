@@ -144,11 +144,10 @@ Calendar days follow the device time zone, including when the learner travels.
   word and open a waiting question. History has no delete action.
 - **Noted** distinguishes a discussion in a chat margin from a word saved
   from the same message. It also keeps a passage reachable if its reading
-  has been deleted from the Library. Hidden conversations and individually
-  deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
+  has been deleted from the Library.
 - **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat
-  closed from the bar. The first learner message supplies the date and
-  up to 200 characters of text.
+  closed from the bar or archived in an older journal. The first learner
+  message supplies the date and up to 200 characters of text.
   A small count shows how many more learner messages followed.
 
 A kept photo or a photo in the opening message of a question or chat
@@ -179,7 +178,13 @@ with the same details. No dates come from nearby entries.
 Stash receipts and **Original tutor note** links use `#home/save/` followed
 by the URL-encoded piece key. Resolve the key against visible saves before
 paging, including the undated list. Open and focus the row, or the exact
-word in a group. Unknown and deleted saves lead to plain Home.
+word in a group. Old `#scrapbook/piece/…` links open the matching save
+or the original passage for a margin note. Unknown and deleted saves,
+`#saved` and old list and archive links lead to plain Home.
+
+History keeps previously deleted conversations, saves and margin notes
+hidden. Saving a deleted word again brings it back. Archive, restore
+and delete apply only to readings in the Library.
 
 ## Still open
 

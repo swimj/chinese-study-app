@@ -263,7 +263,7 @@ Both attempts face the same eligibility and evidence checks. A withdrawal
 or a loss of support can invalidate the plan before serving. A second
 failure defers discretionary work with both reasons, even if a different
 step failed. For requested practice it ends preparation and names the
-request in Journal activity. The worker keeps both attempts.
+request in the internal activity log. The worker keeps both attempts.
 Missing sources, eligibility restrictions and provider errors get no retry.
 
 ## Background comparison, local serving

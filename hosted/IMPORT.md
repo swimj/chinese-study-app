@@ -141,8 +141,8 @@ back to SQLite, so returning to the stopped original leaves later study behind.
 node --env-file=/etc/journal/migrator.env hosted/operator.ts enable "$DEST"
 ```
 
-On laptop and phone sign in, check Home, saved items and pictures in
-Scrapbook, reading positions, conversations and due Practice. Save something
+On laptop and phone, sign in and check saved words and photos in Home’s
+History, reading positions, conversations and due Practice. Save something
 on one device and reopen it on the other. Try a Tutor follow-up, a new
 contextual lookup and a full Practice session. For a model grade, try a
 plausible typed alternative outside the accepted forms. Verify the attempt's
@@ -173,10 +173,14 @@ Local IDs, record order, sequence counters, timestamps and action receipts
 carry over under the new account. This includes saved and hidden material,
 historical external notes, conversations, readings and places, annotations,
 practice history and scheduling evidence, active sessions, pending answers,
-delivery confirmations and background work. The confirmed zone fills any
-missing local setting. The same rules compute due dates and the 4 a.m.
-practice day. Lookup decisions and wrong flags travel together. The current
-word catalog includes learned senses and growth receipts. Empty and absent
+delivery confirmations and background work. Import preserves the stored
+archive and deletion marks. History shows previously archived conversations.
+Archived readings stay in the Library’s **Archived** list.
+
+The confirmed zone fills any missing local setting. The same rules compute
+due dates and the 4 a.m. practice day. Lookup decisions and wrong flags
+travel together. The current word catalog includes learned senses and
+growth receipts. Empty and absent
 catalogs both have zero entries and zero receipts. Unreferenced
 screenshots and historical lookups without a surviving target stay available
 as records. Inventory counts overlap.
