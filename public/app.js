@@ -110,6 +110,7 @@ function redirectSavedLink() {
     }
   }
   history.replaceState(null, '', destination || location.href.split('#')[0]);
+  return !destination;
 }
 function sourceHref(ref) {
   if (ref.kind === 'annotation') {
@@ -1782,7 +1783,7 @@ async function navigate(initial = false) {
   practiceWaiting = false;
   if (previous === 'read' && !ui.pending && !loadFailed) showError('');
   if (noteDialog.open) noteDialog.close();
-  redirectSavedLink();
+  const plainHome = redirectSavedLink();
   // Let native fragment navigation create the history entry, then clean it
   // before any request snapshots the route. A trailing # also has an empty hash.
   if (location.hash === '#home' || (!location.hash && location.href.endsWith('#'))) {
@@ -1864,8 +1865,8 @@ async function navigate(initial = false) {
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
   persist();
-  const restored = page === 'home' && (!target.kind || historyLink) && homeHistory.restore(target);
-  if (!initial && !restored && previous !== page && !target.kind) {
+  const restored = page === 'home' && (!target.kind || historyLink) && homeHistory.restore(target, plainHome);
+  if (!initial && !restored && (plainHome || (previous !== page && !target.kind))) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }

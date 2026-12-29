@@ -106,8 +106,12 @@ test('removal and Undo preserve Tutor and refresh History on exit', async ({ pag
     await expect(page.locator('#history-entries')).not.toContainText(note);
     await page.evaluate(() => { location.hash = 'home'; });
     await expect(page.locator('#history-entries')).toContainText(note);
-    await page.locator('.history-entry').filter({ hasText: '屠龙之技' }).click();
+    const words = page.locator('.history-entry').filter({ hasText: '屠龙之技' });
+    await words.click();
     await expect(page.locator('.history-preview')).toContainText('分心');
-    if (!undo) await page.evaluate(() => { location.hash = 'practice'; });
+    if (!undo) {
+      await words.press('Escape');
+      await page.evaluate(() => { location.hash = 'practice'; });
+    }
   }
 });

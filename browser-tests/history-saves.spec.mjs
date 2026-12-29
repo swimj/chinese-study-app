@@ -240,6 +240,7 @@ test('old bookmarks open History, a margin note or plain Home', { tag: '@chrome-
     await page.goto(fixtureURL + '/#' + path);
     await expect(page).toHaveURL(fixtureURL + '/');
     await expect(page.locator('.home')).toBeVisible();
+    await expect(page.locator(openRow)).toHaveCount(0);
     await expect(page.locator('#notice')).toBeHidden();
   }
   await expect(page.locator('a[href^="#scrapbook"], a[href^="#saved"], [data-page="scrapbook"]')).toHaveCount(0);

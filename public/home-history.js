@@ -592,8 +592,9 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     undated.append('.');
   }
 
-  function restore({ kind, id }) {
+  function restore({ kind, id }, plainHome = false) {
     if (!state) return false;
+    if (plainHome) expanded = origin = undefined;
     const { historyReturn, ...rest } = history.state || {};
     const target = historyReturn || (!kind && origin);
     origin = undefined;
