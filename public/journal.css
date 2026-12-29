@@ -25,7 +25,7 @@ html:root {
   }
   & :focus-visible { outline: 2px solid var(--solid); outline-offset: 3px; }
   & body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]),
-  & body[data-view="read"] :is(.page.article, .layout:not(.with-tutor)) {
+  & body[data-view="read"] :is(.page.article, .layout) {
     background: var(--paper);
   }
   & :is(.room-home, .reader-home) {
@@ -225,9 +225,7 @@ html:root {
     box-shadow: none;
   }
   & :is(.home-import-panel, .board-dialog)::backdrop { background: #0003; }
-  & #tutor,
-  & :is(.with-tutor, .layout:not(.with-tutor)) #tutor,
-  & body[data-view="home"] .with-tutor #tutor {
+  & #tutor {
     border-radius: 0;
     box-shadow: none;
     background: var(--panel);

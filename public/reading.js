@@ -280,7 +280,7 @@ export function createReading({
       source: importedDocument(documentView) ? documentView.id : sourceFor(documentView),
     });
   }), 'talk');
-  chat.title = 'Chat about this reading in Talk';
+  chat.title = 'Chat about this reading';
   const resume = withIcon(button('Go to bookmark', () => {
     focusPassage(state.reading.positions[documentView.id]);
   }), 'resume');

@@ -133,6 +133,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     context.setAttribute('aria-labelledby', extra ? 'capture-context-label' : 'word-heading');
     if (extra) context.removeAttribute('aria-describedby');
     else context.setAttribute('aria-describedby', 'word-back');
+    form.dataset.kind = home ? '' : kind;
     heading.textContent = takingNote && !home ? 'Any context you want to add?' : 'Stash anything';
     context.placeholder = 'Optional';
     back.hidden = !takingNote;
@@ -409,7 +410,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   function kept(action) {
     const link = receipt.ownerDocument.createElement('a');
     link.href = savedPieceHref(action.id);
-    link.textContent = 'Kept in Scrapbook ↗';
+    link.textContent = 'Saved ↗';
     receipt.replaceChildren(link);
   }
 

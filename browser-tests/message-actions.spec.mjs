@@ -126,12 +126,14 @@ test('a quick chat keeps its own lookup, draft and margin while Talk shows the s
     await page.goto(fixtureURL + '/#scrapbook');
     const saved = page.locator('.scrap-saved').filter({ hasText: 'At the ticket counter' });
     await expect(saved).toContainText('说到车票买好了');
-    await expect(saved).toContainText('Partner in Talk');
+    await expect(saved).toContainText('Partner in chat');
     await expect(saved).toHaveAttribute('href', '#chat/line/' + messageId);
     await page.goto(fixtureURL);
-    const entry = page.locator('#history-entries a').filter({ hasText: 'At the ticket counter' });
-    await expect(entry).toContainText('说到车票买好了');
-    await entry.click();
+    await page.locator('.history-entry').filter({ hasText: '车票' }).filter({ hasText: 'Saved' }).click();
+    const preview = page.locator('.history-preview');
+    await expect(preview).toContainText('At the ticket counter');
+    await expect(preview).toContainText('说到车票买好了');
+    await preview.getByRole('link', { name: 'Open message' }).click();
     await expect(page.locator('#chat-line-' + messageId)).toBeFocused();
     const messages = page.locator('#chat-history .message-text');
     await tapWord(messages.first(), isMobile);
@@ -187,6 +189,7 @@ test('a new reply does not move a partially written note to another row', async 
 
 test('Tutor supports both speakers and keeps the draft while attaching a selection', async ({ page, fixtureURL }, info) => {
   await page.goto(fixtureURL);
+  await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
   const draft = page.locator('#tutor-draft');
   await draft.fill('车票值得买吗？What does 值得 mean?');

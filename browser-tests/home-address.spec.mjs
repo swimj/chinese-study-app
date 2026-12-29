@@ -42,6 +42,7 @@ test('old Home bookmarks and empty fragments are cleaned without a reload', asyn
   await page.goto('/?source=bookmark#home');
   await expect(page.locator('#wall-title')).toBeVisible();
   await expect(page).toHaveURL('/?source=bookmark');
+  await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
   await page.locator('#tutor-draft').fill('How do I say this?');
   await page.evaluate(() => { location.hash = '#'; });

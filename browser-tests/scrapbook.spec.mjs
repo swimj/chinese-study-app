@@ -2,13 +2,13 @@ import { expect } from '@playwright/test';
 import { buildScrapbook } from '../public/scrapbook.js';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('Home opens one scrolling Scrapbook with full details and both activity views', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }, info) => {
+test('Existing saved-item addresses still open one scrolling collection with full details and both activity views', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }, info) => {
   const state = await (await request.get(fixtureURL + '/api/state')).json();
   const groups = buildScrapbook(state);
   await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1',
     JSON.stringify({ scrapView: { x: -7000, y: 8000, s: .3 } })));
   await page.goto(fixtureURL);
-  await page.getByRole('link', { name: 'Scrapbook', exact: true }).click();
+  await page.evaluate(() => { location.hash = 'scrapbook'; });
   await expect(page).toHaveURL(fixtureURL + '/#scrapbook');
   await expect(page.locator('.cluster-title')).toHaveText(groups.map(group => group.title));
   await expect(page.locator('.scrap')).toHaveCount(groups.flatMap(group => group.scraps).length);
@@ -53,7 +53,7 @@ test('old List and archive addresses share the Scrapbook and Back returns direct
   await expect(title).toBeInViewport();
   await page.goBack();
   await expect(page).toHaveURL(fixtureURL + '/#saved');
-  await expect(page.getByRole('heading', { name: 'Scrapbook' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'Saved items' })).toBeInViewport();
 
   await title.click();
   await expect(page.locator('#room-actions button').first()).toBeVisible();
@@ -63,7 +63,7 @@ test('old List and archive addresses share the Scrapbook and Back returns direct
   const loose = page.locator('.cluster-loose');
   const word = loose.locator('.scrap-holder').filter({ hasText: '屠龙之技' });
   await word.locator('.board-more').press('Enter');
-  await page.getByRole('button', { name: 'Delete from scrapbook' }).click();
+  await page.getByRole('button', { name: 'Delete from saved items' }).click();
   await expect(word).toHaveCount(0);
   await expect(loose.locator('.cluster-title')).toBeFocused();
 });
@@ -95,7 +95,11 @@ test('pointing supports keyboard selection and cancellation without following a 
 
 test('piece links survive reload and a missing piece keeps the learner in the Scrapbook', async ({ page, fixtureURL }) => {
   await page.goto(fixtureURL);
-  await page.locator('#history-entries a[href^="#scrapbook/piece/"]').first().click();
+  await page.locator('.history-entry').filter({ hasText: '分心' }).click();
+  await expect(page.locator('.history-preview')).toContainText('fēnxīn');
+  await expect(page.locator('.history-preview a')).toHaveCount(0);
+  await page.locator('.history-entry').filter({ hasText: '屠龙之技' }).click();
+  await page.locator('.history-preview a[href^="#scrapbook/piece/"]').click();
   const focused = page.locator('.scrap:focus');
   await expect(focused).toBeInViewport();
   const key = await focused.evaluate(el => el.closest('[data-piece]').dataset.piece);
@@ -103,8 +107,8 @@ test('piece links survive reload and a missing piece keeps the learner in the Sc
   await expect(focused).toBeInViewport();
   expect(await focused.evaluate(el => el.closest('[data-piece]').dataset.piece)).toBe(key);
   await page.goto(fixtureURL + '/#scrapbook/piece/saved%3Amissing');
-  await expect(page.getByRole('alert')).toHaveText(/This piece is no longer in the scrapbook/);
-  await expect(page.getByRole('heading', { name: 'Scrapbook' })).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveText(/This piece is no longer in your saved items/);
+  await expect(page.getByRole('heading', { name: 'Saved items' })).toBeFocused();
 });
 
 test('a note update keeps focus without scrolling back to the deep link', async ({ page, request, fixtureURL }) => {

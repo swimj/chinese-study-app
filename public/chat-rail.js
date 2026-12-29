@@ -54,7 +54,7 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     get('content').inert = Boolean(covered);
     get('room-actions').inert = Boolean(covered);
     document.body.classList.toggle('room-covered', Boolean(covered));
-    get('tutor-back').ariaLabel = phone.matches ? 'Back' : 'Minimize tutor';
+    get('tutor-back').ariaLabel = phone.matches ? 'Back' : document.body.dataset.view === 'home' ? 'Done' : 'Minimize question';
   }
   function showWindows() {
     get('new-quick-label').textContent = state && orphanedDraft() ? 'Resume draft' : 'New chat';
@@ -273,7 +273,7 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     } catch (err) {
       if (action.type === 'chat' && (err.status === 400 || err.status === 409 || (err.status === 404 && action.attachmentId))) {
         clearPending(slot);
-        // A rejected message is still recoverable in Talk after the bar closes.
+        // A rejected message is still recoverable in the conversation after the bar closes.
         images.restore(slot.id, action.attachmentId);
         restoreChatDraft(ui, slot.id, action, writeDraft);
         if (closing(slot.id)) return;
@@ -330,7 +330,14 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     title(slot, name);
     return slot;
   }
-  function enableResize(slot, head) {
+  // Contextual questions share the quick-chat controls, but retain their
+  // own request, lookup, draft and recovery semantics.
+  enableResize({
+    host: document.documentElement, panel: get('tutor'), field: get('tutor-draft'),
+    log: get('tutor-messages'), minimize: get('tutor-back'),
+  }, get('tutor').querySelector('header'), 'question');
+
+  function enableResize(slot, head, kind = 'quick') {
     const { host, panel, field } = slot;
     const grip = node('span', undefined, 'quick-resize');
     grip.title = 'Drag to resize';
@@ -345,8 +352,8 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     let height = 0;
     let drag;
     function applySize(follow = follows(slot)) {
-      host.style.setProperty('--quick-width', width ? width + 'px' : '');
-      host.style.setProperty('--quick-height', height ? height + 'px' : '');
+      host.style.setProperty('--' + kind + '-width', width ? width + 'px' : '');
+      host.style.setProperty('--' + kind + '-height', height ? height + 'px' : '');
       reset.hidden = !width && !height;
       if (follow) scrollToReply(slot);
     }
@@ -365,8 +372,8 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
       const follow = follows(slot);
       host.style.flexShrink = '0';
       const start = panel.getBoundingClientRect();
-      host.style.removeProperty('--quick-width');
-      host.style.removeProperty('--quick-height');
+      host.style.removeProperty('--' + kind + '-width');
+      host.style.removeProperty('--' + kind + '-height');
       const standard = panel.getBoundingClientRect();
       host.style.removeProperty('flex-shrink');
       applySize(follow);
@@ -407,9 +414,9 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     windowClose.type = 'button';
     head.append(heading, minimizeButton, windowClose);
 
-    const talk = node('a', 'Open in Talk ↗', 'quick-talk-link');
+    const talk = node('a', 'Open conversation ↗', 'quick-talk-link');
     talk.href = '#chat/thread/' + encodeURIComponent(id);
-    talk.ariaLabel = 'Open in Talk';
+    talk.ariaLabel = 'Open conversation';
     const log = node('div', undefined, 'quick-log');
     const turns = node('div');
     turns.setAttribute('role', 'log');

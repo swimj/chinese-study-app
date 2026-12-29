@@ -18,21 +18,6 @@ body[data-view="home"] #notice {
   left: 50%;
   transform: translateX(-50%);
 }
-body[data-view="home"] .with-tutor #tutor {
-  position: fixed;
-  inset: var(--visible-top, 0px) 0 var(--covered-bottom, 0px) auto;
-  margin: 0;
-  width: min(27rem, 100%);
-  display: flex;
-  flex-direction: column;
-  border-width: 0 0 0 1px;
-  border-radius: 0;
-  box-shadow: -12px 0 32px -24px #21463780;
-  z-index: 10;
-}
-body[data-view="home"] #tutor .tutor-fold { flex: 1; min-height: 0; }
-body[data-view="home"] #tutor-body { display: flex; flex-direction: column; height: 100%; }
-body[data-view="home"] #tutor .thread { flex: 1; height: auto; min-height: 0; }
 .tutor-point {
   align-self: flex-start;
   margin: .4rem .9rem 0;
@@ -186,14 +171,6 @@ a.cluster-title:hover { text-decoration: underline; text-decoration-thickness: 1
 }
 
 @media (max-width: 760px) {
-  body[data-view="home"] .with-tutor #tutor {
-    inset: auto 0 var(--covered-bottom, 0px) 0;
-    width: 100%;
-    height: min(72dvh, calc(var(--visible-height, 100dvh) - .5rem));
-    border-width: 1px 0 0;
-    border-radius: 1.1rem 1.1rem 0 0;
-    transition: transform var(--tutor-duration, 340ms) var(--tutor-ease, ease);
-  }
   .cluster-head h2 { font-size: 1.7rem; }
   .scrap-holder { padding-top: .7rem; }
 }

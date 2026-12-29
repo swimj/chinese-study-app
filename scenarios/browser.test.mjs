@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { journal } from './setup/journal.mjs';
 import { encounter, first, lesson, word } from './setup/lesson.mjs';
 
-test('open a Home reply, follow up in Tutor and find the saved note in the Scrapbook before and after reload', async t => {
+test('open a Home reply, follow up in Tutor and find the note through History before and after reload', async t => {
   const question = 'What does 松口气 mean?';
   const reply = 'It means to breathe a sigh of relief.';
   const note = { kind: 'note', title: '松口气', detail: 'Something difficult is finally over.' };
@@ -26,8 +26,9 @@ test('open a Home reply, follow up in Tutor and find the saved note in the Scrap
   await draft.press('Enter');
   await expect(page.locator('#tutor-history')).toContainText(confirmation);
   await page.locator('#tutor-back').click();
-  await page.getByRole('link', { name: 'Scrapbook', exact: true }).click();
-  await expect(page).toHaveURL(/#scrapbook$/);
+  await page.locator('.history-entry').filter({ hasText: 'Saved' }).filter({ hasText: note.title }).click();
+  await page.getByRole('link', { name: 'Open saved item' }).click();
+  await expect(page).toHaveURL(/#scrapbook\/piece\//);
   const list = page.locator('#saved-items');
   await expect(list).toBeVisible();
   await expect(list.getByText(note.title, { exact: true })).toBeVisible();

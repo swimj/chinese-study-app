@@ -343,8 +343,13 @@ test('a lost message save can be retried beside the note without disturbing the 
   assert.deepEqual(writes, [writes[0], writes[0]]);
   assert.equal(state.saved.length, 1);
   assert.equal(draft.value, '在路上');
-  const rows = [...document.querySelectorAll('#history-entries a[href="#chat/line/line"]')];
+  const rows = [...document.querySelectorAll('.history-entry')];
   assert.equal(rows.length, 2);
   assert.notEqual(rows[0].dataset.historyKey, rows[1].dataset.historyKey);
-  assert.match(rows[0].textContent, /You in Talk · 车站在哪里？How to ask for directions/);
+  rows[0].click();
+  assert.match(query('.history-preview').textContent, /You in chat · 车站在哪里？How to ask for directions/);
+  assert.equal(query('.history-preview a').hash, '#chat/line/line');
+  query('.history-entry:nth-of-type(2)').click();
+  assert.equal(query('.history-preview a').hash, '#chat/line/line');
+  assert.doesNotMatch(query('.history-preview').textContent, /How to ask for directions/);
 });

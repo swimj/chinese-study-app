@@ -93,18 +93,6 @@ button:hover:enabled {
   display: block;
   padding: 8px 0;
 }
-.layout {
-  --tutor-duration: 340ms;
-  --tutor-ease: cubic-bezier(.22,.68,.18,1);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(1rem, 2.4vw, 2.8rem);
-  align-items: start;
-  transition: grid-template-columns var(--tutor-duration) var(--tutor-ease);
-}
-.layout.with-tutor {
-  grid-template-columns: minmax(0, 1fr) clamp(21rem, 36vw, 40rem);
-}
 main {
   min-width: 0;
 }
@@ -305,22 +293,6 @@ textarea {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-#tutor {
-  position: sticky;
-  top: 1rem;
-  z-index: 5;
-  min-width: 0;
-  margin-top: 1.35rem;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 1.4rem;
-  box-shadow: 0 4px 18px #2146370d;
-  transition: box-shadow var(--tutor-duration), border-radius var(--tutor-duration);
-}
-.with-tutor #tutor {
-  border-radius: 1.1rem;
-  box-shadow: 0 8px 28px #21463712;
-}
 #jump-to-tools {
   position: fixed;
   z-index: 12;
@@ -332,17 +304,6 @@ textarea {
   color: var(--solid);
 }
 #jump-to-tools:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
-/* The same strip of tools caps the open tutor sheet and floats on its own when tucked. */
-.layout:not(.with-tutor) #tutor {
-  position: fixed;
-  inset: auto max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) auto;
-  width: fit-content;
-  max-width: calc(100% - 1.5rem);
-  margin: 0;
-  border-radius: .9rem;
-  box-shadow: 0 2px 3px #294a3514, 0 6px 16px -6px #294a3540;
-}
-.layout:not(.with-tutor) .tutor-fold { display: none; }
 .room-toolbar {
   position: relative;
   display: flex;
@@ -538,31 +499,11 @@ footer {
 @media (max-width: 860px) {
   .layout, .layout.with-tutor { display: block; }
   .journal { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
-  #tutor {
-    position: fixed;
-    inset: auto max(.7rem, env(safe-area-inset-right)) max(.7rem, env(safe-area-inset-bottom)) auto;
-    margin: 0;
-    z-index: 10;
-    transition: width var(--tutor-duration) var(--tutor-ease), border-radius var(--tutor-duration);
-  }
-  .with-tutor #tutor {
-    --tutor-gap: max(.7rem, env(safe-area-inset-bottom));
-    bottom: calc(var(--covered-bottom, 0px) + var(--tutor-gap));
-    width: min(34rem, calc(100% - 1.4rem));
-    max-height: calc(var(--visible-height, 100dvh) - var(--tutor-gap) - .5rem);
-    display: flex;
-    flex-direction: column;
-  }
-  .with-tutor .tutor-fold { min-height: 0; }
-  .with-tutor #tutor-body { display: flex; flex-direction: column; }
   .thread {
     min-height: 0;
     height: clamp(5rem, calc(72dvh - 9rem), 29rem);
     padding-block: min(15px, calc(var(--visible-height, 100dvh) * .02));
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .layout, #tutor { transition: none; }
 }
 @media (max-width: 600px) {
   .brand {
@@ -840,13 +781,6 @@ footer {
   margin-top: 28px;
 }
 
-/* Reserve room for open marginalia alongside the source on a wide desk. */
-@media (min-width: 70rem) {
-  .layout:not(.with-tutor) [data-page="read"] {
-    width: min(54rem, calc(100vw - 26rem - 6.6vw));
-    margin-inline: max(0px, calc((100% - 72rem) / 2)) auto;
-  }
-}
 .composer:focus-within {
   outline: 2px solid var(--solid);
   outline-offset: 1px;

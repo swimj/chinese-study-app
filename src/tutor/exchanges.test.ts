@@ -28,7 +28,12 @@ test('each Stash starts an exchange, About changes it and a late clarification r
     turn('and the third?', 1441),
     { ...turn('photo', 1442), text: '', captureKind: 'photo', captureIntent: 'sense', sourceLabel: 'Help me make sense of this' },
   ];
-  assert.deepEqual(exchangeHistory(s, new Map()).historyExchanges, [
+  const history = exchangeHistory(s, new Map());
+  assert.deepEqual(history.tutorParents, {
+    'or abrupt?': 'polite?', 'which tone?': 'polite?',
+    'the second line': 'this sign?', 'and the third?': 'this sign?',
+  });
+  assert.deepEqual(history.historyExchanges, [
     { id: 'use 要?', text: 'use 要?', at: start, more: 0 },
     { id: 'this sign?', text: 'this sign?', at: at(1), more: 2 },
     { id: 'polite?', text: 'polite?', at: at(2), more: 2 },

@@ -229,6 +229,7 @@ test('a returning draft stays in its tab and signing out closes all views before
 
 test('tab return and cache restore keep the open Tutor, scroll and draft without rechecking', async ({ page, fixtureURL }) => {
   const failures = await signIn(page, fixtureURL);
+  await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
   const field = page.locator('#tutor-draft');
   const draft = 'Why use 只是 here?\n'.repeat(20);
@@ -267,6 +268,7 @@ test('tab return and cache restore keep the open Tutor, scroll and draft without
 
 test('returning offline leaves the journal open and a send offers Retry', async ({ page, fixtureURL, context }) => {
   const failures = await signIn(page, fixtureURL);
+  await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
   const field = page.locator('#tutor-draft');
   await field.fill('Why use 只是 here?');
@@ -344,7 +346,10 @@ test('the operator can save a developer note and open both private reports', { t
     const { notes } = await (await request.get(fixtureURL + '/api/dev-notes')).json();
     expect(notes[0].text).toBe('Inspect spacing');
   }
-  await page.getByRole('link', { name: 'Scrapbook', exact: true }).click();
+  await page.locator('#stash-phrase').click();
+  await page.locator('#word-text').fill('我们改天再去吧。');
+  await page.locator('#stash-keep').click();
+  await page.locator('#stash-receipt a').click();
   await page.getByText('Developer tools', { exact: true }).click();
   await page.getByRole('link', { name: 'Model activity' }).click();
   await page.getByRole('link', { name: 'Reader dictionary' }).click();

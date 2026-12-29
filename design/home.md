@@ -1,9 +1,8 @@
 # Coming home to the Journal
 
-**28 December 2026 · Journal first.** This note explains the
-[Home layout](../DESIGN.md#home-and-the-rooms), what a learner can
-reopen and what the [study previews](https://github.com/swimj/chinese-study-app/pull/939)
-simulated.
+**29 December 2026 · Stash and History.** This note explains the
+[Home layout](../DESIGN.md#home-and-the-rooms), what a learner can reopen
+and how this round builds on the [arrival study](https://github.com/swimj/chinese-study-app/pull/939).
 
 ## What the learner sees
 
@@ -12,12 +11,18 @@ simulated.
 one character and keep the whole picture. A reader can bring an article.
 History appears with the first dated entry.
 
-**Coming back.** Keep Stash at the top. Put Practice and Read side by side,
-then give History the full width. Someone can continue 河边的报刊亭 at
-46%, find yesterday’s question about changing plans or try a short exercise.
-The practice offer stays general. The study imagined an exercise about
-suggesting another day while still sounding keen. Showing a connection
-like that depends on knowing what the exercise actually draws on.
+**Bringing something in.** A learner saves 透透气 and starts typing another
+word. The tutor’s reply appears under Stash. They can keep typing or open
+the reply where they were working. **Done** brings back the draft. When
+the exchange has a visible History row, the opening line folds towards
+it. Reduced motion skips the gesture. The record already exists.
+
+**Coming back.** Yesterday’s question might be enough to jog someone’s
+memory. Open its short preview in History while leaving Stash alone.
+**Reopen question** puts the exchange in Stash’s place for a longer look.
+Use [Follow up](tutor-about.md) to attach a specific answer to the next
+message. **Done** or Back returns to the row. A reading can take the
+learner straight to their bookmark. A word can be complete in its row.
 
 **After a week away.** Keep the bookmark and the dates. Let the learner
 pick up an old thread or bring something new without taking stock of a
@@ -30,7 +35,22 @@ Justin described “a reliable place for me to put the things that I
 encounter in my learning journey.” Stash answers where to put something.
 Practice and History let the learner see what has accumulated. Read feels
 a little separate, but it gives someone with an article an obvious way
-in. Keep it for this iteration.
+in. Give each a quiet row below Stash, keeping the reading title, excerpt
+and progress in view.
+
+We tried two ways of staying with a question. Answering under Stash felt
+natural on arrival. Sending a new question straight across the page split
+attention. On return, browsing answers in History let someone look around
+without losing the work in front of them. Keep both gestures. A shared
+heading and white space between the two areas help them read as one page.
+A vertical divider and another pair of columns for Practice and Read made
+the page feel split.
+
+The learner can feel remembered through what they can pick up again.
+Reserving a third of the window for a running transcript left a blank
+space in Home and Read. On desktop, History now sits beside Stash.
+In other rooms **Ask** opens a resizable chat above the bar. The reader
+keeps the passage centred and makes space above the open window.
 
 A blank composer lost the care in the different ways to bring something
 in. Four equal rooms asked the learner to choose a tool before seeing what
@@ -49,9 +69,9 @@ harder task or reconsider a goal when the answer can change what happens.
 | Stash anything | Lead with **Photo or screenshot**, **A word**, **A phrase or line**, **Ask a question** and **Actually anything**. Preserve pointing, optional context, guided choices, **Just keep it**, receipts and [quiet previews](stash-anything.md). |
 | Practice | Keep a short invitation when ready. A save carries no promise of practice. |
 | Read | Show the title, place and **Continue reading**. Keep Library and importing within reach. |
-| Talk and the chat bar | Keep **New chat** and conversation tabs along the bottom. Open a thread from History or choose **Talk** beside it. |
-| Scrapbook and Journal activity | Link to Scrapbook beside History for grouped browsing and archives. Keep detailed activity available separately. |
-| Tutor tab | Keep Tutor on the right of the bar. [Follow up](tutor-about.md) should carry the subject of the exchange. |
+| Chats | **New chat** and conversation tabs stay along the bottom. **Open conversation** and links from History reach existing threads. |
+| Questions | Open a reply in place. Resume a draft or find a waiting clarification beside Stash. |
+| Saved items | Use the link on a contextual save to reach the piece, its group, archives and Journal activity. |
 
 ## History
 
@@ -59,13 +79,13 @@ Read from the newest day down. **Earlier entries** adds another 15 rows.
 Calendar days follow the device time zone, including when the learner travels.
 
 - **Read** shows each visited reading once, at its last recorded visit.
-  Open the title to resume at the bookmark. Lookups and questions in
+  Preview the passage and choose **Continue reading**. Lookups and questions in
   the reader stay with the reading.
-- **Saved** opens the exact piece in Scrapbook, including a quiet save,
+- **Saved** can show a word in place or link to its message or saved item, including a quiet save,
   a practice save or a ChatGPT note. A saved word takes the place of
   its Stash request. Archived groups and deleted pieces follow
   [Scrapbook visibility](../public/scrapbook.js).
-- **Asked** opens Tutor and **Chatted** opens Talk, including a chat
+- **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat
   closed from the bar. The first learner message supplies the date and
   up to 200 characters of text. A photo can use the selected action.
   A small count shows how many more learner messages followed.
@@ -77,13 +97,18 @@ A reply to a clarification stays with its original even after that gap.
 Later replies leave the original date in place.
 
 The Journal uses the message’s own timestamp or an event with the same
-ID. Undated questions stay in Tutor and Talk, linked below the record.
-Undated saves stay in Scrapbook. No dates come from nearby entries.
+ID. Undated questions stay in their conversations, linked below the record.
+Undated saves stay in Saved items. No dates come from nearby entries.
 
 ## Still open
 
-Phone uses the same order in one column. Recent entries can start below
+The phone keeps one column and full-screen chats. Recent entries can start below
 the first screen. Leave touch navigation for a separate decision.
+Try one expandable entry for all words saved during a day, even across
+many visits. Consider a theme only if it helps someone find a word.
+This layout keeps the existing entries, grouping and dates. How a longer
+conversation might be distilled, when the tutor should volunteer a next
+step and how to share memory across chats remain open.
 Completed sessions, tutor descriptions, exercise explanations and goal
 check-ins remain outside this record.
 

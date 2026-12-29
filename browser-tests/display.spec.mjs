@@ -16,6 +16,7 @@ test('hidden practice and Tutor history only report display when opened', async 
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect(seen).not.toContainEqual(receipt);
   expect(seen).not.toContainEqual(reply);
+  await page.locator('#stash-question').click();
   await page.locator('#tutor-toggle').click();
   await expect(page.locator('#tutor-history .message').last()).toBeInViewport();
   await expect.poll(() => seen).toContainEqual(reply);

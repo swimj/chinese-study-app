@@ -1,7 +1,8 @@
 :root {
   --rail-height: 2.75rem;
   --rail-foot: calc(var(--rail-height) + env(safe-area-inset-bottom));
-  --tutor-width: min(25rem, 33.333vw);
+  --tutor-width: clamp(min(24rem, 34vw), var(--question-width, 0px), 50vw);
+  --question-size: clamp(min(24rem, 44dvh), var(--question-height, 0px), 70dvh);
   --tutor-ink: #43329a;
 }
 html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
@@ -337,10 +338,12 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
   position: fixed;
   z-index: 11;
   flex-direction: column;
-  inset: var(--visible-top, 0px) 0 calc(var(--rail-foot) + var(--covered-bottom, 0px)) auto;
+  inset: auto .55rem calc(var(--rail-foot) + var(--covered-bottom, 0px)) auto;
   width: var(--tutor-width);
-  height: auto;
-  max-height: none;
+  min-width: 0;
+  background: var(--paper);
+  height: var(--question-size);
+  max-height: calc(var(--visible-height, 100dvh) - var(--rail-foot));
   margin: 0;
   border: 1px solid var(--tutor-ink);
   border-bottom-width: 0;
@@ -375,7 +378,7 @@ body[data-view="read"] .reader-return {
 #room-actions:not(:empty) { display: flex; max-width: 100%; border-bottom: none; }
 #room-actions:empty { display: none; }
 #layout #room-actions .bookmark-status:not(:empty) { top: 100%; bottom: auto; }
-body[data-view="read"] #layout:not(.with-tutor) { padding-bottom: var(--rail-foot); }
+body[data-view="read"] #layout { padding-bottom: var(--rail-foot); }
 body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bottom: calc(4rem + var(--rail-foot)); }
 @media (min-width: 761px) {
   #chat-rail .quick-window h2 .icon { display: none; }
@@ -386,15 +389,70 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
     .quick-window .chat-dismiss, .quick-window .window-close, .quick-reset { min-width: 1.2rem; padding-inline: 0; }
   }
   #quick-shelf .quick-slot:has(.quick-tab[aria-expanded="true"]) { min-width: min(14rem, 30%); }
-  body:has(.with-tutor) #chat-rail #tutor-toggle { width: calc(var(--tutor-width) - .55rem); }
-  body[data-view="read"] #layout:not(.with-tutor) { right: var(--tutor-width); }
-  body[data-view="read"] .with-tutor .article { right: var(--tutor-width); }
-  #layout .home { margin-right: max(var(--tutor-width), (100% - 65rem + var(--tutor-width)) / 2); }
-  body:is([data-view="library"],[data-view="scrapbook"],[data-view="chat"],[data-view="practice"]) .journal:has(.with-tutor) {
-    width: calc(100% - var(--tutor-width));
-    margin-inline: 0 auto;
+  body:not([data-view="home"]):has(.with-tutor) #chat-rail #tutor-toggle { width: var(--tutor-width); }
+  /* Keep the reading column centred even with a question open. The lines
+     keep their width and the visible passage ends above the chat. */
+  body:not([data-view="home"], [data-view="read"]) #layout.with-tutor {
+    padding-bottom: var(--question-size);
   }
+  html:has(body:not([data-view="home"]) .with-tutor) {
+    scroll-padding-bottom: calc(var(--rail-foot) + var(--question-size) + .75rem);
+  }
+  body[data-view="read"] #layout.with-tutor {
+    padding-bottom: calc(var(--rail-foot) + var(--question-size));
+  }
+  #home-focus #tutor :is(.quick-resize, .quick-reset),
+  #home-focus #tutor-back::after,
+  .with-tutor #home-focus:has(#tutor) + .capture { display: none; }
+  #layout.with-tutor #home-focus #tutor {
+    position: static;
+    width: 100%;
+    height: clamp(22rem, 50dvh, 36rem);
+    max-height: none;
+    border: 0;
+    container: question / inline-size;
+  }
+  #home-focus .chat-window-head { padding: 0 0 .6rem; color: var(--tutor-ink); background: var(--paper); border-bottom: 1px solid var(--line); }
+  #home-focus .chat-window-head h2 { font-size: 1.5rem; }
+  #home-focus .chat-window-head .tutor-seal { display: none; }
+  #home-focus #tutor-questions, #home-focus #tutor-back {
+    background: none;
+    color: var(--tutor-ink);
+    box-shadow: none;
+    border: 0;
+    font: 1rem var(--serif);
+  }
+  #home-focus .done-label { display: inline; }
+  #layout.with-tutor #home-focus .message {
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+    padding-block: .5rem;
+  }
+  #home-focus .selected-exchange { box-shadow: inset .14rem 0 var(--tutor-ink); }
+  #home-focus #tutor-form { margin: .55rem .15rem; }
+  #home-focus #tutor-messages { overscroll-behavior: contain; }
+  #stash-heading #tutor-toggle {
+    color: var(--tutor-ink);
+    display: none;
+    font: 1rem var(--serif);
+    text-decoration: underline;
+  }
+  #stash-heading #tutor-toggle.resume, .capture:has(#word-form[data-kind="question"]) #tutor-toggle { display: inline; }
+  #stash-heading .tutor-seal { display: none; }
+  #home-reply #tutor-announcement { position: static; max-width: none; justify-content: start; }
+  #home-reply #tutor-preview {
+    display: flex;
+    gap: .55rem;
+    padding: .8rem 0 0;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  #home-reply #tutor-preview::before { content: "师"; flex: none; font-weight: bold; }
+  #home-reply #tutor-preview::after { content: "Open →"; position: static; flex: none; width: auto; height: auto; border: none; transform: none; text-decoration: underline; }
 }
+.done-label { display: none; }
 @media (max-width: 760px) {
   #tutor-announcement { max-width: min(21rem, 100% - 1.1rem); }
   #tutor-questions { min-height: 2.25rem; }
@@ -441,9 +499,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   body.picking-piece #layout.with-tutor #tutor { visibility: hidden; transform: none; }
   #layout.with-tutor #tutor-context { flex-shrink: 1; overflow: auto; }
 }
-@media (min-width: 761px) {
-  body[data-view="read"] #layout.with-tutor .article { bottom: var(--rail-foot); }
-}
+
 @media (max-width: 760px) {
   #layout.with-tutor #tutor-messages { min-height: min(3.15rem, 20dvh); padding-block: .3rem; }
   #layout.with-tutor #tutor-form { margin-bottom: .25rem; }

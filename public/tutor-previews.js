@@ -21,7 +21,7 @@ export function createTutorPreviews({ get, ui, persist, openExchange }) {
   let lastQuestion;
 
   function position() {
-    if (preview.hidden) return;
+    if (preview.hidden || announcement.parentElement.id === 'home-reply') return;
     const form = get('word-form').getBoundingClientRect();
     const rail = get('chat-rail').getBoundingClientRect();
     const top = rail.bottom - toggle.offsetHeight - preview.offsetHeight - 12;
@@ -81,7 +81,6 @@ export function createTutorPreviews({ get, ui, persist, openExchange }) {
     questionIds = turns.filter(turn => replyTarget(state, turn)).map(turn => turn.id).reverse();
     questions.hidden = !questionIds.length;
     questions.textContent = questionIds.length > 1 ? 'Next question' : 'View question';
-    get('tutor-attention').hidden = !questionIds.length;
     function needsAttention(turn) {
       if (questionIds.includes(turn.id)) return true;
       return !turn.captureQuestionId && !turn.wordIntakeId && /[?？]\s*$/u.test(turn.text);

@@ -287,7 +287,7 @@ async function refreshScrapbookProgress() {
   const revision = requestRevision;
   const updated = await responseJson(await journalRequest('/api/state', { cache: 'no-store' }));
   if (revision !== requestRevision || busy || ui.pending) return;
-  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor', 'historyExchanges', 'undatedQuestions']
+  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor', 'tutorParents', 'historyExchanges', 'undatedQuestions']
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
   state.wordIntakes = updated.wordIntakes;
   state.saved = updated.saved;
@@ -296,6 +296,7 @@ async function refreshScrapbookProgress() {
   state.activity = updated.activity;
   state.tutor = updated.tutor;
   state.historyExchanges = updated.historyExchanges;
+  state.tutorParents = updated.tutorParents;
   state.undatedQuestions = updated.undatedQuestions;
   renderTutor();
   annotations.render();
@@ -380,12 +381,37 @@ get('jump-to-tools').onclick = () => {
 };
 const tutorToggle = get('tutor-toggle');
 const tutorPreviews = createTutorPreviews({ get, ui, persist, openExchange });
+// Keep the same composer, selection and pending turn when moving between
+// the Home page, a room chat, and a full-screen phone conversation.
+const desktop = window.matchMedia('(min-width: 761px)');
+function inlineQuestion() { return desktop.matches && page === 'home'; }
+function placeQuestion() {
+  const inline = inlineQuestion();
+  const active = document.activeElement;
+  for (const [id, parent] of [
+    ['tutor', inline ? 'home-focus' : 'layout'],
+    ['tutor-announcement', inline ? 'home-reply' : 'chat-rail'],
+    ['tutor-toggle', inline ? 'stash-heading' : 'chat-rail'],
+  ]) {
+    if (get(id).parentElement !== get(parent)) get(parent).append(get(id));
+  }
+  if (active && get('tutor').contains(active) && active !== document.activeElement)
+    active.focus({ preventScroll: true });
+}
+desktop.addEventListener('change', () => {
+  placeQuestion();
+  labelTutorToggle();
+  showQuestion();
+});
 function labelTutorToggle() {
   const open = tutorToggle.getAttribute('aria-expanded') === 'true';
-  get('tutor-toggle-label').textContent = 'Tutor';
-  const label = open ? 'Close tutor'
-    : tutorToggle.classList.contains('needs-reply') ? 'Tutor has a question' : 'Open tutor';
-  labelled(tutorToggle, label);
+  const waiting = !get('tutor-questions').hidden || tutorToggle.classList.contains('needs-reply');
+  const draft = hasTutorDraft();
+  const pending = ui.pending?.type === 'tutor' || ui.tutorRetry;
+  tutorToggle.classList.toggle('resume', Boolean(waiting || draft || pending || ui.tutorContext));
+  const title = draft ? 'Resume draft' : pending ? 'View reply' : waiting ? 'View question' : inlineQuestion() ? 'Open chat' : 'Ask';
+  get('tutor-toggle-label').textContent = open ? 'Question' : title;
+  labelled(tutorToggle, open ? 'Minimize question' : waiting && !draft ? 'Tutor has a question' : title);
 }
 const pointButton = get('tutor-point');
 function setPointing(on) {
@@ -473,7 +499,7 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
-const homeHistory = createHomeHistory({ get, node, link });
+const homeHistory = createHomeHistory({ get, node, link, loadReadingPreviews });
 function renderWall(clusters) {
   renderPracticeTicket();
   const reading = readingOffer(state);
@@ -512,8 +538,52 @@ function acceptRailState(updated, closedId) {
   }
 }
 
+// Use the server's existing exchange boundaries. A delayed word reply can
+// follow unrelated messages, so DOM adjacency alone isn't enough.
+function questionId(index) {
+  const turn = state.tutor[index];
+  const id = turn.role === 'user' ? turn.id
+    : turn.wordIntakeId || turn.captureQuestionId || state.tutor[index - 1]?.id;
+  return state.tutorParents?.[id] || id;
+}
+function showQuestion() {
+  if (!state) return;
+  const focused = inlineQuestion() && ui.tutorOpen && ui.questionId;
+  homeHistory.focusQuestion(focused);
+  const log = get('tutor-history');
+  state.tutor.forEach((turn, i) => {
+    const row = log.children[i];
+    const parent = focused && questionId(i);
+    if (row) row.hidden = Boolean(focused && parent !== focused && !ui.questionTurns?.includes(parent));
+  });
+}
+function foldQuestion() {
+  if (!inlineQuestion() || !ui.questionId || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+  const dest = homeHistory.destination(ui.questionId);
+  if (!dest) return;
+  const to = dest.getBoundingClientRect();
+  const from = get('tutor').getBoundingClientRect();
+  if (!from.width || to.bottom < 0 || to.top > window.innerHeight) return;
+  // Move just the opening line. Never clone a live form, lookup or attachment.
+  const line = node('div', dest.querySelector('.entry-text').textContent, 'folding-question');
+  Object.assign(line.style, { top: from.top + 'px', left: from.left + 'px', width: from.width + 'px' });
+  line.setAttribute('aria-hidden', 'true');
+  document.body.append(line);
+  const flight = line.animate([{ opacity: 1 }, {
+    transform: 'translate(' + (to.left - from.left) + 'px,' + (to.top - from.top) + 'px) scale(.55)', opacity: 0,
+  }], { duration: 420, easing: 'ease-in-out' });
+  flight.onfinish = flight.oncancel = () => line.remove();
+  dest.animate([{ backgroundColor: '#ede9ff' }, { backgroundColor: 'transparent' }], { duration: 850, delay: 280 });
+}
 function setTutor(open, focus = false, remember = true, opener = document.activeElement) {
   if (remember) {
+    if (!open && ui.tutorOpen) {
+      foldQuestion();
+      if (!hasTutorDraft() && !ui.tutorRetry && ui.pending?.type !== 'tutor') {
+        delete ui.questionId;
+        delete ui.questionTurns;
+      }
+    }
     ui.tutorOpen = open;
     persist();
     if (!open && location.hash.startsWith('#home/exchange/')) {
@@ -532,6 +602,7 @@ function setTutor(open, focus = false, remember = true, opener = document.active
   else get('tutor-history').querySelector('.selected-exchange')?.classList.remove('selected-exchange');
   labelTutorToggle();
   rail.tutorChanged(open);
+  showQuestion();
   if (state) watchScrapbookProgress();
   body.inert = !open;
   body.setAttribute('aria-hidden', String(!open));
@@ -540,10 +611,12 @@ function setTutor(open, focus = false, remember = true, opener = document.active
     if (changed) get('tutor-messages').scrollTop = get('tutor-messages').scrollHeight;
     if (focus) {
       focusBeforeTutor = opener;
+      if (inlineQuestion()) get('tutor').scrollIntoView({ block: 'nearest' });
       tutorDraft.focus({ preventScroll: true });
     }
   } else if (focus) {
-    (focusBeforeTutor?.offsetParent && !body.contains(focusBeforeTutor) ? focusBeforeTutor : tutorToggle).focus({ preventScroll: true });
+    const fallback = inlineQuestion() ? get('word-form').querySelector('textarea:not([hidden])') || get('stash-question') : tutorToggle;
+    (focusBeforeTutor?.offsetParent && !body.contains(focusBeforeTutor) ? focusBeforeTutor : fallback).focus({ preventScroll: true });
   }
 }
 function captureContext(turn, reply) {
@@ -563,6 +636,9 @@ function openExchange(id) {
   const index = state.tutor.findIndex(turn => turn.id === id);
   if (index < 0) return false;
   const turn = state.tutor[index];
+  const root = questionId(index);
+  if (root !== ui.questionId) delete ui.questionTurns;
+  ui.questionId = root;
   // Previews link an answer. History links the learner's original.
   const question = turn.role === 'user' ? state.tutor.findLast((item, i) => clarifies(item, i, id)) : turn;
   const reply = replyTarget(state, question);
@@ -584,7 +660,7 @@ function openExchange(id) {
   return true;
 }
 tutorToggle.onclick = event => {
-  if (get('tutor-body').inert && tutorToggle.classList.contains('needs-reply')) {
+  if (get('tutor-body').inert && !hasTutorDraft() && tutorToggle.classList.contains('needs-reply')) {
     openExchange(ui.newTutorQuestions.at(-1));
   } else setTutor(get('tutor-body').inert, true, true, event.currentTarget);
 };
@@ -852,6 +928,7 @@ function renderTutor() {
     }
   });
   for (const extra of existing.slice(state.tutor.length)) extra.remove();
+  showQuestion();
   tutorPreviews.render(state);
   labelTutorToggle();
   if (!state.tutor.length && ui.pending?.type !== 'tutor' && !ui.tutorRetry) log.replaceChildren(node('p', 'What’s on your mind?', 'sub'));
@@ -1814,6 +1891,7 @@ async function navigate(initial = false) {
   }
   for (const section of document.querySelectorAll('[data-page]')) section.hidden = section.dataset.page !== page;
   document.body.dataset.view = page;
+  placeQuestion();
   get('tutor-point').hidden = page !== 'scrapbook';
   if (page !== 'scrapbook') scrapbook.stopPicking();
   // A restored full-screen chat would make the linked destination inert on a phone.
@@ -1849,7 +1927,7 @@ async function navigate(initial = false) {
       scrapbookTarget = scrapbook.piece(target.id);
       if (!scrapbookTarget) {
         focusTarget(get('scrapbook').querySelector('h1'));
-        showError('This piece is no longer in the scrapbook.');
+        showError('This piece is no longer in your saved items.');
       }
     } else if (target.kind === 'archive') {
       const archive = get('board-archive');
@@ -2179,7 +2257,16 @@ async function runAction(action) {
       delete ui.practiceDraft;
     }
     delete ui.pending;
-    if (action.type === 'tutor') delete ui.pendingTutorContext;
+    if (action.type === 'tutor') {
+      delete ui.pendingTutorContext;
+      if (ui.questionId) {
+        // An explicit Follow up or a long pause can start another dated
+        // entry. Keep the reply in view for the rest of this conversation.
+        const parent = state.tutorParents?.[action.id] || action.id;
+        if (parent !== ui.questionId && !ui.questionTurns?.includes(parent))
+          (ui.questionTurns ??= []).push(parent);
+      }
+    }
     persist();
     if (practiceOnly) renderPractice();
     else renderState();
