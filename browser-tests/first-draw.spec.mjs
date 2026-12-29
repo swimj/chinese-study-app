@@ -12,7 +12,7 @@ async function hold(page, pattern) {
   return gate.resolve;
 }
 
-const rail = ['#chat-rail', '#new-quick-chat'];
+const rail = ['#chat-rail', '#rail-home', '#new-quick-chat'];
 const home = [
   '.home-header', '.home-stamp', '.home-room--practice', '.home-room--read',
   '.home-room--read .home-room-action',
@@ -72,10 +72,10 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
 
 // Sample each room's controls once. Home above checks the shared rail at both widths.
 for (const [view, width, height, controls, ready] of [
-  ['practice', 390, 844, ['.room-home', 'h1'], '#practice-body .prompt'],
-  ['read', 390, 844, ['.reader-home', '.reader-return'], '#room-actions button'],
-  ['chat', 1440, 900, ['.room-home', 'h1', '.thread-tools'], '#chat-form'],
-  ['scrapbook', 1440, 900, ['.room-home', 'h1'], '.scrap'],
+  ['practice', 390, 844, ['h1'], '#practice-body .prompt'],
+  ['read', 390, 844, ['.reader-library', '.reader-return'], '#room-actions button'],
+  ['chat', 1440, 900, ['h1', '.thread-tools'], '#chat-form'],
+  ['scrapbook', 1440, 900, ['h1'], '.scrap'],
 ]) {
   test(view + ' controls stay put at ' + width + '×' + height, async ({ page }, info) => {
     await page.setViewportSize({ width, height });

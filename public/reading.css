@@ -31,8 +31,6 @@ body[data-view='read'] :is(.page.article, .layout) {
     var(--desk-dots);
   background-size: 100% 100%, 26px 26px;
 }
-/* Give the floating strip its own row. Its actual height sets the passage viewport,
-   including when labels wrap at a larger text size. */
 body[data-view='read'] .layout {
   position: fixed;
   inset: 0;
@@ -42,34 +40,70 @@ body[data-view='read'] .layout {
   align-items: stretch;
 }
 body[data-view='read'] .layout main { display: flex; flex: 1; min-height: 0; }
-body[data-view='read'] .layout .article { position: static; flex: 1; }
+body[data-view='read'] .layout .article {
+  position: relative;
+  flex: 1;
+  container: reader / inline-size;
+}
+.reader-return {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-self: center;
+  margin: max(.6rem, env(safe-area-inset-top)) .5rem .15rem;
+  padding: .25rem;
+  border: 1px solid #d4d2ce;
+  border-radius: .5rem;
+  background: var(--paper);
+  box-shadow: 0 .12rem .45rem #0000000a;
+}
+.reader-index { position: relative; }
+.room-toolbar { display: contents; }
+.reader-return :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.5rem;
+  padding: .45rem .65rem;
+  font: 1rem/1.2 var(--serif);
+  text-align: start;
+  color: var(--solid);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.reader-return button:not(:last-of-type) { color: var(--quiet); }
+.reader-return button[aria-disabled="true"] { opacity: .65; cursor: default; }
+.reader-return :is(button:enabled, a):hover { background: var(--tint); }
+.reader-return .icon { flex: none; width: 1.1em; height: 1.1em; margin: 0; }
 .bookmark-status:not(:empty) {
   position: absolute;
   right: .25rem;
-  bottom: calc(100% + .35rem);
+  top: 100%;
   padding: .25rem .65rem;
-  border-radius: .4rem;
   background: var(--ink);
   color: var(--panel);
   font-size: .85rem;
 }
-.with-tutor .bookmark-status:not(:empty) { top: 100%; bottom: auto; z-index: 1; }
-.reader-return {
-  position: absolute;
-  z-index: 4;
-  top: max(.6rem, env(safe-area-inset-top));
-  left: max(.8rem, env(safe-area-inset-left));
-  background: var(--table);
-  border-radius: .35rem;
+/* The passage is 45rem wide. Float the tools only when the margin can
+   hold them. Otherwise reserve their actual wrapped height above the text. */
+@container reader (min-width: 70rem) {
+  .reader-return {
+    position: absolute;
+    top: .75rem;
+    left: max(.75rem, env(safe-area-inset-left));
+    display: grid;
+    width: 11rem;
+    margin-inline: 0;
+  }
 }
-.reader-home {
-  display: inline-flex;
-  align-items: center;
-  gap: .35em;
-  min-height: 44px;
-  padding-inline: .6rem;
-  color: var(--quiet);
-  font-size: .95rem;
+@container reader (width < 40rem) {
+  .reader-return {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: calc(100% - 1rem);
+  }
+  .reader-return :is(button, a) { padding-inline: .4rem; font-size: .92rem; }
 }
 .reader-progress {
   position: absolute;
@@ -132,14 +166,6 @@ body[data-view='read'] .layout .article { position: static; flex: 1; }
 
 /* Keep the room controls out of the scrolling passage on narrow screens. */
 @media (max-width: 860px) {
-  .reader-return {
-    position: relative;
-    inset: auto;
-    align-self: flex-start;
-    margin: max(.4rem, env(safe-area-inset-top)) .7rem;
-    min-height: 3rem;
-    display: flex;
-  }
   .reader-sheet { padding-top: 1rem; }
   .reader-paragraph .reader-prose { scroll-margin-block-start: .75rem; }
 }

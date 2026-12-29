@@ -189,7 +189,10 @@ export const actionSchema = z.discriminatedUnion('type', [
     source: source.optional(),
     quick: z.literal(true).optional(),
   }),
-  z.object({ id, type: z.literal('selectThread'), threadId: text.optional(), messageId: text.optional() })
+  z.object({
+    id, type: z.literal('selectThread'), threadId: text.optional(), messageId: text.optional(),
+    quick: z.literal(true).optional(),
+  })
     .refine(a => Boolean(a.threadId) !== Boolean(a.messageId), 'Choose a conversation or a message.'),
   z.object({ id, type: z.literal('closeQuickChat'), threadId: text }),
   z.object({
@@ -3079,7 +3082,11 @@ async function mutate(
         ? s.threads.find(thread => thread.turns.some(turn => turn.id === a.messageId))
         : s.threads.find(thread => thread.id === a.threadId);
       if (!selected) throw new JournalConflict(a.messageId ? 'This message could not be found.' : 'Conversation unavailable.');
-      s.activeThreadId = selected.id;
+      if (a.quick) {
+        if (!selected.source) throw new JournalConflict('This conversation has no reading.');
+        selected.quickChatAt = now;
+        delete selected.hiddenFromBar;
+      } else s.activeThreadId = selected.id;
       return;
     }
     case 'closeQuickChat': {
@@ -3218,7 +3225,7 @@ async function mutate(
       if (a.type === 'chat' && a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
         throw new JournalConflict('This conversation has a new turn. Read it before sending.');
       if (a.type === 'chat' && thread.quickChatAt) {
-        if (!thread.turns.length) thread.title = quickChatTitle(a.message) || 'Shared image';
+        if (!thread.turns.length && !thread.source) thread.title = quickChatTitle(a.message) || 'Shared image';
         thread.quickChatAt = now;
       }
       const messageSource = thread.quickChatAt ? thread.title : a.source;

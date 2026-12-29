@@ -332,7 +332,7 @@
 @media (max-width: 760px) {
   .home-grid { grid-template-columns: minmax(0, 1fr); }
 }
-.room-home { display: inline-block; color: var(--solid); padding: .3rem .65rem; font-size: .95rem; }
+
 body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) .masthead { display: none; }
 
 #history-entries h3 {

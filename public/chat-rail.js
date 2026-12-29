@@ -57,7 +57,9 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     get('tutor-back').ariaLabel = phone.matches ? 'Back' : document.body.dataset.view === 'home' ? 'Done' : 'Minimize question';
   }
   function showWindows() {
-    get('new-quick-label').textContent = state && orphanedDraft() ? 'Resume draft' : 'New chat';
+    const resume = Boolean(state && orphanedDraft());
+    newChat.classList.toggle('resume', resume);
+    get('new-quick-label').textContent = resume ? 'Resume draft' : 'New chat';
     const open = openIds();
     const ranked = new Set([...open].reverse());
     if (recent.has(focusedId) || awaitingCreation(focusedId)) ranked.add(focusedId);
@@ -106,6 +108,12 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     showWindows();
     slot.field.focus({ preventScroll: true });
     if (!pending(slot.id)) refresh(slot);
+  }
+  function openThread(id) {
+    const slot = slots.get(id);
+    if (!slot || closing(id)) return false;
+    open(slot);
+    return true;
   }
   function minimize(slot, focus = true) {
     focusedId = slot.id;
@@ -539,5 +547,9 @@ export function createChatRail({ get, node, ui, images, annotations, persist, re
     showWindows();
     if (restoreFocus) focusAfterClose(wasInOverflow);
   }
-  return { render, setDraft, tutorChanged, roomAccess };
+  // The tallest visible conversation sets the lower edge of the passage.
+  new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty('--shelf-height', entry.contentRect.height + 'px');
+  }).observe(shelf);
+  return { render, setDraft, openThread, tutorChanged, roomAccess };
 }

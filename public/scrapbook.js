@@ -307,7 +307,7 @@ function pieceKey(piece) {
 
 export function createScrapbook({ host, list, node, link, openThread, submit }) {
   const archive = document.getElementById('board-archive');
-  const home = host.querySelector('.room-home');
+  const home = document.getElementById('rail-home');
   function piece(key) {
     return list.querySelector('[data-piece="' + CSS.escape(key) + '"] .scrap');
   }

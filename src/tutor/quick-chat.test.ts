@@ -195,3 +195,24 @@ test('images follow just their Talk thread, including image-only receipt replays
     assert.equal(event.context.attachmentId, attachmentId);
   } finally { db.close(); }
 });
+
+test('a reading keeps its title, topic and turns when reopened on the bar', async t => {
+  const inputs: { topic?: string; source: string }[] = [];
+  const journal = openJournal(':memory:', { mode: 'demo', tutor: async ctx => demoTutor(ctx),
+    friend: async ctx => { inputs.push({ topic: ctx.topic, source: ctx.source }); return '对。'; } });
+  t.after(() => journal.close());
+  const reading = { id: randomUUID(), type: 'newThread' as const, title: '河边', source: '河边\n河边有个报刊亭。' };
+  await journal.act(reading);
+  await journal.act({ id: randomUUID(), type: 'selectThread', threadId: 'first' });
+  const reopen = () => journal.act(actionSchema.parse({ id: randomUUID(), type: 'selectThread', threadId: reading.id, quick: true }));
+  await reopen();
+  await journal.act(send(reading.id, '这是什么地方？'));
+  const [chat] = journal.get().quickChats;
+  assert.equal(chat.title, reading.title);
+  assert.deepEqual(inputs, [{ topic: reading.title, source: reading.source }]);
+  await journal.act(closeChat(reading.id));
+  assert.equal(journal.get().quickChats.length, 0);
+  await reopen();
+  assert.deepEqual(journal.get().quickChats, [chat]);
+  assert.equal(journal.get().activeThreadId, 'first');
+});

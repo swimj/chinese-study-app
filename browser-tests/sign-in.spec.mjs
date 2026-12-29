@@ -131,7 +131,7 @@ test('Home loads state and modules alongside the verified screen and consumes st
   await page.locator('#stash-phrase').click();
   await page.locator('#word-text').fill('散场');
   await page.getByRole('link', { name: 'Library', exact: true }).click();
-  await page.getByRole('link', { name: '← Home' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL(fixtureURL + '/');
   await expect(page.locator('#word-text')).toHaveValue('散场');
   expect(states).toEqual([fixtureURL + '/api/state']);

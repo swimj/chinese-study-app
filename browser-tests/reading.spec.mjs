@@ -59,7 +59,7 @@ fixtureTest.describe('returning to a bookmarked reading', () => {
     const visit = page.waitForResponse(r => r.url().endsWith('/api/action') && r.request().postDataJSON()?.type === 'readingPosition');
     await read.press('Enter');
     await visit;
-    const home = page.locator('.reader-home');
+    const home = page.locator('#rail-home');
     await home.click();
     await expect(page).toHaveURL(fixtureURL + '/');
     await expect(bar).toBeVisible();
@@ -155,4 +155,55 @@ test('open from the library, look up a word, and restore the bookmark on reload'
   await page.reload();
   await expect(street.locator('..')).toBeFocused();
   expect(bodies).toHaveLength(2);
+});
+
+fixtureTest('reading tools stay nearby and the article chat follows the reader Home', async ({ page, fixtureURL }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await page.goto(fixtureURL + '/#read/library/riverside-kiosk');
+  const passage = page.locator('.reader-scroll');
+  await expect(page.locator('.reader-prose').first()).toBeVisible();
+  const tools = page.getByRole('group', { name: 'Reading tools' });
+  const home = page.getByRole('link', { name: 'Home', exact: true });
+  await passage.evaluate(el => { el.scrollTop = el.scrollHeight / 2; });
+  await expect(page.locator('.reader-library')).toBeInViewport();
+  await expect(home).toBeInViewport();
+  const top = await passage.evaluate(el => el.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  const chat = tools.getByRole('button', { name: 'Chat about this' });
+  await chat.press('Enter');
+  const panel = page.locator('.quick-window:visible');
+  await expect(panel).toContainText('河边的报刊亭');
+  await expect(page).toHaveURL(/#read\//);
+  await expect.poll(async () => {
+    const box = await passage.boundingBox();
+    return box.y + box.height;
+  }).toBeLessThanOrEqual((await panel.boundingBox()).y + 1);
+  expect(await passage.evaluate(el => el.scrollTop)).toBe(top);
+  await panel.locator('textarea').fill('报刊亭是什么？');
+  await home.press('Enter');
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  await expect(panel.locator('textarea')).toHaveValue('报刊亭是什么？');
+  await page.goBack();
+  await chat.click();
+  await expect(page.locator('.quick-tab')).toHaveCount(1);
+  await expect(panel.locator('textarea')).toHaveValue('报刊亭是什么？');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await home.click();
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#wall-title')).toBeVisible();
+  await page.locator('.quick-tab').click();
+  await expect(panel.locator('textarea')).toHaveValue('报刊亭是什么？');
+
+  await home.click();
+  await page.locator('#tutor-toggle').click();
+  await page.locator('#tutor-draft').fill('How do I say this?');
+  await home.click();
+  await page.locator('#new-quick-chat').click();
+  await page.addStyleTag({ content: ':root { font-size: 150% }' });
+  await expect(page.locator('#quick-overflow-toggle')).toBeVisible();
+  const tab = page.locator('#quick-shelf .quick-tab');
+  expect((await tab.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  await tab.click();
+  await expect(panel).toBeHidden();
+  await expect(home).toBeInViewport();
 });

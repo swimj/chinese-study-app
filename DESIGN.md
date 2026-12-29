@@ -77,11 +77,18 @@ shared appearance. The reader keeps its controls at the edges of the passage.
 
 ### Rooms
 
-The learner steps from Home into a room. Rooms can be shaped very
-differently. Each gives the learner a way back and access to the same tutor.
+**Would this control still make sense in the next room?** Home and chats
+stay on the bottom bar wherever the learner goes. Controls that act on the
+material in front of them belong near that material. This keeps Home within
+reach halfway through an article and leaves room for each activity to have
+its own tools.
 
-- **Read** opens one passage at a time. **Library** lets the learner
-  browse readings or import one.
+- **Read** keeps Library, Set bookmark, Go to bookmark and Chat about this
+  in the left margin. When the margin would crowd the passage, they sit
+  above it. The passage scrolls independently. **Library** lets the learner
+  browse readings or import one. **Chat about this** starts beside the
+  passage and opens the reading’s conversation on the bar. The learner can
+  take the chat and its draft back Home.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)
   the learner has reached across short visits. Reaching the mark leaves the
@@ -161,8 +168,9 @@ The journal retries quietly if it can't save the close. Once saved, the
 chat closes across devices. Closing a thread with no learner messages
 removes it from the journal. A thread with learner messages keeps its
 history and its contributions to practice.
-Continuing it later leaves it off the bar. **Open conversation** takes a chat
-from its window into the room.
+Continuing in Conversation leaves it off the bar. **Chat about this** in
+Read brings that reading’s chat back to the bar. **Open conversation**
+takes a chat from its window into the room.
 
 On desktop Home a reply appears just below Stash. A preview
 shows the tutor's own words for about eight seconds. Focus or hover pauses it.
@@ -377,3 +385,4 @@ supersede the four-room grid and fixed Stash frame.
 | 2026-12-28 | Choose Journal first for the next desktop Home. Keep Stash above Practice and Read, followed by a simple dated History. Defer the tutor banner and phone layout. | [Home study](design/home.md), design discussion with Justin |
 | 2026-12-28 | Use one scrolling Home. Stack Practice and Read on phones and keep Talk and Scrapbook beside History. | [Home layout](browser-tests/home-grid.spec.mjs), Journal first implementation brief |
 | 2026-12-29 | Give Stash and History the desktop page together. Keep replies near intake, reopen through History and use resizable question windows in other rooms. Retire the Talk and Scrapbook shortcuts. Defer phone design and daily word grouping. | [Home experiments](design/home.md), discussion with Justin |
+| 2026-12-29 | Keep Home and chats on the bottom bar. Place reading controls in the margin or above the passage so the learner can reach both while reading. | Justin, reading navigation trial |

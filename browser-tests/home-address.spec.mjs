@@ -18,7 +18,7 @@ test('Home takes one history step and keeps the draft in the same document', asy
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   const library = page.getByRole('heading', { name: 'Library' });
   await expect(library).toBeVisible();
-  await page.getByRole('link', { name: '← Home' }).press('Enter');
+  await page.getByRole('link', { name: 'Home', exact: true }).press('Enter');
   await expect(page).toHaveURL('/');
   const title = page.locator('#wall-title');
   await expect(title).toBeFocused();
@@ -67,7 +67,7 @@ test('Home subroutes still open import and Tutor', async ({ page }) => {
 
 test('opening a Home link in a new tab leaves the original room in place', async ({ page }) => {
   await page.goto('/#library');
-  const home = page.getByRole('link', { name: '← Home' });
+  const home = page.getByRole('link', { name: 'Home', exact: true });
   await home.evaluate(link => { link.target = '_blank'; });
   const opened = page.waitForEvent('popup');
   await home.click();

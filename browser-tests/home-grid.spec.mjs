@@ -52,7 +52,7 @@ test('History sits beside Stash and follows the compact offers as Home narrows',
 
   await home.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
-  await page.getByRole('link', { name: '← Home' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await home.locator('.history-entry[data-history-key^="#read/"]').first().click();
   await expect(home.locator('.history-preview p')).not.toBeEmpty();
   await home.locator('.history-preview a').click();
@@ -256,7 +256,7 @@ test('expanded History keeps focus and place across updates and navigation', asy
   await entry.press('Enter');
   await page.locator('.history-preview a').press('Enter');
   await expect(page.locator('.scrap:focus')).toBeVisible();
-  await page.getByRole('link', { name: '← Home' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(entry).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
 });

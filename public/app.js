@@ -1787,19 +1787,19 @@ function focusScrapbookTarget(target) {
   const destination = target.querySelector('.saved-photo') || target;
   focusTarget(target, destination);
   let scrollTop = window.scrollY;
-  let pieceTop = target.getBoundingClientRect().top;
+  const documentTop = () => target.getBoundingClientRect().top + window.scrollY;
+  let pieceTop = documentTop();
   const observer = new ResizeObserver(() => {
-    // Browser scroll anchoring can change scrollY as excerpts load above
-    // the piece while leaving it in place (up to pixel rounding).
-    const scrolledAway = window.scrollY !== scrollTop &&
-      Math.abs(target.getBoundingClientRect().top - pieceTop) > 1;
+    // Reflow can move both the piece and the browser's scroll anchor, by
+    // different amounts. A manual scroll leaves the piece at its document offset.
+    const scrolledAway = window.scrollY !== scrollTop && Math.abs(documentTop() - pieceTop) <= 1;
     if (document.activeElement !== target || scrolledAway) {
       observer.disconnect();
       return;
     }
     destination.scrollIntoView({ block: 'nearest' });
     scrollTop = window.scrollY;
-    pieceTop = target.getBoundingClientRect().top;
+    pieceTop = documentTop();
   });
   observer.observe(get('scrapbook'));
   target.addEventListener('blur', () => observer.disconnect(), { once: true });
@@ -1891,6 +1891,8 @@ async function navigate(initial = false) {
   }
   for (const section of document.querySelectorAll('[data-page]')) section.hidden = section.dataset.page !== page;
   document.body.dataset.view = page;
+  if (page === 'home') get('rail-home').setAttribute('aria-current', 'page');
+  else get('rail-home').removeAttribute('aria-current');
   placeQuestion();
   get('tutor-point').hidden = page !== 'scrapbook';
   if (page !== 'scrapbook') scrapbook.stopPicking();
@@ -1974,7 +1976,7 @@ async function navigate(initial = false) {
   }
   const note = routeAnnotation(target);
   if (target.kind === 'annotation' && !note) {
-    if (page === 'read') reader.enter('', false);
+    if (page === 'read') reader.enter('');
     showError('This annotation could not be found.');
     return;
   }
@@ -1983,7 +1985,7 @@ async function navigate(initial = false) {
     const requested = readingReference(target, note);
     const hash = location.hash;
     try {
-      const opened = await reader.enter(requested, target.kind === 'library');
+      const opened = await reader.enter(requested);
       if (location.hash !== hash || opened === undefined) return;
       if (!opened) { showError('This reading location could not be found.'); return; }
     } catch (err) {
@@ -2047,6 +2049,10 @@ window.addEventListener('hashchange', event => {
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
   if (!a || a.target || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  if (a.id === 'rail-home' && get('content').inert) {
+    ui.quickOpen = [];
+    setTutor(false);
+  }
   // Revisiting plain Home must not add a second entry for the same address.
   if (a.hash === '#home' && !location.hash) e.preventDefault();
   // An already-open bookmark still brings its source back into view.
@@ -2270,6 +2276,8 @@ async function runAction(action) {
     persist();
     if (practiceOnly) renderPractice();
     else renderState();
+    if (page === 'read' && location.hash === startingHash && action.quick)
+      rail.openThread(action.threadId ?? action.id);
     if ((action.type === 'capturePractice' || action.type === 'captureMessage') && action.note)
       annotations.selectionNoteSaved(action);
     if (page === 'practice' && !get('active-practice').hidden) {
@@ -2446,10 +2454,12 @@ get('thread-form').onsubmit = async (e) => {
     chatDraft.focus();
   }
 };
-async function chatAboutReading({ title, source }) {
-  const existing = state.threads.find((t) => t.title === title && t.source === source);
-  const action = existing ? { type: 'selectThread', threadId: existing.id } : { type: 'newThread', title, source };
-  if (await submit(action)) location.hash = 'chat';
+function chatAboutReading({ title, source }) {
+  const existing = state.threads.find(t => t.source === source);
+  if (existing && rail.openThread(existing.id)) return;
+  if (existing) return submit({ type: 'selectThread', threadId: existing.id, quick: true });
+  const label = title.length > 120 ? title.slice(0, 119).replace(/[\uD800-\uDBFF]$/, '') + '…' : title;
+  return submit({ type: 'newThread', title: label, source, quick: true });
 }
 get('chat-form').onsubmit = (e) => {
   e.preventDefault();

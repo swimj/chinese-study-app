@@ -155,7 +155,7 @@ fixtureTest('reload from Home resumes where scrolling saved the bookmark', async
   await page.reload();
   await expect(paragraph(page, 'clock')).toBeFocused();
   await expect(paragraph(page, 'clock')).toBeInViewport();
-  await expect(page.locator('.reader-home')).toHaveText('←Home');
+  await expect(page.locator('#rail-home')).toHaveAttribute('href', '#home');
 });
 
 fixtureTest('reload on an old Home link recovers progress after a save has failed', async ({ page, fixtureURL }) => {
@@ -181,7 +181,6 @@ for (const link of ['passage', 'margin note']) {
     const panel = page.getByRole('dialog', { name: 'Margin note' });
     const passage = link === 'passage';
     const target = passage ? '#read/library/riverside-kiosk%2Fopening' : '#read/annotation/' + encodeURIComponent(note.id);
-    const back = passage ? 'Library' : 'Home';
     const origin = fixtureURL + (passage ? '/#library' : '/');
     await page.goto(origin);
     await page.goto(fixtureURL + '/' + target);
@@ -191,7 +190,7 @@ for (const link of ['passage', 'margin note']) {
       if (!passage) await expect(panel).toContainText(note.anchor.quote);
       await expect(passage ? paragraph(page, 'opening') : panel).toBeFocused();
       await expect(page).toHaveURL(fixtureURL + '/' + target);
-      await expect(page.locator('.reader-home')).toHaveText('←' + back);
+      await expect(page.locator('.reader-library')).toHaveAttribute('href', '#library');
     }
     const saved = savedPosition(page, 'clock');
     const top = await scrollToParagraph(page, 'clock');
@@ -199,11 +198,11 @@ for (const link of ['passage', 'margin note']) {
     expect((await saved).ok()).toBe(true);
     await expect(passage ? paragraph(page, 'opening') : panel).toBeFocused();
     expect(await page.locator('.reader-scroll').evaluate(el => el.scrollTop)).toBe(top);
-    await expect(page.locator('.reader-home')).toHaveText('←' + back);
+    await expect(page.locator('.reader-library')).toHaveAttribute('href', '#library');
     await page.reload();
     await expect(paragraph(page, 'clock')).toBeFocused();
     await expect(panel).toBeHidden();
-    await expect(page.locator('.reader-home')).toHaveText('←' + back);
+    await expect(page.locator('.reader-library')).toHaveAttribute('href', '#library');
     await page.goBack();
     await expect(page).toHaveURL(origin);
   });

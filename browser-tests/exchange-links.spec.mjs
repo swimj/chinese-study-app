@@ -88,7 +88,7 @@ test('Chat links find a later turn in a closed quick chat and keep both drafts',
   const initial = await picker.inputValue();
   const draft = page.locator('#chat-draft');
   await draft.fill('Original thread draft');
-  await page.getByRole('link', { name: '← Home' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await page.locator('.history-entry[data-history-key="#chat/line/' + first + '"]').click();
   await page.getByRole('link', { name: 'Resume chat' }).click();
   await expect(page.locator('#chat-line-' + first)).toBeFocused();

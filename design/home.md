@@ -51,6 +51,10 @@ Reserving a third of the window for a running transcript left a blank
 space in Home and Read. On desktop, History now sits beside Stash.
 In other rooms **Ask** opens a resizable chat above the bar. The reader
 keeps the passage centred and makes space above the open window.
+**Home** stays at the left of the bottom bar, even deep in a reading.
+A bookmark belongs to that passage. A chat about it can come Home with
+the learner. This is the first example of the [room controls](../DESIGN.md#rooms)
+principle.
 
 A blank composer lost the care in the different ways to bring something
 in. Four equal rooms asked the learner to choose a tool before seeing what

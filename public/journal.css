@@ -28,11 +28,6 @@ html:root {
   & body[data-view="read"] :is(.page.article, .layout) {
     background: var(--paper);
   }
-  & :is(.room-home, .reader-home) {
-    color: var(--solid);
-    font-size: 1rem;
-  }
-  & .study-page > .room-home { padding-inline: 0; }
   & .study-page h1,
   & .study-page.library .library-index h1 {
     font: bold clamp(2rem, 4vw, 2.75rem)/1.15 var(--serif);
@@ -111,7 +106,6 @@ html:root {
   & .session-progress progress::-moz-progress-bar { border-radius: 0; }
 
   /* Reader and Library */
-  & .reader-return { border-radius: 0; }
   & .reader-sheet h1 { letter-spacing: normal; }
   & .reader-progress { background: #dedede; }
   & .reader-progress::-webkit-progress-bar { background: #dedede; }
@@ -231,22 +225,6 @@ html:root {
     background: var(--panel);
   }
   & #jump-to-tools { border-radius: 0; text-decoration: underline; }
-  & .room-toolbar button {
-    flex-direction: row;
-    gap: .28rem;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    border-radius: 0;
-    color: var(--solid);
-    font: .9rem/1.15 var(--serif);
-    text-decoration: underline;
-    text-align: start;
-  }
-  & .room-toolbar button[aria-expanded="true"] {
-    background: var(--tint);
-    font-weight: bold;
-  }
-  & .room-toolbar .icon { width: 1em; height: 1em; }
   & .tutor-seal { border-radius: 0; background: var(--ink); }
   & #tutor .thread { border-top: 0; }
   & .tutor-point {

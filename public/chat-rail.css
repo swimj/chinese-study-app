@@ -21,6 +21,19 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
   line-height: 1.15;
   pointer-events: none;
 }
+#rail-home {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .35rem;
+  height: calc(var(--rail-height) - .5rem);
+  margin: .25rem 0;
+  padding-inline: .35rem .8rem;
+  border-right: 1px solid #b5b3ab;
+  color: var(--solid);
+  pointer-events: auto;
+}
+#rail-home[aria-current] { color: var(--ink); text-decoration: none; }
 #chat-rail::before {
   content: "";
   position: absolute;
@@ -361,23 +374,6 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
 #layout.with-tutor #tutor .message { border-color: #c8c2d8; }
 #layout.with-tutor #tutor .message.out { background: #f2eff9; }
 #layout.with-tutor #tutor .composer button[type="submit"] { background: var(--tutor-ink); }
-body[data-view="read"] .reader-return {
-  position: relative;
-  inset: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  align-self: stretch;
-  justify-content: space-between;
-  gap: .15rem .6rem;
-  min-height: 0;
-  margin: 0;
-  padding: .2rem max(.6rem, env(safe-area-inset-right)) .3rem max(.6rem, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--line);
-}
-#room-actions:not(:empty) { display: flex; max-width: 100%; border-bottom: none; }
-#room-actions:empty { display: none; }
-#layout #room-actions .bookmark-status:not(:empty) { top: 100%; bottom: auto; }
 body[data-view="read"] #layout { padding-bottom: var(--rail-foot); }
 body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bottom: calc(4rem + var(--rail-foot)); }
 @media (min-width: 761px) {
@@ -398,8 +394,9 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   html:has(body:not([data-view="home"]) .with-tutor) {
     scroll-padding-bottom: calc(var(--rail-foot) + var(--question-size) + .75rem);
   }
-  body[data-view="read"] #layout.with-tutor {
-    padding-bottom: calc(var(--rail-foot) + var(--question-size));
+  body[data-view="read"] #layout.with-tutor { --open-question: var(--question-size); }
+  body[data-view="read"] #layout {
+    padding-bottom: max(var(--shelf-height, 0px), var(--rail-foot) + var(--open-question, 0px));
   }
   #home-focus #tutor :is(.quick-resize, .quick-reset),
   #home-focus #tutor-back::after,
@@ -458,7 +455,9 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   #tutor-questions { min-height: 2.25rem; }
   #tutor-preview span { -webkit-line-clamp: 2; }
   .quick-resize, .quick-reset { display: none; }
-  #chat-rail { gap: .25rem; padding-inline: .25rem; }
+  #rail-home { height: var(--rail-height); margin: 0; padding-inline: .6rem; }
+  #rail-home span { display: none; }
+  #chat-rail { container: bar / inline-size; gap: .25rem; padding-inline: .25rem; }
   #chat-rail .rail-button { gap: .22rem; padding-inline: .38rem; height: var(--rail-height); margin: 0; }
   #quick-shelf:not(:empty) { flex: 1 1 0; justify-content: flex-end; }
   #quick-overflow { position: static; }
@@ -488,7 +487,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   .quick-composer textarea { max-height: min(7lh, calc(var(--visible-height, 100dvh) * .25)); }
   .quick-composer button, .quick-composer textarea { min-height: 2.5rem; }
   body.room-covered { overflow: hidden; }
-  body.room-covered #room-actions { visibility: hidden; }
+  body.room-covered .reader-return { visibility: hidden; }
   body[data-view="home"] #layout .home { padding-bottom: calc(6rem + var(--rail-foot)); }
   #tutor-announcement.raised {
     position: fixed;
@@ -543,4 +542,25 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
     min-height: 44px;
   }
   .draft-image button { min-width: 44px; min-height: 44px; }
+}
+
+@media (max-width: 30em) {
+  #chat-rail #new-quick-chat { min-width: var(--rail-height); justify-content: center; }
+  #new-quick-chat:not(.resume) #new-quick-label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+}
+
+/* Leave the current conversation reachable with a draft, overflow and large text. */
+@container bar (width < 23rem) {
+  #chat-rail:has(.quick-tab) #tutor-toggle-label { display: none; }
+  #rail-home, #chat-rail #new-quick-chat, #chat-rail #tutor-toggle {
+    min-width: 44px;
+    justify-content: center;
+    padding-inline: .25rem;
+  }
+  #new-quick-chat.resume #new-quick-label { max-width: 3.5rem; white-space: normal; }
 }
