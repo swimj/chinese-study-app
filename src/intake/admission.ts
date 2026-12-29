@@ -1,5 +1,6 @@
 // Whether a scrapbook word earns practice is derived from the append-only record.
 import type { Store } from '../storage/unit.ts';
+import type { MessageAuthor } from '../tutor/message-selection.ts';
 import type { LookupEncounter } from '../reading/lookup-encounters.ts';
 import type { Notice } from '../tutor/situations/notice.ts';
 import { meta, targets as recordTargets, type JudgmentRecord, type NewEvent, type RecordedEvent, type Target } from '../storage/record.ts';
@@ -29,6 +30,7 @@ type EncounterEvidence = {
   otherIntake: boolean;
   otherIntakeContext?: string;
   selectedInReading: boolean;
+  selectedInMessage?: { quote: string; sentence: string; author: MessageAuthor };
   selectedInPractice?: { quote: string; cardSentence: string };
   /** A matching learner turn, shown so the judge can distinguish usage from quotation. */
   learnerChat?: string;
@@ -151,12 +153,19 @@ export function withEncounterEvidence(
       // to avoid counting a lookup and a save from the same line as two encounters.
       const practice = others.findLast(e => e.surface === 'practice' && selected(e) &&
         typeof e.context.sentence === 'string' && !samePassage(e.context.sentence));
+      const message = others.findLast(e => (e.surface === 'chat' || e.surface === 'tutor') && selected(e) &&
+        typeof e.context.sentence === 'string' && !samePassage(e.context.sentence));
       const chat = others.findLast(e => e.kind === 'chat' && e.text.includes(form) && e.text !== form
         && !(typeof e.context.respondingTo === 'string' && e.context.respondingTo.includes(form))
         && !samePassage(e.text));
       const encounters: EncounterEvidence = { otherIntake: !!other, selectedInReading };
       if (practice && typeof practice.context.sentence === 'string')
         encounters.selectedInPractice = { quote: practice.text, cardSentence: practice.context.sentence };
+      if (message) {
+        const { sentence, author } = message.context;
+        if (typeof sentence === 'string' && (author === 'learner' || author === 'tutor' || author === 'partner'))
+          encounters.selectedInMessage = { quote: message.text, sentence, author };
+      }
       if (typeof priorContext === 'string' && priorContext) encounters.otherIntakeContext = priorContext.slice(0, 300);
       const reading = lookups.filter(entry => entry.form === form);
       if (reading.length) encounters.lookups = reading;

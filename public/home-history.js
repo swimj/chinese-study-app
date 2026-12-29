@@ -22,10 +22,17 @@ export function createHomeHistory({ get, node, link }) {
   let visible;
   let sources;
 
-  function row({ label, text, href, more }) {
+  // Several saved words and the original exchange can link to one message.
+  function entryKey({ saveId, href }) { return saveId || href; }
+
+  function row(entry) {
+    const { label, text, href, more, from, sentence, note } = entry;
     const a = link('', href);
+    a.dataset.historyKey = entryKey(entry);
     const words = node('span');
     words.append(node('span', text, 'entry-text'));
+    if (sentence) words.append(node('small', from + ' · ' + sentence, 'saved-sentence'));
+    if (note) words.append(node('span', note, 'saved-note'));
     if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     a.append(node('span', label, 'entry-label'), words);
     return a;
@@ -33,10 +40,10 @@ export function createHomeHistory({ get, node, link }) {
 
   function showEntries() {
     const now = new Date();
-    const focused = list.contains(document.activeElement) && document.activeElement.hash;
+    const focused = list.contains(document.activeElement) && document.activeElement.dataset.historyKey;
     // A new row can push the last visible link just beyond the old limit.
-    const keep = focused || origin?.hash;
-    if (keep) limit = Math.max(limit, entries.findIndex(entry => entry.href === keep) + 1);
+    const keep = focused || origin?.key;
+    if (keep) limit = Math.max(limit, entries.findIndex(entry => entryKey(entry) === keep) + 1);
     earlier.hidden = entries.length <= limit;
     const page = entries.slice(0, limit);
     const snapshot = JSON.stringify([now.toDateString(), page]);
@@ -60,20 +67,20 @@ export function createHomeHistory({ get, node, link }) {
     if (focused) findLink(focused)?.focus({ preventScroll: true });
   }
 
-  function findLink(hash) {
-    return [...list.querySelectorAll('a')].find(a => a.hash === hash);
+  function findLink(key) {
+    return [...list.querySelectorAll('a')].find(a => a.dataset.historyKey === key);
   }
 
   earlier.onclick = () => {
     const firstNew = entries[limit];
     limit += batch;
     showEntries();
-    findLink(firstNew.href).focus();
+    findLink(entryKey(firstNew)).focus();
   };
   list.addEventListener('click', event => {
     const a = event.target.closest('a');
     if (a && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
-      origin = { hash: a.hash, top: window.scrollY };
+      origin = { key: a.dataset.historyKey, top: window.scrollY };
   });
 
   function render(rows, state) {
@@ -95,10 +102,10 @@ export function createHomeHistory({ get, node, link }) {
 
   function restore() {
     if (!origin) return false;
-    const { hash, top } = origin;
+    const { key, top } = origin;
     origin = undefined;
     window.scrollTo(0, top);
-    findLink(hash)?.focus({ preventScroll: true });
+    findLink(key)?.focus({ preventScroll: true });
     return true;
   }
   return { render, restore };

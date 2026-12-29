@@ -260,7 +260,10 @@ for (const [label, source] of [
       answer: { span: '报刊亭', gloss: 'the little newsstand', pinyin: 'bàokāntíng', chunks: [] } };
   } });
   const flow = readerWorkflow(ledger, service, () => assert.fail('unexpected reading document request'),
-    startReaderGrowth(ledger, catalog, activity), activity);
+    startReaderGrowth(ledger, catalog, activity), activity, undefined, location => {
+      assert.deepEqual(location, source);
+      return input.text;
+    });
   const actionsBefore = events(activity.db);
   const attemptsBefore = journal.get().attempts;
   const run = (payload: unknown) => {

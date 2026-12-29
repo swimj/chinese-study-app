@@ -31,7 +31,7 @@ export const recallResults = {
   tutor: history, chat: turn,
   annotations: { ...turn, quote: 'annotated words' },
   saved: { kind: 'type of save', title: 'saved subject', detail: 'saved content', source: 'original context',
-    reference, savedAt: 'when saved' },
+    author: 'message author', reference, savedAt: 'when saved' },
 };
 
 const recall = { prompt: 'visible task, one expression for recall', hint: 'cloze meaning', translation: 'translation disclosure',
@@ -125,6 +125,7 @@ export const modelCalls = {
       explicit: 'save intent', explanation: 'sense taught', forms: {
         form: 'candidate', pinyin: 'reading', gloss: 'meaning', example: 'usage',
         encounters: { otherIntake: 'repeat interest', otherIntakeContext: 'distinguish occasions',
+          selectedInMessage: { quote: 'active selection', sentence: 'conversation context', author: 'message author' },
           selectedInReading: 'active selection', selectedInPractice: { quote: 'active selection', cardSentence: 'practice context' },
           learnerChat: 'independent use', productionNeed: 'observed reach',
           lookups: { ...lookups, form: 'queried form', source: lookupSource } },
@@ -247,6 +248,7 @@ export const modelCalls = {
         material: { source: 'writing topic', reading: 'passage available' },
         lessOfTheseTopics: { description: 'topic preference', at: 'preference age' },
         observation: { seq: 'join evidence', line: 'observed difficulty' },
+        messageSaves: { at: 'save recency', sentence: 'conversation context', author: 'message author', note: 'learner note' },
         practiceSaves: { at: 'save recency', sentence: 'practice context', note: 'learner note' },
         readingSaves: { at: 'save recency', source: { documentId: 'match lookup', title: 'reading', sentence: 'saved usage' } },
         lookups: { ...lookups, source: lookupSource }, lookupCardEvents: 'related attempts',

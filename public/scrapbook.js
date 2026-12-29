@@ -111,6 +111,16 @@ export function buildScrapbook(state) {
   ].join('\n');
   const existing = [...clusters.values()];
   for (const item of state.saved || []) {
+    if (item.message) {
+      const { source, author, sentence } = item.message;
+      const chat = source.kind === 'chat';
+      const home = chat && threadCluster(source.threadId);
+      const speaker = { learner: 'You', partner: 'Partner', tutor: 'Tutor' }[author];
+      (home || loose()).scraps.push({ kind: 'saved', id: item.id, title: item.title,
+        from: chat ? speaker + ' in Talk' : author === 'learner' ? 'You in Tutor' : 'Tutor reply', context: sentence, text: item.detail,
+        href: (chat ? '#chat/line/' : '#home/exchange/') + encodeURIComponent(source.messageId) });
+      continue;
+    }
     if (item.practice) {
       const { cardId, visitId, sentence } = item.practice;
       const attempt = state.attempts.find(a => a.card.id === cardId && (a.practiceVisitId ?? a.id) === visitId);
@@ -266,9 +276,9 @@ export function practiceOffer(view) {
 export function homeEntries(state, clusters) {
   const entries = [];
   const saved = new Map(state.saved.map(item => [item.id, item]));
-  function add(at, label, text, href, more = 0) {
+  function add(at, label, text, href, more = 0, details) {
     const time = Date.parse(at);
-    if (Number.isFinite(time)) entries.push({ time, label, text, href, more });
+    if (Number.isFinite(time)) entries.push({ time, label, text, href, more, ...details });
   }
   for (const group of clusters) {
     if (group.kind === 'read') {
@@ -277,7 +287,9 @@ export function homeEntries(state, clusters) {
     for (const piece of group.scraps) {
       if (pieceKinds[piece.kind] !== 'saved') continue;
       const item = saved.get(piece.id);
-      add(item.savedAt, 'Saved', item.title, savedPieceHref(item.id));
+      if (item.message) {
+        add(item.savedAt, 'Saved', item.title, piece.href, 0, { saveId: item.id, from: piece.from, sentence: piece.context, note: piece.text });
+      } else add(item.savedAt, 'Saved', item.title, savedPieceHref(item.id));
     }
   }
   for (const exchange of state.historyExchanges ?? []) {
@@ -464,10 +476,11 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
       head.append(term);
       if (scrap.pinyin) head.append(node('span', scrap.pinyin, 'pinyin'));
       el.append(head);
-      if (scrap.practice) {
+      if (scrap.practice || scrap.from) {
         el.append(node('p', scrap.context, 'example'));
         if (scrap.text) el.append(node('p', scrap.text, 'gloss'));
-        el.append(node('small', scrap.href ? 'Practice answer ↗' : 'From practice', 'sub'));
+        const label = scrap.from ? scrap.from + ' ↗' : scrap.href ? 'Practice answer ↗' : 'From practice';
+        el.append(node('small', label, 'sub'));
         return el;
       }
       const photo = attachmentUrl(scrap.attachmentId);

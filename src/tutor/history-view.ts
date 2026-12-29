@@ -44,6 +44,6 @@ export function tutorTurnView(turn: TurnContext['tutorHistory'][number]) {
   };
 }
 
-export function savedView({ kind, title, detail, source, reference, savedAt }: TurnContext['saved'][number]) {
-  return { kind, title, detail, source: sourceView(source), reference: referenceView(reference), savedAt };
+export function savedView({ kind, title, detail, source, reference, savedAt, message }: TurnContext['saved'][number]) {
+  return { kind, title, detail, source: sourceView(source), ...(message && { author: message.author }), reference: referenceView(reference), savedAt };
 }

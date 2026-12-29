@@ -174,6 +174,7 @@ const tutorTurn = {
 
 test('recall searches and returns only the documented evidence from each collection', async t => {
   const saved = { kind: 'Word', title: '分心', detail: 'get distracted', source: 'Library', savedAt: '2026-01-01', reference };
+  const selection = { kind: 'Message', title: '分心', detail: 'On the phone', source: '我老是分心。' };
   const annotation = { ...chat, quote: '河边' };
   const previous = { ...chat, source: 'Film night', text: '散场了。' };
   const earlierTurn = { ...previous, id: 'old-chat' };
@@ -185,7 +186,9 @@ test('recall searches and returns only the documented evidence from each collect
     trigger: 'ask', message: 'When?', surface: 'home', source: '', omitRecentTutorTurns: true,
     tutorHistory: [{ ...tutorTurn, source: oldSource }], chatHistory: [chatTurn],
     otherChatHistory: [...older, earlierTurn],
-    saved: [{ ...saved, id: 'piece', reference: tutorTurn.reference, attachmentId: 'image', focus: tutorTurn.focus }],
+    saved: [{ ...saved, id: 'piece', reference: tutorTurn.reference, attachmentId: 'image', focus: tutorTurn.focus },
+      { ...selection, id: 'message-piece', message: { source: { kind: 'tutor', messageId: 'private' }, start: 3, end: 5,
+        author: 'tutor', sentence: selection.source } }],
     annotations: [annotation],
   };
   const stopped = new Error('captured');
@@ -196,12 +199,12 @@ test('recall searches and returns only the documented evidence from each collect
       const result = await tool.invoke(new RunContext(options.context), JSON.stringify({ from, query }));
       const rows = JSON.parse(JSON.stringify(result));
       assert.deepEqual(rows, expected);
-      if (rows.length) check('recall ' + from, listed(rows[0]), listed(recallResults[from]));
+      if (rows.length) check('recall ' + from, rows.flatMap((row: FieldTree) => listed(row)), listed(recallResults[from]));
     };
     const source = JSON.stringify({ overview: 'Birds', takeaways: [{ quote: '等', text: 'wait' }], selected: '等' });
     await recall('tutor', '等', [{ ...tutor, source }]);
     await recall('tutor', 'pending', []);
-    await recall('saved', '分心', [saved]);
+    await recall('saved', '分心', [saved, { ...selection, author: 'tutor' }]);
     await recall('annotations', '河边', [annotation]);
     await recall('chat', 'Earlier', older.slice(-8));
     await recall('chat', '散场', [previous]);

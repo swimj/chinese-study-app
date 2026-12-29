@@ -34,6 +34,23 @@ async function journal(t, { onReading, ...options }) {
   return { window, state, query, lookups, flags, gloss, control, key };
 }
 
+test('a new source offers the standard actions without a screen allowlist', async t => {
+  const { window, query } = await journal(t, { page: 'home', initial: {} });
+  const block = document.createElement('span');
+  block.textContent = '明天去学校。';
+  Object.assign(block.dataset, { annotationSurface: 'future', annotationOwner: 'test', annotationBlock: 'first' });
+  document.body.append(block);
+  const range = document.createRange();
+  range.setStart(block.firstChild, 2);
+  range.setEnd(block.firstChild, 5);
+  window.getSelection().addRange(range);
+  document.dispatchEvent(new window.Event('selectionchange'));
+  const actions = query('.an-quick-actions');
+  assert.equal(actions.closest('[hidden]'), null);
+  assert.deepEqual([...actions.querySelectorAll('button:not([hidden])')].map(button => button.textContent),
+    ['Save', 'Save with note', 'Ask', 'Look up']);
+});
+
 test('a tutor lookup survives replacing its message controls and keeps the text offsets through retry and context', async t => {
   const text = 'Try 𠀀银行。';
   const initial = {
@@ -52,9 +69,11 @@ test('a tutor lookup survives replacing its message controls and keeps the text 
   query('#tutor-toggle').click();
   const words = () => query('#tutor-history [data-annotation-block="tutor-reply"]');
   const row = words().parentElement;
+  assert.equal(words().textContent, text);
+  assert.equal(query('#tutor-history .out .message-text').textContent, '怎么说？');
   assert.equal(row.querySelector('.source-link').textContent, '读物 ↗借钱');
   assert.equal(row.querySelector('.word-choices').textContent, '行业Reply');
-  assert.equal(query('#tutor-history').querySelectorAll('.an-shortcut').length, 1);
+  assert.equal(query('#tutor-history').querySelectorAll('.an-shortcut').length, 2);
   const shortcut = row.querySelector('.an-shortcut');
   assert.equal(shortcut.textContent, 'Look up 𠀀');
   shortcut.focus();
@@ -130,7 +149,10 @@ test('Talk clears an in-flight lookup on thread change even when the new thread 
   window.getSelection().addRange(range);
   document.dispatchEvent(new window.Event('selectionchange'));
   assert.ok(control('Look up'));
-  control('Quote').click();
+  assert.ok(control('Save'));
+  assert.ok(control('Save with note'));
+  assert.equal(control('Quote'), undefined);
+  control('Ask').click();
   assert.equal(query('#annotation-panel').hidden, false);
   assert.equal(query('#annotation-panel blockquote').textContent, '学校');
   assert.equal(lookups.length, 1);
@@ -280,4 +302,49 @@ test('retrying a lost practice note receipt clears only the committed draft and 
   control('Add note').click();
   assert.equal(query('.an-text').textContent, 'On the way');
   assert.equal(note.value, '');
+});
+
+test('a lost message save can be retried beside the note without disturbing the chat draft', async t => {
+  const text = '车站在哪里？';
+  const source = { kind: 'chat', threadId: 'first', messageId: 'line' };
+  const writes = [];
+  const { window, query, lookups, control, state } = await journal(t, {
+    page: 'chat',
+    initial: { chat: [{ id: 'line', role: 'user', text }], revision: 1,
+      historyExchanges: [{ id: 'line', threadId: 'first', at: '2026-01-01T00:00:00Z', text }] },
+    onAction(action, state) {
+      writes.push(action);
+      if (writes.length > 1) return;
+      state.saved.push({ id: action.id, kind: 'Message', title: '车站', source: text,
+        savedAt: '2026-01-01T00:01:00Z', detail: action.note,
+        message: { source, start: 0, end: 2, author: 'learner', sentence: text } });
+      state.revision++;
+      throw new Error('Reply lost');
+    },
+  });
+  const draft = query('#chat-draft');
+  draft.value = '在路上';
+  draft.dispatchEvent(new window.Event('input'));
+  const lookup = query('#chat-history .an-shortcut');
+  lookup.click();
+  control('Save with note').click();
+  lookups[0].answer({ id: 'result', start: 0, end: 2, route: 'quick', answer: { gloss: 'station' } });
+  await until(() => !query('.an-panel').hidden, 'note');
+  const note = query('.an-input');
+  note.value = 'How to ask for directions';
+  note.dispatchEvent(new window.Event('input'));
+  query('.an-save').click();
+  await until(() => query('.an-progress-text').textContent.includes('Reply lost'), 'inline retry');
+  assert.equal(query('.an-retry').hidden, false);
+  query('.an-retry').click();
+  await until(() => query('.an-panel').hidden, 'save recovered');
+  assert.deepEqual(writes[0].selection, { source, start: 0, end: 2, quote: '车站' });
+  assert.equal(writes[0].type, 'captureMessage');
+  assert.deepEqual(writes, [writes[0], writes[0]]);
+  assert.equal(state.saved.length, 1);
+  assert.equal(draft.value, '在路上');
+  const rows = [...document.querySelectorAll('#history-entries a[href="#chat/line/line"]')];
+  assert.equal(rows.length, 2);
+  assert.notEqual(rows[0].dataset.historyKey, rows[1].dataset.historyKey);
+  assert.match(rows[0].textContent, /You in Talk · 车站在哪里？How to ask for directions/);
 });

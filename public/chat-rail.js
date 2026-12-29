@@ -3,7 +3,7 @@ import { chatMessage, editPastes, restoreChatDraft } from './chat-drafts.js';
 import { thumbnail } from './chat-images.js';
 import { withIcon } from './icons.js';
 
-export function createChatRail({ get, node, ui, images, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
+export function createChatRail({ get, node, ui, images, annotations, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
   const shelf = get('quick-shelf');
   const newChat = get('new-quick-chat');
   const overflow = get('quick-overflow');
@@ -130,9 +130,11 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
   wide.addEventListener('change', fitWindows);
   fitWindows();
 
-  function line(role, text, attachmentId) {
+  function line(role, text, attachmentId, threadId, messageId) {
     const el = node('p', undefined, 'quick-line ' + (role === 'user' ? 'from-you' : 'from-partner'));
-    el.append(node('strong', role === 'user' ? 'You' : 'Partner'), ' ', node('span', text));
+    const words = node('span', text);
+    if (messageId && text) annotations.message(words, messageId, threadId);
+    el.append(node('strong', role === 'user' ? 'You' : 'Partner'), ' ', words);
     const image = role === 'user' && thumbnail(attachmentId);
     if (image) el.append(image);
     return el;
@@ -140,7 +142,9 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
   function follows(slot) {
     return slot.log.scrollHeight - slot.log.scrollTop - slot.log.clientHeight < 40;
   }
-  function scrollToReply(slot) { slot.log.scrollTop = slot.log.scrollHeight; }
+  function scrollToReply(slot) {
+    if (!annotations.activeIn(slot.log)) slot.log.scrollTop = slot.log.scrollHeight;
+  }
   function title(slot, name) {
     if (name === 'New chat' && !(slot.history?.lastTurnId || recent.get(slot.id)?.lastTurnId)) name = 'Untitled chat';
     slot.tabLabel.textContent = slot.tab.title = name;
@@ -168,7 +172,14 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
     if (slot.history && detail.revision < slot.history.revision) return;
     const follow = !slot.history || follows(slot);
     if (!slot.history || slot.history.lastTurnId !== detail.lastTurnId) {
-      slot.turns.replaceChildren(...detail.turns.map(turn => line(turn.role, turn.text, turn.attachmentId)));
+      // Keep the selected nodes, native selection and keyboard opener intact
+      // when a new turn lands. Committed turns are immutable.
+      const previous = slot.history?.turns ?? [];
+      if (!slot.history || !previous.every((turn, i) => turn.id === detail.turns[i]?.id)) slot.turns.replaceChildren();
+      for (const turn of detail.turns.slice(slot.turns.childElementCount)) {
+        slot.turns.append(line(turn.role, turn.text, turn.attachmentId, slot.id, turn.id));
+      }
+      annotations.render();
     }
     slot.history = detail;
     title(slot, detail.title);

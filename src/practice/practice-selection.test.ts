@@ -109,7 +109,7 @@ test('Save and Ask verify the exact visible text, visit and safe part without ex
     if (ctx.trigger !== 'ask') return demo.tutor(ctx);
     subjects.push(ctx.source);
     assert.doesNotMatch(JSON.stringify([situations.ask.buildInput(ctx), ctx.lookupPractice!()]), /下雨了|下雨啦/);
-    return { reply: 'A station.', action: null };
+    return { reply: '车站 means a station.', action: null };
   } });
   const hidden = '他说下雨啦！';
   seedQueued(db, [{ ...recall, title: recall.answer,
@@ -134,6 +134,10 @@ test('Save and Ask verify the exact visible text, visit and safe part without ex
   assert.deepEqual(subjects, ['Selected on a practice card: 车站\n𠮷在车站等车，车站外____。']);
   assert.equal(asked.tutor[0].source, subjects[0]);
   assert.equal(asked.attempts.length, 0);
+  // Ask can also come from a conversation beside the unanswered card.
+  await j.act({ id: randomUUID(), type: 'tutor', message: 'Which kind?', surface: 'tutor', source: '',
+    messageSelection: { source: { kind: 'tutor', messageId: asked.tutor[1].id! }, start: 0, end: 2, quote: '车站' } });
+  assert.equal(subjects[1], 'Selected text: 车站\nTutor: 车站 means a station.');
   await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: place.cardId });
   await assert.rejects(j.act(capture(place)), JournalConflict);
   assert.deepEqual(j.get().saved, saved.saved);

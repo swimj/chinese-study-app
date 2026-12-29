@@ -372,3 +372,43 @@ test('a parked quick chat wakes for one notice and keeps the source across refle
   assert.equal(app.calls('points').length, 1);
   assert.equal(app.calls('notice').length, 0);
 });
+
+test('message selections belong to one journal and survive a worker restart and receipt replay', async t => {
+  const a = await hostedJournal(t, { chat: '你好。约在车站。', tutor: { reply: '我在车站。', action: null } });
+  const b = await a.account('B');
+  const threadId = randomUUID();
+  await a.act({ type: 'newThread', id: threadId, quick: true, title: 'Trip' });
+  await a.act({ type: 'chat', threadId, message: '哪里？', source: 'Trip', target: 'thread', expectedLastTurnId: null });
+  const { turns } = await a.json('/api/threads/' + threadId);
+  const { tutor } = await a.act(ask('Where is this?'));
+  const saves = [turns[1], tutor.at(-1)].map(({ id, text }, index) => {
+    const source = index ? { kind: 'tutor', messageId: id } : { kind: 'chat', threadId, messageId: id };
+    const start = text.indexOf('车站');
+    return { type: 'captureMessage', id: randomUUID(), selection: { source, start, end: start + 2, quote: '车站' }, note: 'Station' };
+  });
+  for (const save of saves) {
+    const { source, start, end, quote } = save.selection;
+    await b.act(save, 409);
+    await b.json('/api/reader-lookup', { source, kind: 'selection', start, end, text: quote.padStart(end) }, 409);
+    await a.json('/api/reader-lookup', { source, kind: 'selection', start, end, text: quote.padStart(end) }, 409);
+    await a.act({ ...save, id: randomUUID(), selection: { ...save.selection, quote: '车票' } }, 409);
+    await a.act(save);
+  }
+  await a.restart('worker');
+  for (const save of saves) await a.act(save);
+  const state = await a.state();
+  assert.deepEqual(state.saved.map(p => [p.title, p.detail, p.message.sentence, p.message.author]),
+    [['车站', 'Station', '约在车站。', 'partner'], ['车站', 'Station', '我在车站。', 'tutor']]);
+  assert.notEqual(state.activeThreadId, threadId);
+  assert.deepEqual(state.attempts, []);
+  assert.deepEqual((await b.state()).saved, []);
+  const { source, start, end, quote } = saves[0].selection;
+  const anchor = { surface: 'chat', ownerId: threadId, startId: source.messageId, endId: source.messageId,
+    startOffset: start, endOffset: end, quote };
+  const question = { type: 'annotationPost', anchor, message: 'Where?', askTutor: true };
+  await b.act(question, 409);
+  const result = await a.act(question);
+  assert.match(a.calls('tutor').at(-1).input.source, /Conversation partner: 你好。约在车站。\nSelected text: 车站/);
+  assert.equal(result.annotationThreads.at(-1).messages.at(-1).text, '我在车站。');
+  assert.deepEqual((await a.json('/api/threads/' + threadId)).turns, turns);
+});
