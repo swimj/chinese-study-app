@@ -105,3 +105,58 @@ test('point and ask about the situation in the whole picture', async ({ page }) 
   expect(sent.action).toMatchObject({ captureKind: 'photo', captureIntent: 'sense', focus: expect.any(Object) });
   expect(sent.result.kind).toBe('tutor');
 });
+
+test.describe('correcting a bare word', () => {
+  test.use({ fixtureDeck: 'word-senses' });
+
+  test.beforeEach(async ({ page }) => {
+    await page.locator('#stash-word').click();
+    await page.locator('#word-text').fill('行');
+    await submit(page, page.locator('#capture-submit'));
+    await expect(page.locator('#tutor-preview')).toContainText('xíng');
+    await expect(page.locator('#tutor-announcement').getByRole('button', { name: /Switch to háng · trade/ })).toBeVisible();
+  });
+
+  test('one choice updates the reply and the word in History', { tag: '@chrome-phone' }, async ({ page, isMobile }, info) => {
+    const preview = page.locator('#tutor-preview');
+    const choice = page.getByRole('button', { name: /Switch to háng · trade/ });
+    if (!isMobile) {
+      await page.setViewportSize({ width: 980, height: 850 });
+      await page.addStyleTag({ content: 'html { font-size: 125% }' });
+    }
+    await page.screenshot({ path: info.outputPath('choice.png'), scale: 'css' });
+    if (isMobile) {
+      await preview.tap();
+      await expect(page.locator('#tutor-history')).toContainText('xíng');
+      await choice.tap();
+      await expect(page.locator('#tutor-history')).toContainText('háng');
+      await page.locator('#tutor-back').tap();
+    } else {
+      await page.locator('#word-text').fill('下次');
+      await preview.press('Tab');
+      await expect(choice).toBeFocused();
+      await choice.press('Enter');
+      await expect(preview).toContainText('háng');
+      await expect(preview).toBeFocused();
+      await expect(page.locator('#word-text')).toHaveValue('下次');
+    }
+    await expect(choice).toHaveCount(0);
+    await page.getByRole('button', { name: /Saved.*行/ }).click();
+    const words = page.locator('.history-words li');
+    await expect(words).toHaveCount(1);
+    await expect(words).toContainText('háng · trade');
+    await expect(words).not.toContainText('xíng');
+    await page.screenshot({ path: info.outputPath('corrected.png'), scale: 'css' });
+  });
+
+  test('History keeps the switch available after the preview is gone', async ({ page }) => {
+    await page.reload();
+    await page.getByRole('button', { name: /Saved.*行/ }).click();
+    const row = page.locator('.history-words li');
+    await expect(row).toContainText('xíng');
+    await row.getByRole('button', { name: /Switch to háng/ }).press('Enter');
+    await expect(row).toContainText('háng · trade');
+    await expect(row).toBeFocused();
+    await expect(row.getByRole('button')).toHaveCount(0);
+  });
+});

@@ -44,7 +44,7 @@ export function routeExternalMoment(
   ].join('\n');
   const words = decision.words.map(form => {
     const intakeId = randomUUID();
-    addWord(state.wordIntakes, state.saved, { type: 'addWord', id: intakeId, text: form, context }, intent, event.id);
+    addWord(state.wordIntakes, state.saved, { type: 'addWord', id: intakeId, text: form, context }, intent, { externalNoteId: event.id });
     appendEvent(db, { id: intakeId, at, kind: 'addWord', surface: 'externalTutor', ref: event.id,
       text: form, context: { context, sent: moment.learnerQuote, intent } });
     return { form, intakeId };

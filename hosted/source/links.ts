@@ -28,6 +28,12 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
     if (!present) broken[category] = (broken[category] ?? 0) + 1;
   }
   const saved = new Set(s.saved.map(item => item.id));
+  for (const catalog of [files.catalog, files.previousCatalog]) {
+    for (const receipt of catalog?.receipts ?? []) {
+      if (receipt.decisionId.startsWith('stash:'))
+        link('stashReceipt', s.saved.some(item => 'stash:' + item.id === receipt.decisionId && item.dictionary));
+    }
+  }
   const notes = new Map(s.annotationThreads.map(thread => [thread.id, thread.anchor]));
   const threads = new Map(s.threads.map(thread => [thread.id, thread]));
   const documents = new Map(documentsFor(s.reading).map(doc => [doc.id, doc.paragraphs]));

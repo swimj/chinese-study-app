@@ -81,9 +81,13 @@ export function readSidecars(files: Files, release: LanguageRelease) {
     const unresolved = [];
     for (const receipt of file.receipts) {
       const row = lookups.get(receipt.decisionId);
-      requireSource(row && (!receipt.flagged || row.feedback) &&
-        (!receipt.previousDecisionId || receipt.previousDecisionId === row.previousDecisionId),
-      'Missing lookup decision or feedback for catalog receipt');
+      if (receipt.decisionId.startsWith('stash:')) {
+        requireSource(!receipt.flagged && !receipt.previousDecisionId, 'Invalid Stash catalog receipt');
+      } else {
+        requireSource(row && (!receipt.flagged || row.feedback) &&
+          (!receipt.previousDecisionId || receipt.previousDecisionId === row.previousDecisionId),
+        'Missing lookup decision or feedback for catalog receipt');
+      }
       requireSource((receipt.outcome === 'occurrence') === (receipt.senseId === null), 'Inconsistent catalog receipt');
       if (receipt.senseId) {
         const sense = resolveSense(receipt.senseId, receipt.release);

@@ -79,10 +79,13 @@ import { preparationSteps, promptVersions, validateTurn, type Reflection as Tuto
 
 import {
   addWord, addWordAction, clarifyWordAction, retryWordAction, resumeWord, reusableWord, finishWord, wordRequest,
-  describeSaved, intakeReply, isExplicitSave, needsChoice,
-  OfflineWordUnavailable, type WordIntake, type WordContent, type WordDecision,
+  describeSaved, intakeReply, isExplicitSave, needsChoice, reuseWord, refreshSavedWords, switchWordSense, switchWordSenseAction,
+  OfflineWordUnavailable, type WordIntake, type SavedWordItem, type WordDecision,
 } from './intake/word-intake.ts';
-import { activeWithdrawals, admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './intake/admission.ts';
+import { activeWithdrawals, admitted, admittedWords, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './intake/admission.ts';
+import { openReaderCatalog, type ReaderCatalogStore } from './reading/reader-catalog.ts';
+import { stashDecision } from './reading/reader-growth.ts';
+import type { startReaderGrowth } from './reading/reader-growth-queue.ts';
 import { historyWords, type HistoryLookup } from './reading/history-words.ts';
 import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './reading/lookup-encounters.ts';
 import {
@@ -130,7 +133,7 @@ type Board = {
 const emptyBoard = (): Board => ({ archivedGroups: [], deletedGroups: [], deletedPieces: [] });
 
 export const actionSchema = z.discriminatedUnion('type', [
-  addWordAction, clarifyWordAction, retryWordAction,
+  addWordAction, clarifyWordAction, retryWordAction, switchWordSenseAction,
   z.object({ id, type: z.literal('externalLearningMoment'), ...learningMomentFields }),
   z.object({ id, type: z.literal('retryExternalTriage'), noteId: id }),
   z.object({
@@ -383,6 +386,7 @@ export type QueuedCard = Omit<Card, 'kind'> & {
   sourceAnswerId?: string;
   refreshSource?: Ranked['refresh'];
   savedWordId?: string;
+  savedSenseId?: string;
   readingSense?: ReadingSense;
   title?: string; introduction?: string; teaching?: Beat[]; rationale?: string;
   targets?: string[]; purpose?: Purpose; stage?: Stage;
@@ -421,6 +425,8 @@ export type TutorDelivery = {
   action: TutorAction;
 };
 type Outbox = PracticeInputs & {
+  sensesFor: ReturnType<ReaderCatalogStore['snapshot']>['sensesFor'];
+  switchedForm?: string;
   resolveSelection: (selection: PracticeSelection) => { place: PracticePlace; card: QueuedCard; attemptId?: string };
   tutorDelivery?: TutorDelivery;
   practiceRequest?: PracticeRequest;
@@ -435,11 +441,10 @@ type Outbox = PracticeInputs & {
   currentPracticeInputs: () => PracticeInputs;
   judge: (eventId: string, input: AdmissionInput) => Promise<JudgmentRecord>;
 };
-type Item = {
+type Item = SavedWordItem & {
   practice?: PracticePlace;
   message?: MessagePlace;
-  triage?: NoteTriage; savedAt?: string; word?: WordContent; id: string; kind: string;
-  title: string; detail: string; source: string; reference?: Reference;
+  triage?: NoteTriage; reference?: Reference;
   attachmentId?: string; focus?: CaptureFocus;
 };
 /** landed: whether an open answer landed as an apt reply, judged by the feedback; not shown as a grade. */
@@ -901,7 +906,7 @@ function exerciseCard(a: ExerciseAction | null, encounter: string): QueuedCard |
   return { ...a.exercise, id: randomUUID(), title: a.title, rationale: a.detail, ...fromEncounter(encounter) };
 }
 /** What a card on a target needs to know about it. */
-type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
+type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin' | 'senseId'>;
 /** key is the session identity. Only encounter can become card text. */
 type PracticeSource = {
   replacement?: { followUpTo: string; sourceAnswerId?: string; retryOf?: string };
@@ -1198,7 +1203,7 @@ function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
   return pendingWork(p.cards).filter(hasExpression)
     .filter(w => !w.reservation && w.opener.kind === 'lesson' && (wrapping ? open.some(o => o.opener === w.opener) : sparse || w.ready))
     .map(({ opener, form }) => {
-      const target = { form, gloss: opener.explanation || null, pinyin: opener.readingSense?.pinyin ?? null };
+      const target = { form, gloss: opener.explanation || null, pinyin: opener.readingSense?.pinyin ?? null, senseId: opener.savedSenseId };
       return { readingSense: opener.readingSense, key: describeTarget(target),
         encounter: opener.sourceIsEncounter ? opener.source : undefined,
         purpose: 'settle', stage: 'first', target, taughtWith: taughtSentences(opener.teaching ?? []) };
@@ -1308,7 +1313,9 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const mode = s.practice.mode;
   const sense = pick.readingSense;
   const target = pick.target;
-  const savedWord = target && !sense ? s.saved.find(item => item.kind === 'Word' && item.title === target.form) : undefined;
+  const savedWord = target && !sense ? s.saved.find(item => item.kind === 'Word' &&
+    item.title === target.form && (target.senseId ? item.dictionary?.senseId === target.senseId :
+      !item.dictionary || item.word?.meaning === target.gloss && item.word?.pinyin === target.pinyin)) : undefined;
   const wordNoteId = savedWord && !savedWord.reference ? sourceIntake(s, savedWord)?.externalNoteId : undefined;
   const previousPrompts = [...recentPracticePrompts(s), ...[...inputs.exerciseSkips().prompts].slice(-24)];
   if (pick.comparisonRecall) {
@@ -1362,7 +1369,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       id: randomUUID(), writing, kind: 'lesson', title: target.form, prompt: target.form, choices: [], answer: target.form,
       explanation: target.gloss ?? '', ...fromEncounter(ctx.teach.encounter), teaching: beats, targets: [target.form], purpose: 'teach',
       ...(sense ? { readingSense: sense } : {}),
-      ...(savedWord ? { savedWordId: savedWord.id, externalNoteId: wordNoteId } : {}),
+      ...(savedWord ? { savedWordId: savedWord.id, savedSenseId: savedWord.dictionary?.senseId ?? undefined, externalNoteId: wordNoteId } : {}),
     };
   }
   if (pick.refresh && target) {
@@ -1452,7 +1459,10 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
   if (sense) card.readingSense = sense;
-  if (savedWord?.word) card.savedWordId = savedWord.id;
+  if (savedWord?.word) {
+    card.savedWordId = savedWord.id;
+    if (savedWord.dictionary?.senseId) card.savedSenseId = savedWord.dictionary.senseId;
+  }
   return card;
 }
 
@@ -2129,7 +2139,7 @@ async function handleHomeCapture(
   }
   if (route.kind === 'word') {
     const wordContext = [evidenceSource, original?.text, a.text === route.target ? '' : a.text].filter(Boolean).join('\n');
-    addWord(s.wordIntakes, s.saved, { type: 'addWord', id: a.id, text: route.target, context: wordContext }, route.intent);
+    addWord(s.wordIntakes, s.saved, { type: 'addWord', id: a.id, text: route.target, context: wordContext }, route.intent, { sensesFor: outbox.sensesFor });
     outbox.events.push({
       id: a.id, at: new Date().toISOString(), kind: 'addWord', surface: 'home', text: route.target,
       context: { context: wordContext, sent: a.text, intent: route.intent, ...attachment },
@@ -2219,7 +2229,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
       ...(c.refreshSource ? { refreshSource: c.refreshSource } : {}),
       ...(c.correction && { correction: c.correction }),
       ...(c.contrastPair && { contrastPair: c.contrastPair }),
-      ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
+      ...(c.savedWordId ? { savedWordId: c.savedWordId, savedSenseId: c.savedSenseId } : {}),
     },
     targets: c.targets ?? [],
   };
@@ -3073,9 +3083,19 @@ async function mutate(
     case 'addWord': {
       // Adding a word by name is an explicit save.
       outbox.events.push({ id: a.id, at: now, kind: 'addWord', surface: 'home', text: a.text, context: { context: a.context, intent: 'save' } });
-      addWord(s.wordIntakes, s.saved, a, 'save');
+      addWord(s.wordIntakes, s.saved, a, 'save', { sensesFor: outbox.sensesFor });
       const intake = s.wordIntakes.at(-1)!;
-      if (intake.status === 'ready') await judgeReusedSave(s, intake, a.text, outbox);
+      if (intake.status === 'ready') {
+        const reply = await judgeReusedSave(s, intake, a.text, outbox);
+        if (intake.switchTo) recordWordOutcome(s, intake, reply);
+      }
+      return;
+    }
+    case 'switchWordSense': {
+      const item = switchWordSense(s.wordIntakes, s.saved, a, outbox.sensesFor);
+      outbox.switchedForm = item.title;
+      const message = s.tutor.findLast(m => m.role === 'assistant' && m.wordIntakeId === a.intakeId);
+      if (message) message.text = intakeReply(describeSaved(item), outbox.admitted().has(item.title) ? [item.title] : []);
       return;
     }
     case 'clarifyWord':
@@ -3542,7 +3562,7 @@ async function mutate(
             purpose: c.purpose ?? null, sessionId: p.session?.id, teaching: c.teaching, firstRecall: c.followUp, sentences: taughtSentences(c.teaching ?? []),
             ...(c.contrastPair ? { contrastPair: c.contrastPair, quiz: c.contrastQuiz } :
               c.correction ? { correction: c.correction, recall: c.correctionRecall } : { graduation: assignPolicy() }),
-            ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
+            ...(c.savedWordId ? { savedWordId: c.savedWordId, savedSenseId: c.savedSenseId } : {}),
             ...(c.externalNoteId && { externalNoteId: c.externalNoteId }),
             ...(c.readingSense ? { readingSense: c.readingSense } : {}),
           },
@@ -3791,11 +3811,16 @@ function convertHistory(s: State) {
 }
 
 /** Saved words are targets the learner chose. */
-function syncTargets(db: Store, s: State) {
+function syncTargets(db: Store, s: State, pending: JudgmentRecord[] = []) {
   const at = new Date().toISOString();
-  for (const item of s.saved)
-    if (item.kind === 'Word')
-      upsertTarget(db, { form: item.title, gloss: item.word?.meaning ?? item.detail, pinyin: item.word?.pinyin ?? null, origin: 'saved', at });
+  const subjects = s.saved.some(item => item.dictionary)
+    ? admittedWords([...recordJudgments(db, 'admission'), ...pending], s.wordIntakes, s.saved) : undefined;
+  for (const item of s.saved) {
+    if (item.kind !== 'Word') continue;
+    const subject = subjects?.get(item.title);
+    upsertTarget(db, { form: item.title, gloss: item.word?.meaning ?? item.detail, pinyin: item.word?.pinyin ?? null,
+      origin: 'saved', at, preferSavedSense: !!item.dictionary && (!subject || subject === item) });
+  }
 }
 
 /** The zone of the learner's days: the stored one, or the server's (src/practice/day.ts). */
@@ -3844,6 +3869,21 @@ function prioritiesFrom(db: Store, now: Date, zone: string, admission: ReturnTyp
   const byId = priorityEvents(db);
   const judgmentList = recordJudgments(db);
   const targetList = recordTargets(db);
+  if (targetList.some(t => t.origin === 'saved')) {
+    const context = practiceContext(db);
+    const saved = context.saved ?? [];
+    if (saved.some(item => item.dictionary)) {
+      const subjects = admittedWords(judgmentList, context.wordIntakes ?? [], saved);
+      for (const target of targetList) {
+        if (target.origin !== 'saved') continue;
+        const subject = subjects.get(target.form) ?? saved.findLast(w => w.kind === 'Word' && w.title === target.form);
+        if (!subject?.dictionary || !subject.word) continue;
+        target.gloss = subject.word.meaning;
+        target.pinyin = subject.word.pinyin;
+        if (subject.dictionary.senseId) target.senseId = subject.dictionary.senseId;
+      }
+    }
+  }
   const { allowed, retired, intakeGrants, outcomes } = admission;
   const assessed = admissionFormsByEvent(judgmentList);
   const quiet = new Set(targetList.filter(t => t.origin === 'saved' && !allowed.has(t.form)).map(t => t.form));
@@ -3884,7 +3924,7 @@ function prioritiesFrom(db: Store, now: Date, zone: string, admission: ReturnTyp
             ...('source' in grant.encounter && { source: grant.encounter.source }) };
         }
       }
-      if (row.readingSense) row.target = { ...row.target, pinyin: row.readingSense.pinyin, gloss: row.readingSense.gloss };
+      if (row.readingSense) row.target = { ...row.target, senseId: undefined, pinyin: row.readingSense.pinyin, gloss: row.readingSense.gloss };
     }
     return ranked;
   }
@@ -3984,7 +4024,7 @@ function practiceReaders(db: Store, path: JournalStorage, practiceReadings?: () 
       coolingReadForms: (now, zone) => coolingReadForms(db, now, zone),
       supportsReadCheck: (s, check) => readCheckCandidates(db, readEvidence('read'), new Date(), learnerZone(s.settings), (form, id, taughtAt) => {
         const piece = lessonPiece(s, form, id, taughtAt);
-        if (piece) return { meaning: piece.word?.meaning, pinyin: piece.word?.pinyin,
+        if (piece) return { meaning: piece.word?.meaning, pinyin: piece.word?.pinyin, senseId: piece.dictionary?.senseId,
           context: encounterOf(s, piece, id => eventById(db, id), 'read') };
       }, new Set(), admission().retired, check).length > 0,
       teachingEncounter: id => teachingEncounter(db, id),
@@ -4029,7 +4069,7 @@ function practiceReaders(db: Store, path: JournalStorage, practiceReadings?: () 
         const target = member.target;
         if (!target) continue;
         const current = inputs.states().get(target.form)?.target;
-        if (!current || current.gloss !== target.gloss || current.pinyin !== target.pinyin) return 'Target sense changed';
+        if (!current || current.senseId !== target.senseId || current.gloss !== target.gloss || current.pinyin !== target.pinyin) return 'Target sense changed';
         if (target.correction && !isDeepStrictEqual(current.correction, target.correction)) return 'Correction changed';
       }
     };
@@ -4079,7 +4119,10 @@ export function initializeJournalStorage(db: Store, timeZone?: string) {
 }
 
 export function openJournal(path: JournalStorage, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
-  practiceReadings?: () => ReadingFor, historyLookup?: HistoryLookup) {
+  practiceReadings?: () => ReadingFor, dictionary?: { catalog: ReaderCatalogStore; growth: ReturnType<typeof startReaderGrowth> }) {
+  const catalog = dictionary?.catalog ?? openReaderCatalog(path);
+  const historyLookup = catalog.historyLookup;
+  const sensesFor = (title: string) => catalog.snapshot().sensesFor(title);
   const { db, previews } = repository.connect(path, activity?.db);
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle,
     backend.mode === 'live' ? judgeImport : undefined, previews);
@@ -4327,6 +4370,30 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       });
     }
   }
+  function growWord(item: Item, intake: WordIntake) {
+    if (!dictionary || !item.dictionary?.pending || !item.word || item.dictionary.intakeId !== intake.id) return;
+    const row = stashDecision(item.id, item.title, item.word, intake.context, intake.history.map(h => h.reply));
+    activity?.link('Dictionary growth', row.id);
+    dictionary.growth.stash({
+      row,
+      finish: receipt => enqueue(() => {
+        if (closed) return;
+        atomic(db, () => {
+          const { s, journalRevision } = read();
+          const current = s.saved.find(w => w.id === item.id);
+          if (!current?.dictionary?.pending) return;
+          delete current.dictionary.pending;
+          current.dictionary.senseId = receipt.senseId;
+          refreshSavedWords([current], sensesFor);
+          writeJournal(s, journalRevision);
+          syncTargets(db, s);
+          invalidatePractice(db);
+        });
+        curation.dirty();
+      }),
+    });
+  }
+
   async function prepareWords() {
     while (!closed) {
       const { s } = read();
@@ -4334,12 +4401,13 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       if (!job) return;
       await background('Word intake', job.requestId, async () => {
         const ctx = taskContext('wordIntake', 'Add word');
-        ctx.wordIntake = wordRequest(job, s.saved);
-        let decision: WordDecision | undefined;
+        ctx.wordIntake = wordRequest(job, s.saved, sensesFor);
+        const repeat = reusableWord(s.saved, job, sensesFor);
+        const reuse = repeat?.item;
+        let decision: WordDecision | undefined = repeat?.question;
         let failure: string | undefined;
-        const reuse = !job.history.length && reusableWord(s.saved, job.text, job.context);
         try {
-          if (!reuse) {
+          if (!reuse && !decision) {
             decision = (await consult(backend, 'wordIntake', ctx)).wordDecision;
           }
         } catch (error) {
@@ -4373,17 +4441,17 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
             activityOutcome('Discarded');
             return;
           }
-          atomic(db, () => {
+          const completed = atomic(db, () => {
             const { s: latest, journalRevision } = read();
-            const intake = latest.wordIntakes.find((item) => item.id === job.id);
-            if (intake?.status === 'pending' && intake.requestId === job.requestId) {
+            const intake = latest.wordIntakes.find(item => item.id === job.id && item.status === 'pending');
+            if (intake?.requestId === job.requestId) {
               if (reuse) {
-                intake.status = 'ready';
-                intake.savedIds = [reuse.id];
+                const current = latest.saved.find(item => item.id === reuse.id);
+                if (current?.dictionary?.senseId !== reuse.dictionary?.senseId) return;
+                reuseWord(intake, reuse, repeat.option);
               } else if (decision) {
                 try {
-                  finishWord(intake, latest.saved, decision);
-                  syncTargets(db, latest);
+                  finishWord(intake, latest.saved, decision, sensesFor);
                 } catch {
                   failure = 'The tutor returned an incomplete word. Try again.';
                 }
@@ -4399,6 +4467,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
                 const titles = items.map(item => item.title);
                 if (!admission) throw new Error('A ready word has no admission judgment');
                 addJudgment(db, admission);
+                syncTargets(db, latest);
                 invalidatePractice(db);
                 if (explicit) {
                   // A retry only prepares the earlier request. The model identifies a
@@ -4419,8 +4488,13 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
               activityOutcome(failure ? 'Failed' : reuse ? 'Reused' : intake.question ? 'Needs clarification' : 'Applied');
               recordWordOutcome(latest, intake, reply);
               writeJournal(latest, journalRevision);
+              if (intake.status === 'ready') return { intake, items: savedOf(latest, intake) };
             } else activityOutcome('Discarded');
           });
+          if (completed) {
+            for (const item of completed.items) growWord(item, completed.intake);
+            curation.dirty();
+          }
         });
       });
     }
@@ -4638,7 +4712,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       const pick: PracticeSource = { target: row.target, purpose: 'settle', stage: 'first', key: source,
         readingSense: row.readingSense, taughtWith: row.taughtWith };
       const lesson = recordEvents(db).findLast(e => e.kind === 'lesson' && e.targets.includes(row.target.form));
-      const card = lesson?.context.firstRecall as QueuedCard | undefined;
+      const switched = lesson?.context.savedSenseId && lesson.context.savedSenseId !== row.target.senseId;
+      const card = switched ? undefined : lesson?.context.firstRecall as QueuedCard | undefined;
       if (card && restsToday(card, inputs.skippedForms())) continue;
       return { pick, card: card && !ids.has(card.id) && !retiredCard(card, inputs) ? card : undefined };
     }
@@ -5115,6 +5190,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
+      sensesFor,
       readingHistory(documentId) {
         const threads = s.annotationThreads.filter(t => !deletedPiece(s.board, 'annotation', t.id));
         const questions = readingQuestions(s.tutor, threads, messageEvents(db))[documentId] ?? [];
@@ -5174,7 +5250,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       let practiceSnapshot: StorageSnapshot = snapshot;
       if (!practiceAction) {
         writeJournal(s, snapshot.journalRevision);
-        syncTargets(db, s);
+        syncTargets(db, s, outbox.judgments);
         // An unrelated action may have been waiting on the tutor while another
         // connection answered. Reconcile the deck that's actually current.
         practiceSnapshot = read('practice');
@@ -5190,7 +5266,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       if (outbox.practiceRequest) recordRequest(db, outbox.practiceRequest);
       if (a.type === 'reveal') recordReadReveal(db, s.practice);
       const currentInputs = practiceInputs();
-      discardRetiredPractice(s, currentInputs);
+      // Remove only outstanding work. A correction never withdraws admission
+      // or changes the schedule, and an already submitted answer can finish.
+      if (outbox.switchedForm) {
+        const changed = new Set([...currentInputs.retiredForms(), outbox.switchedForm]);
+        discardRetiredPractice(s, { ...currentInputs, ...practiceRetirement(db, () => changed) });
+      } else discardRetiredPractice(s, currentInputs);
       presentPracticeCard(s, formerlyShown, currentInputs, !wasEnded && s.practice.session?.wrapRequested === true);
       for (const event of outbox.events) {
         if (event.kind === 'admissionWithdrawn' || event.kind === 'flag')
@@ -5199,7 +5280,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       if (practiceAction || currentCard(s.practice)?.id !== formerlyShown) deal(s, currentInputs);
       const zoneChanged = a.type === 'timeZone' && a.timeZone !== previousZone;
       const admissionChanged = !practiceAction && outbox.judgments.length > 0;
-      writePractice(db, practiceSnapshot, zoneChanged || admissionChanged);
+      writePractice(db, practiceSnapshot, zoneChanged || admissionChanged || !!outbox.switchedForm);
       appendObservations(outbox.observations);
       if (delivery) repository.confirmDelivery(db, a.id);
       else repository.recordReceipt(db, a.id, hash, outbox.tutorDelivery);
@@ -5235,7 +5316,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') triage.wake();
     if (!practiceAction && s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
     if (outbox.events.length || a.type === 'timeZone') notices.wake();
-    if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length ||
+    if (outbox.switchedForm || outbox.practiceRequest || outbox.events.length || outbox.judgments.length ||
         a.type === 'practice' && formerlyShown && formerlyShown !== currentCard(s.practice)?.id ||
         ['readingPosition','captureReading','capturePractice','captureMessage','lessOfThisTopic','timeZone'].includes(a.type))
       curation.dirty();
@@ -5322,6 +5403,20 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     writePractice(db, snapshot);
   });
 
+  if (dictionary) {
+    const { s, journalRevision } = read();
+    // A release change can revise the label without changing the stable ID.
+    if (refreshSavedWords(s.saved, sensesFor)) atomic(db, () => {
+      writeJournal(s, journalRevision);
+      syncTargets(db, s);
+      invalidatePractice(db);
+    });
+    for (const item of s.saved) if (item.dictionary?.pending) {
+      const intake = s.wordIntakes.find(i => i.id === item.dictionary?.intakeId);
+      if (!intake) throw new Error('Missing intake for pending dictionary word');
+      growWord(item, intake);
+    }
+  }
   if (repository.undelivered(db).length) tutorActions.wake();
   triage.wake();
   wakeWords();

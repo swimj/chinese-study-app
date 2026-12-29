@@ -126,7 +126,7 @@ function collect(groups: Map<string, Group>, key: string, hit: Occurrence, retai
  * to the span or sense. Failed and flagged rechecks leave an earlier valid
  * answer in place. The time of the encounter is the time of the original tap. */
 export function collectLookups(rows: Iterable<ReaderDecisionRow>, includeRead: boolean) {
-  const samples = new Set<string>();
+  const samples = new Map<string, string>();
   const gestures: ReaderDecisionRow[] = [];
   const rechecks = new Map<string, ReaderDecisionRow[]>();
   for (const row of rows) {
@@ -162,7 +162,7 @@ export function collectLookups(rows: Iterable<ReaderDecisionRow>, includeRead: b
     const hit: Occurrence = { form: answer.span, acceptedSenseId, at: gesture.startedAt,
       ...('source' in gesture ? { source: gesture.source } : { documentId: gesture.documentId }),
       ...encounteredSentence(row, answer.span), pinyin: answer.pinyin, gloss: answer.gloss };
-    if (includeRead) samples.add(sampleKey(hit));
+    if (includeRead) samples.set(sampleKey(hit), row.id);
     collect(groups, key, hit);
     if (includeRead) {
       // Contextual answers without a catalog ID can describe unrelated senses.
@@ -197,5 +197,6 @@ export function readingEvidence(path: JournalStorage) {
   }
   const read = (use: 'encounters' | 'read' = 'encounters') => evidence()[use];
   read.supports = (sample: LookupEncounter) => evidence().samples.has(sampleKey(sample));
+  read.decisionId = (sample: LookupEncounter) => evidence().samples.get(sampleKey(sample));
   return read;
 }

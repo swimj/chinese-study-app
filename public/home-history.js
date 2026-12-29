@@ -153,7 +153,7 @@ function createNoteDetails({ node, link, retryControl }) {
   return { triageDetails, appendOriginalNotes };
 }
 
-export function createHomeHistory({ get, node, link, submit, loadReadingPreviews }) {
+export function createHomeHistory({ get, node, link, submit, loadReadingPreviews, wordSwitch }) {
   const list = get('history-entries');
   const earlier = get('history-earlier');
   const undated = get('history-undated');
@@ -327,6 +327,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
       trackDisplay(original, { kind: 'external', id: save.id });
       parent.append(triageDetails(save));
     }
+    if (save.offer) parent.append(wordSwitch(save.offer, () => saveElement(key)));
     if (externalNotes) appendOriginalNotes(parent, externalNotes);
     for (const [index, message] of (messages || []).entries()) {
       const tutor = message.role === 'assistant';
@@ -391,7 +392,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     const save = el.closest('[data-save-key]');
     const root = save || list;
     return { save: save?.dataset.saveKey, href: el.getAttribute('href'), retry: el.dataset.retry,
-      outcome: Boolean(el.closest('.external-triage')),
+      wordSwitch: el.matches('.word-switch'), outcome: Boolean(el.closest('.external-triage')),
       more: el.matches('.history-more > summary'),
       summary: el.matches('summary') ? [...root.querySelectorAll('summary')].indexOf(el) : -1 };
   }
@@ -399,6 +400,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
   function controlAt(place) {
     const root = place.save ? saveElement(place.save) : list;
     if (!root) return;
+    if (place.wordSwitch) return root.querySelector('.word-switch') || root;
     if (place.more) return list.querySelector('.history-more > summary');
     if (place.summary >= 0) return root.querySelectorAll('summary')[place.summary];
     if (place.href) {
@@ -446,7 +448,7 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
     const previous = open && findRow(expanded);
     const updating = previous?.getAttribute('aria-expanded') === 'true';
     const keepOpen = updating ? disclosures() : [];
-    const focus = updating && active.closest('.history-preview') && locationInRow(active);
+    const focus = updating && !active.disabled && active.closest('.history-preview') && locationInRow(active);
     // Anchor a visible control or save across a refresh, including a Read
     // row moving to today after the learner followed its passage link.
     let anchor = updating && (focus && active.getBoundingClientRect().bottom > 0 ? active :

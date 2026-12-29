@@ -174,7 +174,7 @@ test('retry a failed word explanation and keep it even when the tutor declines p
       }
       return { wordDecision: { kind: 'ready', explanation, saveRequested: true, words: [
         { title, pinyin: 'qú shū', meaning: 'stage carpet', example: context,
-          translation: 'There is a carpet in the theatre.', reuseId: null },
+          translation: 'There is a carpet in the theatre.', reuseId: null, sense: 'occurrence', alternative: null },
       ] } };
     },
     admission: { admission: { decisions: [{ form: title, admit: false, reason: 'Specialist vocabulary.' }] } },

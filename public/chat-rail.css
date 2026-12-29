@@ -293,7 +293,7 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
   inset: auto max(.55rem, env(safe-area-inset-right)) calc(var(--rail-foot) + .55rem) auto;
   max-width: min(21rem, var(--tutor-width) - 1.1rem);
 }
-#tutor-preview {
+#tutor-bubble {
   position: relative;
   pointer-events: auto;
   width: fit-content;
@@ -307,6 +307,24 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
   text-align: start;
   font: 1.05rem/1.35 var(--serif);
 }
+#tutor-preview {
+  padding: 0;
+  max-width: 100%;
+  text-align: start;
+}
+.word-switch {
+  display: block;
+  max-width: 100%;
+  margin-top: .4rem;
+  padding: .35rem .6rem;
+  border: 1px solid #c8c2d8;
+  border-radius: .3rem;
+  background: #f2eff9;
+  color: var(--tutor-ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+  font: 1rem/1.35 var(--serif);
+}
 #tutor-preview span {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -314,7 +332,7 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-#tutor-preview::after {
+#tutor-bubble::after {
   content: "";
   position: absolute;
   bottom: -.36rem;
@@ -328,7 +346,7 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
 }
 #tutor-preview:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) {
-  #tutor-preview.fading { opacity: 0; transition: opacity .25s; }
+  #tutor-bubble.fading { opacity: 0; transition: opacity .25s; }
 }
 #tutor-questions {
   margin-inline-start: auto;
@@ -432,16 +450,16 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   #stash-heading #tutor-toggle.resume, .capture:has(#word-form[data-kind="question"]) #tutor-toggle { display: inline; }
   #stash-heading .tutor-seal { display: none; }
   #home-reply #tutor-announcement { position: static; max-width: none; justify-content: start; }
-  #home-reply #tutor-preview {
-    display: flex;
-    gap: .55rem;
+  #home-reply #tutor-bubble {
     padding: .8rem 0 0;
     border: 0;
     box-shadow: none;
     border-radius: 0;
   }
+  #home-reply #tutor-bubble::after { display: none; }
+  #home-reply #tutor-preview { display: flex; gap: .55rem; }
   #home-reply #tutor-preview::before { content: "师"; flex: none; font-weight: bold; }
-  #home-reply #tutor-preview::after { content: "Open →"; position: static; flex: none; width: auto; height: auto; border: none; transform: none; text-decoration: underline; }
+  #home-reply #tutor-preview::after { content: "Open →"; flex: none; text-decoration: underline; }
 }
 .done-label { display: none; }
 @media (max-width: 760px) {
@@ -488,7 +506,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
     top: calc(var(--visible-top, 0px) + .5rem);
     bottom: auto;
   }
-  #tutor-announcement.raised #tutor-preview::after { display: none; }
+  #tutor-announcement.raised #tutor-bubble::after { display: none; }
   #layout.with-tutor #tutor-context { flex-shrink: 1; overflow: auto; }
 }
 

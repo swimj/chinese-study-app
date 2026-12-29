@@ -63,6 +63,26 @@ encounter. An explicit save records interest. A separate, rerunnable
 [admission judgment](src/intake/admission.ts) can grant eligibility for a production
 lesson. Curation decides whether to offer one.
 
+For a new Stash word, including one routed from a ChatGPT note, intake sees
+the catalog and this learner’s learned senses for the spelling. A matching
+sense supplies the reading and meaning. The save keeps its time, source,
+learner context, explanation and example. Older saves keep their original
+wording and reuse behavior.
+
+Only a proposed new meaning goes to the [growth judge](src/reading/reader-growth.ts)
+after intake. A bare spelling can support a conventional, unambiguous word.
+An unusual use needs evidence from the learner’s situation. The tutor’s own
+example cannot supply that evidence. Keep passage-specific meanings with
+the save. A pending or failed check leaves the explanation available.
+
+A repeat can reuse a matching save. A distinct sense can have its own save.
+When the tutor makes a reasonable guess, the learner can switch to the other
+common sense in one step. The same save then points to that sense. Practice
+discards outstanding work for the old meaning and keeps admission, attempts
+and due dates. The latest admitted intake for a spelling supplies the saved
+word for that target. A matching popup and save share one practice candidate
+even when the explanations differ.
+
 A lookup on a card leaves the card open and records no practice attempt.
 One lookup can inform an intake judgment. Two independent gestures for a
 form and sense can trigger [lookup admission](src/intake/lookup-admission.ts) on their

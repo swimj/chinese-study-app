@@ -72,6 +72,8 @@ export type Target = {
   gloss: string | null;
   pinyin: string | null;
   origin: TargetOrigin;
+  /** Projected from the saved word for practice, never a second target row. */
+  senseId?: string;
   createdAt: string;
   hosted: HostedSummary | null;
   correction?: NoticedCorrection;
@@ -125,12 +127,12 @@ export function judgedToday(db: Store, zone: string, now = new Date()) {
  */
 export function upsertTarget(
   db: Store,
-  t: { form: string; kind?: TargetKind; gloss?: string | null; pinyin?: string | null; origin: TargetOrigin; at: string; hosted?: HostedSummary; correction?: NoticedCorrection },
+  t: { form: string; kind?: TargetKind; preferSavedSense?: boolean; gloss?: string | null; pinyin?: string | null; origin: TargetOrigin; at: string; hosted?: HostedSummary; correction?: NoticedCorrection },
 ) {
   const form = t.form.trim();
   if (!form) throw new Error('A target needs a form');
   const old = targetByForm(db, form);
-  const prefer = old?.origin === 'lookup' && t.origin === 'saved';
+  const prefer = t.origin === 'saved' && (old?.origin === 'lookup' || t.preferSavedSense);
   saveTarget(db, {
     form, kind: old?.kind ?? t.kind ?? 'word',
     gloss: (prefer ? t.gloss ?? old?.gloss : old?.gloss ?? t.gloss) ?? null,

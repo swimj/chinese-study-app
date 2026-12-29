@@ -18,7 +18,7 @@ export function isCooling(cooling: ReadonlySet<string>, check: ReadCheck) {
     cooling.has(coolingKey(check.form, check.meaning, undefined));
 }
 type SavedLesson = (form: string, savedWordId: string | undefined, taughtAt: string) =>
-  { meaning?: string; pinyin?: string; context?: string } | undefined;
+  { meaning?: string; pinyin?: string; context?: string; senseId?: string | null } | undefined;
 
 export function coolingReadForms(db: Store, now: Date, zone: string): Set<string> {
   const today = learningDay(now, zone);
@@ -60,16 +60,17 @@ export function readCheckCandidates(db: Store, encounters: LookupEncounter[], no
     const { at, form } = row;
     if ('correction' in row.context) continue;
     if (prepared ? form !== prepared.form : learningDay(at, zone) < oldestLesson) continue;
-    const lesson = row.context as { readingSense?: ReadingSense; savedWordId?: string; sentences?: string[] };
+    const lesson = row.context as { readingSense?: ReadingSense; savedWordId?: string; savedSenseId?: string; sentences?: string[] };
     const taught = (lesson.sentences ?? []).map(text => ({ text }));
     if (lesson.readingSense) {
       const { gloss, pinyin, sentence, contextStart } = lesson.readingSense;
       offer(at, form, gloss, pinyin, [{ text: sentence, start: contextStart }, ...taught], lesson.readingSense.acceptedSenseId);
     } else {
       const saved = savedForLesson(form, lesson.savedWordId, at);
+      if (lesson.savedSenseId && lesson.savedSenseId !== saved?.senseId) continue;
       const meaning = saved?.meaning || row.gloss;
       const pinyin = saved?.pinyin || (meaning === row.gloss ? row.pinyin : undefined);
-      offer(at, form, meaning, pinyin, [{ text: saved?.context }, ...taught]);
+      offer(at, form, meaning, pinyin, [{ text: saved?.context }, ...taught], saved?.senseId);
     }
   }
   // Stable sorting keeps the lookup sample ahead of a lesson recorded at the same instant.

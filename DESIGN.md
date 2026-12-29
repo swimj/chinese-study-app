@@ -37,6 +37,9 @@ be a passing acknowledgement or the beginning of a longer conversation.
 
 **Stash anything** offers five choices first. **A word**
 starts word intake and **Ask a question** goes straight to the tutor.
+When a word has several common meanings, name the choice in the reply
+and put the other reading and meaning on a single **Switch to** button.
+Keep the choice available in History after the preview fades.
 With **A phrase or line** or **Photo or screenshot**, the learner can
 keep the original or ask for help. They can point to a detail while
 preserving the whole picture. **Actually anything** accepts free input,
