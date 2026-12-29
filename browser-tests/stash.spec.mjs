@@ -64,21 +64,32 @@ test('point at a photo and reopen the original from the Scrapbook', { tag: '@chr
   expect(saved.action).toMatchObject({ captureKind: 'photo', text: '', focus: {
     x: expect.closeTo(.44), y: expect.closeTo(.41), width: expect.closeTo(.16), height: expect.closeTo(.18),
   } });
+  await page.addStyleTag({ content: ':root { font-size: 125% }' });
   await page.locator('#stash-receipt a').click();
   const path = '/api/attachments/' + saved.action.attachmentId;
   const photo = page.locator('#saved-items .saved-photo');
   await expect(photo.locator('.photo-mark')).toBeVisible();
   await expect(photo).toHaveAttribute('href', path);
-  await page.addStyleTag({ content: ':root { font-size: 125% }' });
-  await expect(photo).toHaveCount(1);
   await expect(photo.locator('..')).toBeFocused();
   await expect(photo).toBeInViewport();
+
+  // Reopen the link with the thumbnail still in flight.
+  const image = Promise.withResolvers();
+  await page.route(fixtureURL + path, async route => {
+    await image.promise;
+    await route.continue();
+  }, { times: 1 });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(photo.locator('..')).toBeFocused();
+  image.resolve();
+  await photo.locator('img').evaluate(img => img.decode());
+  await expect(photo.locator('..')).toBeFocused();
+  await expect(photo.locator('img')).toBeInViewport();
   const opened = page.waitForEvent('popup');
   await photo.click();
   const original = await opened;
   await expect(original).toHaveURL(fixtureURL + path);
   await original.close();
-  await page.screenshot({ path: info.outputPath('scrapbook-list.png'), scale: 'css' });
 });
 
 test('point and ask about the situation in the whole picture', async ({ page }) => {
