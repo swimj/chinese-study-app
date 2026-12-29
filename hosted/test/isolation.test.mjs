@@ -9,6 +9,7 @@ import { send } from '../../scenarios/conversation.mjs';
 import { image } from './fixture.ts';
 import { runImport } from '../import/run.ts';
 import { sealedJournal } from './sealed.ts';
+import { createConnection } from '../storage/connections.ts';
 import { setEnabled } from '../storage/admin.ts';
 
 const keep = text => ({ type:'capture', id:randomUUID(), captureKind:'phrase', captureIntent:'keep', text });
@@ -61,7 +62,9 @@ test('only an invited account and the pinned session can open a view, including 
     const denied = await b.request(path, { headers: { 'x-journal-view': a.view } });
     assert.equal(denied.status, 403);
   }
-  for (const path of ['/operator/activity','/operator/dictionary','/api/operator/activity',
+  assert.match((await a.json('/api/operator/invitations')).unavailable, /aren’t set up/);
+  for (const path of ['/operator/invitations','/operator/invitations.css','/operator/invitations.js','/api/operator/invitations',
+    '/operator/activity','/operator/dictionary','/api/operator/activity',
     '/dev-notes.js','/dev-notes-queue.js','/dev-notes.css','/html2canvas.js','/model-activity.js',
     '/model-activity.css','/preparation-story.js','/api/dev-notes']) {
     assert.equal((await a.request(path)).status, 200, path);
@@ -488,4 +491,55 @@ test('opening a past message restores the chat across sessions without replaying
   assert.deepEqual((await app.state()).quickChats.map(t => t.id), [threadId]);
   assert.deepEqual((await app.json('/api/threads/' + threadId)).turns, before.chat);
   assert.equal(app.calls('chat').length, 1);
+});
+
+test('invitations require the operator browser and never queue mail or wait on Clerk inside a transaction', async t => {
+  const path = '/api/operator/invitations';
+  const gate = Promise.withResolvers();
+  const posts = [];
+  let reads = 0;
+  const app = await hostedJournal(t, {}, undefined, {
+    models: 'off',
+    async invitations({ method, url, body }) {
+      assert.ok(!url.includes('example.test'));
+      if (method === 'GET') {
+        reads++;
+        return { data: { data: [], total_count: 0 } };
+      }
+      posts.push(body);
+      await gate.promise;
+      return { data: { id: 'inv_fixture', url: 'sensitive' } };
+    },
+  });
+  const learner = await app.account('B');
+  const send = { action: 'send', email: 'learner@example.test' };
+  const denied = [{ authorization: '' }];
+  for (const op of ['save_learning_moment', 'import_article', 'sm_operator']) {
+    const { token } = await createConnection(app.pools.migrator, app.ids.A, op);
+    denied.push({ authorization: 'Bearer ' + token });
+  }
+  for (const data of [undefined, send, { action: 'resend', id: 'inv_A', status: 'pending' }, { action: 'cancel', id: 'inv_A' }]) {
+    const init = data ? { method: 'POST', body: JSON.stringify(data) } : {};
+    assert.equal((await learner.request(path, init)).status, 404);
+    for (const headers of denied) assert.equal((await app.request(path, { ...init, headers })).status, 401);
+    for (const headers of [{ origin: 'https://other.invalid' }, { 'x-journal-view': learner.view }])
+      assert.equal((await app.request(path, { ...init, headers })).status, 403);
+  }
+  await app.json(path, { ...send, redirectUrl: 'https://other.invalid' }, 400);
+  assert.equal((await app.request(path, { method: 'POST', body: '{}' })).status, 415);
+  assert.equal(reads, 0);
+  const sending = app.json(path, send);
+  await eventually('Clerk request', () => posts.length);
+  assert.deepEqual(posts, [{ email_address: send.email, redirect_url: app.origin, notify: true }]);
+  await app.json(path, send, 409);
+  assert.equal((await learner.json('/api/view')).operator, false);
+  const { rows: [activity] } = await app.pools.admin.query(`select
+    (select count(*) from journal.requests) as jobs,
+    (select count(*) from pg_stat_activity where datname=current_database() and usename='journal_web'
+      and state='idle in transaction') as held`);
+  assert.deepEqual(activity, { jobs: '0', held: '0' });
+  gate.resolve();
+  assert.deepEqual(await sending, { sent: true });
+  assert.equal(posts.length, 1);
+  assert.ok(!JSON.stringify(await app.json('/api/operator/activity')).includes(send.email));
 });

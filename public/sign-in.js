@@ -110,7 +110,7 @@ async function page(path) {
 async function stylesheet(node) {
   if (node.tagName === 'STYLE') {
     document.head.append(node);
-  } else if (['/dev-notes.css', '/model-activity.css'].includes(node.getAttribute('href'))) {
+  } else if (['/dev-notes.css', '/model-activity.css', '/operator/invitations.css'].includes(node.getAttribute('href'))) {
     if (!session.operator) return;
     const response = await request(node.getAttribute('href'));
     if (!response.ok) throw new Error('Operator stylesheet unavailable');
@@ -143,15 +143,48 @@ async function showJournal() {
   const html = await page('/api/screen');
   for (const form of html.querySelectorAll('form')) form.autocomplete = 'off';
   const tools = html.querySelector('.developer-tools');
-  if (session.operator) tools.querySelector('a').href = '/?operator=activity';
+  if (session.operator) tools.querySelector('a').replaceWith(operatorLinks());
   else tools.remove();
   await mount(html, html.querySelector('.home-header'));
+}
+
+function operatorLinks(current) {
+  const pages = document.createElement('div');
+  pages.className = 'operator-links';
+  for (const [name, label] of [['invitations', 'Invitations'], ['activity', 'Model activity'], ['dictionary', 'Dictionary']]) {
+    const link = document.createElement('a');
+    link.href = '/?operator=' + name;
+    link.textContent = label;
+    if (name === current) link.setAttribute('aria-current', 'page');
+    pages.append(link);
+  }
+  return pages;
+}
+
+async function mountOperator(html, current) {
+  const nav = html.createElement('nav');
+  nav.className = 'operator-nav';
+  nav.setAttribute('aria-label', 'Journal operator');
+  const journal = html.createElement('a');
+  journal.href = '/';
+  journal.textContent = '← Journal';
+  nav.append(journal, operatorLinks(current));
+  html.querySelector('main').prepend(nav);
+  await mount(html, nav);
+}
+
+async function showInvitations() {
+  await mountOperator(await page('/operator/invitations'), 'invitations');
+  const { setup } = await operatorModule('operator/invitations.js');
+  check();
+  setup(request);
 }
 
 async function showActivity() {
   const html = await page('/operator/activity');
   html.querySelector('a[href="/operator/dictionary"]').href = '/?operator=dictionary';
-  await mount(html, html.querySelector('.toolbar'));
+  html.querySelector('.back').remove();
+  await mountOperator(html, 'activity');
   await operatorModule('model-activity.js');
 }
 
@@ -160,17 +193,14 @@ async function showDictionary() {
   const params = new URLSearchParams(location.hash.slice(1));
   history.replaceState(null, '', '/?operator=dictionary');
   const html = await page('/operator/dictionary?' + params);
-  const back = document.createElement('a');
-  back.href = '/?operator=activity';
-  back.textContent = '← Model activity';
-  html.querySelector('main').prepend(back);
-  await mount(html, html.querySelector('nav'));
+  const views = html.querySelector('nav');
+  await mountOperator(html, 'dictionary');
   document.querySelector('form').autocomplete = 'off';
   document.querySelector('form').onsubmit = event => {
     event.preventDefault();
     search(new URLSearchParams(new FormData(event.target)));
   };
-  for (const a of document.querySelectorAll('nav a')) {
+  for (const a of views.querySelectorAll('a')) {
     const query = new URL(a.href).searchParams;
     a.href = '/?operator=dictionary';
     a.onclick = event => {
@@ -250,6 +280,7 @@ async function boot() {
   check();
   const query = new URLSearchParams(location.search);
   if (query.has('photo')) return showPhoto();
+  if (operator && query.get('operator') === 'invitations') return showInvitations();
   if (operator && query.get('operator') === 'activity') return showActivity();
   if (operator && query.get('operator') === 'dictionary') return showDictionary();
   if (query.has('operator')) history.replaceState(null, '', '/');

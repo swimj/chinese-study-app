@@ -70,7 +70,7 @@ export const definitionFor = (
   });
   return project('mandarin-journal', {
     variables: { ignore: [
-      'postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_MODELS', 'worker/OPENAI_API_KEY', 'worker/OPENROUTER_API_KEY',
+      'web/CLERK_SECRET_KEY', 'postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_MODELS', 'worker/OPENAI_API_KEY', 'worker/OPENROUTER_API_KEY',
     ] },
     resources: [postgres, data, worker, web],
   });

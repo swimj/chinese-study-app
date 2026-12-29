@@ -48,10 +48,13 @@ process.on('disconnect', () => process.exit());
 globalThis.fetch = async (url, init) => {
   const request = new Request(url, init);
   const id = ++sequence;
-  if (request.method !== 'POST' || !['https://api.openai.com/v1/responses',
-    'https://openrouter.ai/api/alpha/decisions', 'https://api.openai.com/v1/decisions'].includes(request.url))
+  const invitations = process.env.CLERK_SECRET_KEY === 'sk_test_fixture' &&
+    request.headers.get('Authorization') === 'Bearer sk_test_fixture' &&
+    /^https:\/\/api\.clerk\.com\/v1\/invitations(?:\?|\/|$)/.test(request.url);
+  if (!invitations && (request.method !== 'POST' || !['https://api.openai.com/v1/responses',
+    'https://openrouter.ai/api/alpha/decisions', 'https://api.openai.com/v1/decisions'].includes(request.url)))
     blocked(request.url);
-  const body = await request.json();
+  const body = request.method === 'POST' ? await request.json() : undefined;
   // Match fetch when a deadline expires before dispatch or while awaiting
   // the stand-in. Keep the resolver for any late IPC reply.
   request.signal.throwIfAborted();
@@ -59,7 +62,7 @@ globalThis.fetch = async (url, init) => {
     waiting.set(id, resolve);
     request.signal.addEventListener('abort', () => reject(request.signal.reason), { once: true });
   });
-  process.send({ type: 'request', id, url: request.url, method: request.method, body });
+  process.send({ type: 'request', id, invitations, url: request.url, method: request.method, body });
   const { status = 200, data, stream } = await result;
   if (stream) return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
   return Response.json(data, { status });

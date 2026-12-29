@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 const dir = fileURLToPath(new URL('../../', import.meta.url));
 const files = new Map([
   ['/', ['index.html', 'text/html']],
+  ['/operator/invitations', ['invitations.html', 'text/html']],
+  ['/operator/invitations.js', ['invitations.js', 'text/javascript']],
+  ['/operator/invitations.css', ['invitations.css', 'text/css']],
   ['/operator/activity', ['model-activity.html', 'text/html']],
   ['/preparation-story.js', ['preparation-story.js', 'text/javascript']],
   ['/model-activity.js', ['model-activity.js', 'text/javascript']],

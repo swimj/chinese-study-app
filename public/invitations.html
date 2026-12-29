@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invitations · Mandarin journal</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/operator/invitations.css">
+</head>
+<body>
+  <main class="invitations">
+    <h1>Invitations</h1>
+    <p id="setup" hidden></p>
+    <form autocomplete="off" novalidate>
+      <label for="email">Email address</label>
+      <div>
+        <input type="email" id="email" required maxlength="254" spellcheck="false" autocapitalize="none">
+        <button type="submit" disabled>Send invitation</button>
+      </div>
+      <p>The link opens signup on the Journal. After signup, you’ll still need to set up their journal.</p>
+    </form>
+    <p role="status" id="result" tabindex="-1"></p>
+    <section aria-labelledby="history">
+      <header>
+        <h2 id="history">Invitation history</h2>
+        <button type="button" id="refresh">Refresh</button>
+      </header>
+      <p id="load" role="status">Loading invitations…</p>
+      <ul role="list"></ul>
+    </section>
+  </main>
+</body>
+</html>
