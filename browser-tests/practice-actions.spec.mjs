@@ -86,7 +86,7 @@ test('Flag updates just the linked answer and survives a reload', async ({ page,
   await expect(detail.getByRole('button', { name: 'Flag as a bad exercise' })).toBeVisible();
 });
 
-test('removal and Undo preserve Tutor and refresh the Scrapbook on exit', async ({ page, request, fixtureURL }) => {
+test('removal and Undo preserve Tutor and refresh History on exit', async ({ page, request, fixtureURL }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const remove = await openRefresh(page, fixtureURL);
   await page.locator('#tutor-toggle').click();
@@ -95,7 +95,7 @@ test('removal and Undo preserve Tutor and refresh the Scrapbook on exit', async 
   const history = await page.locator('#tutor-history').textContent();
   for (const undo of [false, true]) {
     const note = undo ? 'Saved before restoring' : 'Saved before removing';
-    // An independent edit makes an obsolete Scrapbook visible even though the word stays saved.
+    // An independent edit reveals a stale History even though the word stays saved.
     await expect(await request.post(fixtureURL + '/api/action', { data: {
       id: crypto.randomUUID(), type: 'capture', captureKind: 'phrase', captureIntent: 'keep', text: note,
     } })).toBeOK();
@@ -103,10 +103,15 @@ test('removal and Undo preserve Tutor and refresh the Scrapbook on exit', async 
     await expect(page.locator('#session-message')).toContainText(undo ? 'Undid removal of 分心' : 'Removed 分心 from practice');
     await expect(draft).toHaveValue('Try another example');
     expect(await page.locator('#tutor-history').textContent()).toBe(history);
-    await expect(page.locator('#saved-items')).not.toContainText(note);
-    await page.evaluate(() => { location.hash = 'scrapbook'; });
-    await expect(page.locator('#saved-items')).toContainText(note);
-    await expect(page.locator('#saved-items')).toContainText('分心');
-    if (!undo) await page.evaluate(() => { location.hash = 'practice'; });
+    await expect(page.locator('#history-entries')).not.toContainText(note);
+    await page.evaluate(() => { location.hash = 'home'; });
+    await expect(page.locator('#history-entries')).toContainText(note);
+    const words = page.locator('.history-entry').filter({ hasText: '屠龙之技' });
+    await words.click();
+    await expect(page.locator('.history-preview')).toContainText('分心');
+    if (!undo) {
+      await words.press('Escape');
+      await page.evaluate(() => { location.hash = 'practice'; });
+    }
   }
 });

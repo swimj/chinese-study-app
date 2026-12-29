@@ -86,14 +86,11 @@ test('point at a photo and reopen the original from History and the legacy addre
   await expect(row).toBeFocused();
   await expect(photo.locator('img')).toBeInViewport();
   await page.goto(fixtureURL + '/#scrapbook/piece/saved%3A' + saved.action.id);
-  const legacy = page.locator('#saved-items .saved-photo');
-  await expect(legacy).toHaveAttribute('href', path);
-  await expect(legacy.locator('..')).toBeFocused();
-  const opened = page.waitForEvent('popup');
-  await legacy.click();
-  const original = await opened;
-  await expect(original).toHaveURL(fixtureURL + path);
-  await original.close();
+  await expect(page).toHaveURL(fixtureURL + '/#home/save/saved%3A' + saved.action.id);
+  await expect(row).toBeFocused();
+  await expect(photo.locator('img')).toHaveAttribute('src', path);
+  await photo.click();
+  await expect(page.locator('.history-viewer img')).toHaveAttribute('src', path);
 });
 
 test('point and ask about the situation in the whole picture', async ({ page }) => {

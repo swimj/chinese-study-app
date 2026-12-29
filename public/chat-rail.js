@@ -60,8 +60,8 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
   overflow.addEventListener('focusout', event => {
     if (event.relatedTarget && !overflow.contains(event.relatedTarget)) expandOverflow(false);
   });
-  function roomAccess(picking = document.body.classList.contains('picking-piece')) {
-    const covered = phone.matches && (openIds().length > 0 || (ui.tutorOpen && !picking));
+  function roomAccess() {
+    const covered = phone.matches && (openIds().length > 0 || ui.tutorOpen);
     get('content').inert = Boolean(covered);
     get('room-actions').inert = Boolean(covered);
     document.body.classList.toggle('room-covered', Boolean(covered));
@@ -555,5 +555,5 @@ export function createChatRail({ get, node, fitReader, ui, images, annotations, 
     showWindows();
     if (restoreFocus) focusAfterClose(wasInOverflow);
   }
-  return { render, setDraft, tutorChanged, roomAccess };
+  return { render, setDraft, tutorChanged };
 }

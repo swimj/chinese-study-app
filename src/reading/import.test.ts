@@ -172,7 +172,7 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     await journal.act({ id: noteId, type: 'annotate', ...where, quote: '河边', text: '地点' });
     journal.close();
     journal = openJournal(file, backend);
-    await journal.act({ type: 'boardGroup', id: randomUUID(), key: 'read:' + doc.id, disposition: 'deleted' });
+    await journal.act({ type: 'organizeReadings', id: randomUUID(), documentIds: [doc.id], disposition: 'deleted' });
     assert.deepEqual((await journal.act(request)).board.deletedGroups, ['read:' + doc.id], 'receipt replay keeps later deletion');
     const again = await journal.act({ ...request, id: randomUUID(), url: address.href + '#second' });
     assert.deepEqual(again.board.deletedGroups, []);

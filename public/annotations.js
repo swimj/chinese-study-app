@@ -495,7 +495,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       const row = element('div', 'an-entry');
       row.dataset.entry = stamp;
       row.append(element('span', 'an-author', m.role === 'assistant' ? 'Tutor' : 'You'), element('p', 'an-text', m.text));
-      if (m.role === 'assistant') trackDisplay(row.lastElementChild, { kind: 'annotation', id: thread.id, index });
+      if (m.role === 'assistant') trackDisplay(row.lastElementChild, { kind: 'annotation', id: thread.id, index: index + (thread.firstMessageIndex || 0) });
       if (previous) previous.replaceWith(row);
       else messages.append(row);
     });

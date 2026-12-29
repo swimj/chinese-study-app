@@ -72,7 +72,7 @@ The automatic snapshots and the copy command cover SQLite alone. To recover the 
 
 ## Model activity
 
-To follow the cost or latency of a lookup, open **Scrapbook → Developer tools → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later job to update the word catalog. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](src/activity/activity.ts) · [SDK instrumentation](src/activity/agent-activity.ts)
+To follow the cost or latency of a lookup, sign in as the operator. At the bottom of Home, open **Developer tools → Model activity** and expand the lookup action. One gesture can produce a foreground decision, a contextual answer and a later job to update the word catalog. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](src/activity/activity.ts) · [SDK instrumentation](src/activity/agent-activity.ts)
 
 ```mermaid
 flowchart TD
@@ -85,7 +85,7 @@ flowchart TD
     R --> UI["public/model-activity.js<br/>/operator/activity"]
 ```
 
-Spans record operation, foreground or background phase, timing and outcome. Each provider attempt, including a retry, can have its own span. Provider/model, token usage and reported or estimated cost are attached when available. The report identifies unpriced calls. Lookup traces also carry the gesture, bounded context excerpts, offered options and stage timings. The reader-comparison and typed-recall-shadow tables (`activity_reader_comparisons`, `activity_recall_shadows`) supply the evaluation panels. Full provider transcripts and tool payloads stay outside this ledger. A learner-facing entry in `journal.body.activity` is a separate scrapbook history item. [Operator view](public/model-activity.html) · [Reading an action trace](RUNBOOK.md#inspect-model-activity)
+Spans record operation, foreground or background phase, timing and outcome. Each provider attempt, including a retry, can have its own span. Provider/model, token usage and reported or estimated cost are attached when available. The report identifies unpriced calls. Lookup traces also carry the gesture, bounded context excerpts, offered options and stage timings. The reader-comparison and typed-recall-shadow tables (`activity_reader_comparisons`, `activity_recall_shadows`) supply the evaluation panels. Full provider transcripts and tool payloads stay outside this ledger. The Journal stores internal activity entries in `journal.body.activity` separately from the operator ledger and the learner’s [History](design/home.md#history). [Operator view](public/model-activity.html) · [Reading an action trace](RUNBOOK.md#inspect-model-activity)
 
 ## Read-check evidence
 

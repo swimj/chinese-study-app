@@ -346,8 +346,8 @@ Its single tool, `save_learning_moment`, writes to the fixture on
    the dummy server trial missed a second difficulty in one chat. Ask explicitly
    when a moment matters.
 
-4. Open the fixture’s Scrapbook. Look for **External tutor · ChatGPT** on
-   the note and under **Journal activity**. The note contains the
+4. On the fixture’s Home page, open the note in **History**. Look for
+   **External tutor · ChatGPT**. The note contains the
    learner’s wording, the difficulty, and any feedback ChatGPT already gave.
    The tool confirms the save after the journal commits it. The journal then
    reviews the new note. For the rain example, look for **Noticed correction · 又**
@@ -372,7 +372,7 @@ plugin. These learner quotations match the scripted journal tutor.
 | “What does 报备 mean?” | **Word intake · 报备** on the note. Once prepared, the word links back to the note and admission can put it into Daily mix. |
 | “I wrote 昨天再下雨了 for ‘it rained again yesterday’. What does 报备 mean?” | **Noticed correction · 又** and a separate word intake on the same note. |
 | “I know the words but lose track of which branch of a conditional applies.” | **Practice material**. With open writing enabled, the scripted card asks where to meet a friend if it’s still raining. |
-| “Please remember that my aunt sent me handwritten postcards.” | **Scrapbook note** with a reason. |
+| “Please remember that my aunt sent me handwritten postcards.” | **Saved note** with a reason. |
 
 If the learner asked to record the moment, its word intakes use `save`.
 Otherwise they use `ask`. Both go to admission. After **Not worth studying**,
@@ -799,7 +799,7 @@ remain in agent history. Request it only for the specific case being investigate
 
 ## Inspect model activity
 
-Open **Scrapbook → Developer tools → Model activity**, or visit `/operator/activity` on the running journal. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts that started in that period. Use **Time zone** to display times in UTC (the default), this device’s zone or another zone supported by the browser. The browser remembers the selected zone when local storage is available. Changing it leaves the period and the learner’s practice days unchanged.
+At the bottom of Home, open **Developer tools → Model activity**. On the hosted Journal this requires the operator role. On the fixture you can also visit `/operator/activity`. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts that started in that period. Use **Time zone** to display times in UTC (the default), this device’s zone or another zone supported by the browser. The browser remembers the selected zone when local storage is available. Changing it leaves the period and the learner’s practice days unchanged.
 
 Actions include valid local operations and receipt replays. Saving a reading position updates the bookmark without adding an action to Model activity. After a restart, work queued before recording began can appear under **Previously queued**. Expand **Usage by app behavior** to compare action frequency, total calls, calls per action, and spend for actions started in the period. Use **Refresh** for new activity.
 
@@ -855,7 +855,7 @@ In Read, Practice, Tutor, Talk or a bottom bar chat, tap a Han character for a q
 
 In Practice, tap a Han character or select text within a card part and choose **Look up**. The same popover offers **Check in context** on a quick answer and **Something seems off** on a contextual answer. Choices still submit answers. On a refresh card, tap any word around the highlighted expression. Close the popover to resume the card. After **Let me check** or **Refresh my memory**, the highlight opens for lookup too. Other exercises allow lookups before the answer on parts that omit the expected answer and its accepted forms. A choice card that asks for the English meaning keeps its cue closed to lookup until then.
 
-Try both sides of a completed exchange. With the same thread in Talk and a small chat, leave a draft, save a word with a note in the small chat and check **Saved** in Talk. Escape should close the popup or note first. Open another thread and follow the saved sentence from Home’s History or Scrapbook back to the original message. Removing the piece should leave the message intact.
+Try both sides of a completed exchange. With the same thread in Talk and a small chat, leave a draft, save a word with a note in the small chat and check **Saved** in Talk. Escape should close the popup or note first. Open another thread and follow the saved sentence from Home’s History back to the original message.
 
 In Tutor, **Ask** attaches the selection and sentence to the composer. In Talk and small chats, send the question in the margin and reopen the reply from its marker. Try **Quote message** for a whole turn. The offline tutor can lack a gloss for a chat message. You can still try the actions.
 

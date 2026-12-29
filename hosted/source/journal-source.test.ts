@@ -1,3 +1,4 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -66,7 +67,7 @@ test('all app tables and columns have an explicit classification, including opti
   assert.deepEqual(actual, classification.map(({ name, columns }) => ({ name, columns: [...columns].sort() })));
   const journal = openJournal(f.path, demo);
   const hidden = before.annotationThreads[0].id;
-  await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'annotation', pieceId: hidden });
+  recordOldDeletion(f.path, 'annotation', hidden);
   assert.ok(!journal.get().annotationThreads.some(a => a.id === hidden));
   journal.close();
   f.seal();

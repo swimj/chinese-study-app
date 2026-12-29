@@ -1,3 +1,4 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -97,7 +98,7 @@ test('one occurrence survives retry, answering and reopening, with practice cont
   const asked = await j.act({ id: randomUUID(), type: 'tutor', message: 'Meaning?', surface: 'practice', source: '',
     practiceSelection: historical });
   assert.deepEqual(asked.tutor.at(-1)?.reference, { kind: 'attempt', id, label: 'Practice', quote: '车站' });
-  await j.act({ id: randomUUID(), type: 'deletePiece', kind: 'saved', pieceId: save.id });
+  recordOldDeletion(box.path, 'saved', save.id);
   assert.equal((await j.act(save)).board.deletedPieces[0].pieceId, save.id);
   await assert.rejects(j.act(capture({ ...historical, cardId: 'wrong' })), JournalConflict);
   await assert.rejects(j.act(capture({ ...historical, visit: { attemptId: 'unknown' } })), JournalConflict);

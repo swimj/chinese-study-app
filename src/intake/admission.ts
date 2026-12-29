@@ -1,4 +1,4 @@
-// Whether a scrapbook word earns practice is derived from the append-only record.
+// Whether a saved word earns practice is derived from the append-only record.
 import type { Store } from '../storage/unit.ts';
 import type { MessageAuthor } from '../tutor/message-selection.ts';
 import type { LookupEncounter } from '../reading/lookup-encounters.ts';

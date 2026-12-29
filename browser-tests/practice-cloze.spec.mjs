@@ -122,10 +122,11 @@ fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit
   await field.press('Enter');
   await expect(page.locator('#practice-body .feedback')).toContainText('Correct');
   const answer = (await read()).attempts.at(-1);
-  await page.goto(fixtureURL + '/#scrapbook');
-  const link = page.locator('[data-piece="saved:' + piece.id + '"] a.scrap');
-  await expect(link).toContainText(piece.detail);
-  await expect(link).toContainText(piece.source);
+  await page.goto(fixtureURL + '/#home/save/saved%3A' + piece.id);
+  const savedDetail = page.locator('[data-save-key="saved:' + piece.id + '"]');
+  await expect(savedDetail).toContainText(piece.detail);
+  await expect(savedDetail).toContainText(piece.source);
+  const link = savedDetail.getByRole('link', { name: /Open answer/ });
   await expect(link).toHaveAttribute('href', '#practice/attempt/' + answer.id);
   await link.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('practice-piece.png') });

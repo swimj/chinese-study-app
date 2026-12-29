@@ -178,7 +178,7 @@ test('the floating tutor fits above a phone keyboard with a long source and draf
       tutorOpen: true, tutorContext: { label: '河边的报刊亭 '.repeat(35) },
     }));
   });
-  await page.goto('/#scrapbook');
+  await page.goto('/#library');
   await expect(page.locator('#tutor-context')).toBeVisible();
   const field = page.locator('#tutor-draft');
   await field.fill(long);

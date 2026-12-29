@@ -74,12 +74,12 @@ test('reading a preview leaves later questions under Journal, including the save
   }
 });
 
-test('a saved reflection links back to the quoted message and gives Tutor the discussion context', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
-  await page.goto(fixtureURL + '/#scrapbook');
+test('Talk opens a past reflection and gives Tutor its context without displaying takeaways', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+  await page.goto(fixtureURL);
   const journal = await state(page);
   const reflection = journal.reflections.find(r => r.threadId !== journal.activeThreadId);
   const [note] = reflection.takeaways;
-  await page.locator('.scrap-takeaway').filter({ hasText: note.quote }).press('Enter');
+  await page.goto(fixtureURL + '/#chat/reflection/' + reflection.id);
   await expect(page).toHaveURL(fixtureURL + '/#chat/reflection/' + reflection.id);
   await expect(page.locator('#thread-picker')).toHaveValue(reflection.threadId);
   const review = page.locator('.reflection-summary');
@@ -93,30 +93,12 @@ test('a saved reflection links back to the quoted message and gives Tutor the di
   await expect(review.locator('p')).toBeHidden();
   await review.locator('summary').press('Enter');
   await page.screenshot({ path: info.outputPath('conversation-enlarged.png'), fullPage: true });
-  await review.getByRole('link', { name: note.quote }).press('Enter');
-  await expect(page.locator('#annotation-panel')).toContainText(note.text);
-  await expect(page.locator('#chat-line-' + note.messageId)).toContainText(note.quote);
-  await page.keyboard.press('Escape');
+  await expect(review.getByRole('link')).toHaveCount(0);
+  await expect(page.locator('#chat-history')).not.toContainText(note.text);
+  await expect(page.locator('#tutor-history')).not.toContainText(reflection.overview);
   await review.getByRole('button', { name: 'Discuss reflection' }).press('Enter');
   await expect(about(page)).toHaveText('About this reflection');
   expect(await send(page, 'Can you explain this?')).toMatchObject({ referenceId: reflection.id, source: reflection.overview });
-});
-
-test('Point to something attaches one scrapbook piece once', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL + '/#scrapbook');
-  await open(page);
-  await field(page).fill('Tell me about this');
-  await expect(about(page)).toBeHidden();
-  await page.locator('#tutor-point').click();
-  const piece = page.locator('#saved-items .scrap').first();
-  const title = await piece.evaluate(el => el.closest('.cluster').querySelector('.cluster-title').textContent);
-  const text = (await piece.innerText()).replace(/\s+/g, ' ').trim();
-  await piece.click();
-  const lead = (await piece.locator('q, mark, strong').first().textContent()).trim();
-  const label = lead.length > 24 ? lead.slice(0, 23) + '…' : lead;
-  await sendPair(page, { surface: 'home', sourceLabel: label, source: [title, text].filter(Boolean).join('\n') },
-    { surface: 'home', source: 'Scrapbook' });
-  await expect(page.locator('.asked')).toHaveCount(0);
 });
 
 async function ask(page, url) {

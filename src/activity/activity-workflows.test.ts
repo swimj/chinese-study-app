@@ -1,3 +1,4 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -515,8 +516,8 @@ test('opening an older journal discards automatic pictures once and retains past
     await settled(() => !journal.busy());
     const note = activity.report(24).actions.find(row => row.reference === noteId)!;
     assert.deepEqual(activity.trace(note.id)!.spans.filter(span => span.kind === 'model').map(span => span.label), ['notice']);
-    await journal.act({ type: 'boardGroup', id: randomUUID(), key: 'read:after-the-show', disposition: 'archived' });
-    await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'saved', pieceId: journal.get().saved[0].id });
+    await journal.act({ type: 'organizeReadings', id: randomUUID(), documentIds: ['after-the-show'], disposition: 'archived' });
+    recordOldDeletion(path, 'saved', journal.get().saved[0].id);
   } finally { journal.close(); }
 
   const stored = () => db.prepare('select body, revision from journal').get()!;

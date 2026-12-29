@@ -18,7 +18,7 @@ import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, readingTurns, referenceForSource } from './reading.js';
 import { createHomeHistory } from './home-history.js';
 import { createLibrary } from './library.js';
-import { createScrapbook, dailyMixSummary, exhaustedDailyMix, practiceOffer, readingOffer, savedPieceHref, homeEntries } from './scrapbook.js';
+import { visibleAnnotations, dailyMixSummary, exhaustedDailyMix, practiceOffer, readingOffer, savedPieceHref, homeEntries } from './home.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
@@ -30,7 +30,7 @@ if (account) {
 }
 
 const get = (id) => document.getElementById(id);
-const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', read: 'Reading', chat: 'Conversation', practice: 'Practice' };
+const labels = { home: 'Journal', library: 'Library', read: 'Reading', chat: 'Conversation', practice: 'Practice' };
 const uiKey = document.body.dataset.uiKey;
 function readUi() {
   try {
@@ -45,7 +45,6 @@ if (ui.tutorRetry && !ui.pending) {
   ui.pending = ui.tutorRetry;
   delete ui.tutorRetry;
 }
-delete ui.scrapView; // Discard the old table position on the next session write.
 function persist() {
   try {
     writeDraft(uiKey, JSON.stringify(ui));
@@ -83,14 +82,35 @@ function link(title, href, cls) {
   return a;
 }
 function route() {
-  const [name, kind, value] = location.hash.slice(1).split('/');
-  const page = name === 'saved' ? 'scrapbook' : name;
+  const [page, kind, value] = location.hash.slice(1).split('/');
   let id;
   try { id = decodeURIComponent(value || ''); } catch { /* Malformed IDs stay distinct from an omitted ID. */ }
   return { page: Object.hasOwn(labels, page) ? page : 'home', kind, id };
 }
 function href(page, kind, id) {
   return '#' + page + (kind ? '/' + kind + '/' + encodeURIComponent(id) : '');
+}
+// Old list and archive bookmarks have no destination beyond Home.
+// Wait for the journal before resolving a piece so reloads work too.
+function redirectSavedLink() {
+  if (!/^#(?:scrapbook|saved)(?:\/|$)/.test(location.hash)) return;
+  const { id } = route();
+  let destination;
+  if (location.hash.startsWith('#scrapbook/piece/') && id) {
+    if (!state) return;
+    if (id.startsWith('saved:')) destination = href('home', 'save', id);
+    if (id.startsWith('annotation:')) {
+      const note = state.annotationThreads.find(t => t.id === id.slice('annotation:'.length));
+      if (note?.anchor.surface === 'read') destination = href('read', 'annotation', note.id);
+      else if (note) destination = href('home', 'save', id);
+    }
+    if (id.startsWith('line:')) {
+      const line = id.slice('line:'.length);
+      destination = href('home', 'save', 'line:' + (state.chatParents?.[line] || line));
+    }
+  }
+  history.replaceState(null, '', destination || location.href.split('#')[0]);
+  return !destination;
 }
 function sourceHref(ref) {
   if (ref.kind === 'annotation') {
@@ -157,6 +177,7 @@ function setFullState(updated, fromHistory = false) {
   // practiceRevision, so preserve their newer card when a slower chat lands.
   if (state && updated.revision < state.revision) return false;
   updated.reading = readingFrom(updated);
+  updated.annotationThreads = visibleAnnotations(updated);
   const newerPractice = state && state.practiceRevision > updated.practiceRevision;
   fullPracticeRevision = updated.practiceRevision;
   if (newerPractice) {
@@ -247,7 +268,7 @@ const annotations = createAnnotations({
     await postJson('/api/reader-lookup/feedback', { id });
     if (Object.keys(state.historyWords ?? {}).length) {
       // An already saved selection may now need its sentence instead.
-      refreshScrapbookProgress().catch(() => { /* Retry with the next full state. */ });
+      refreshIntakeProgress().catch(() => { /* Retry with the next full state. */ });
     }
   },
   async reportLookupShown(id, clientMs) {
@@ -285,34 +306,35 @@ const capture = createCapture({
   openReading(url) { importUrl = url; location.hash = 'home/import'; },
   uploadScreenshot,
   canSubmit: () => Boolean(state && !busy && !ui.pending),
-  refresh: refreshScrapbookProgress,
+  refresh: refreshIntakeProgress,
 });
-function watchScrapbookProgress() {
+function watchIntakeProgress() {
   const hiddenInPractice = page === 'practice' && !ui.tutorOpen;
   capture.watch(hiddenInPractice ? [] : state.wordIntakes, hiddenInPractice ? [] : state.saved);
 }
-async function refreshScrapbookProgress() {
+async function refreshIntakeProgress() {
   const revision = requestRevision;
   const updated = await responseJson(await journalRequest('/api/state', { cache: 'no-store' }));
   if (revision !== requestRevision || busy || ui.pending) return;
-  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor', 'tutorParents', 'historyExchanges', 'undatedQuestions', 'historyWords', 'annotationThreads', 'readingQuestions']
+  updated.annotationThreads = visibleAnnotations(updated);
+  if (['saved', 'wordIntakes', 'board', 'tutor', 'tutorParents', 'chatParents', 'historyExchanges', 'undatedQuestions', 'historyWords', 'annotationThreads', 'readingQuestions']
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
   state.wordIntakes = updated.wordIntakes;
   state.saved = updated.saved;
   state.reading = readingFrom(updated);
   state.board = updated.board;
-  state.activity = updated.activity;
   state.tutor = updated.tutor;
   state.readingQuestions = updated.readingQuestions;
   state.historyExchanges = updated.historyExchanges;
   state.historyWords = updated.historyWords;
   state.annotationThreads = updated.annotationThreads;
   state.tutorParents = updated.tutorParents;
+  state.chatParents = updated.chatParents;
   state.undatedQuestions = updated.undatedQuestions;
   renderTutor();
   annotations.render();
-  watchScrapbookProgress();
-  renderScrapbook();
+  watchIntakeProgress();
+  renderWall();
   loadReadingPreviews();
 }
 // A pending request from an older tab cannot start a retired session type.
@@ -351,7 +373,7 @@ const reader = createReading({
     }
     state.reading = readingFrom(updated);
     reader.render(state);
-    renderScrapbook();
+    renderWall();
     if (page === 'library') library.render(state);
     loadReadingPreviews();
     return 'saved';
@@ -380,12 +402,6 @@ function dismissImport() {
 get('close-import').onclick = dismissImport;
 importDialog.oncancel = event => { event.preventDefault(); dismissImport(); };
 
-const scrapbook = createScrapbook({
-  host: get('scrapbook'), list: get('saved-items'), node, link, submit,
-  openThread: async (id) => {
-    if (id === state.activeThreadId || await submit({ type: 'selectThread', threadId: id })) location.hash = 'chat';
-  },
-});
 get('jump-to-tools').onclick = () => {
   const tool = document.querySelector('#room-actions button:not(:disabled)');
   (tool?.checkVisibility({ visibilityProperty: true }) ? tool : get('new-quick-chat')).focus({ preventScroll: true });
@@ -424,26 +440,11 @@ function labelTutorToggle() {
   get('tutor-toggle-label').textContent = open ? 'Question' : title;
   labelled(tutorToggle, open ? 'Minimize question' : waiting && !draft ? 'Tutor has a question' : title);
 }
-const pointButton = get('tutor-point');
-function setPointing(on) {
-  rail.roomAccess(on);
-  pointButton.setAttribute('aria-pressed', String(on));
-  pointButton.textContent = on ? 'Choose a scrapbook piece' : 'Point to something';
-}
-pointButton.onclick = event => {
-  if (pointButton.getAttribute('aria-pressed') === 'true') { scrapbook.stopPicking(); return; }
-  setPointing(true);
-  scrapbook.pick({
-    keyboard: event.detail === 0,
-    onPick: piece => primeTutor({ label: piece.label, surface: 'home', source: piece.source }),
-    done: () => setPointing(false),
-  });
-};
 const library = createLibrary({ get, node, link, href, submit });
 // Reading snapshots are immutable. Fetch the short excerpts for the visible room once.
 const readingPreviews = new Map();
 function loadReadingPreviews() {
-  if (!['home', 'scrapbook'].includes(page)) return;
+  if (page !== 'home') return;
   const elements = document.querySelectorAll('[data-page="' + page + '"] [data-reading-preview]');
   for (const element of elements) {
     const url = element.dataset.readingPreview;
@@ -492,7 +493,7 @@ function renderReadingProgress(bar, progress) {
   fade();
 }
 const homeHistory = createHomeHistory({ get, node, link, submit, loadReadingPreviews });
-function renderWall(clusters) {
+function renderWall() {
   renderPracticeTicket();
   const reading = readingOffer(state);
   const book = get('wall-read');
@@ -507,7 +508,7 @@ function renderWall(clusters) {
   renderReadingProgress(book.querySelector('.home-reading-progress'), reading?.progress);
   get('continue-reading').hidden = !reading?.progress;
   get('percent-read').textContent = reading?.progress ? reading.progress.percent + '% read' : '';
-  homeHistory.render(homeEntries(state, clusters), state);
+  homeHistory.render(homeEntries(state), state);
 }
 
 const rail = createChatRail({
@@ -533,10 +534,14 @@ function acceptRailState(updated, closedId) {
 
 // Use the server's existing exchange boundaries. A delayed word reply can
 // follow unrelated messages, so DOM adjacency alone isn't enough.
-function questionId(index) {
-  const turn = state.tutor[index];
+// Keep the original turn order for reading indexes and expectedLastTurnId.
+function tutorConversation() {
+  return state.tutor.filter(turn => turn.kind !== 'observation');
+}
+function questionId(turns, index) {
+  const turn = turns[index];
   const id = turn.role === 'user' ? turn.id
-    : turn.wordIntakeId || turn.captureQuestionId || state.tutor[index - 1]?.id;
+    : turn.wordIntakeId || turn.captureQuestionId || turns[index - 1]?.id;
   return state.tutorParents?.[id] || id;
 }
 function showQuestion() {
@@ -545,9 +550,10 @@ function showQuestion() {
   homeHistory.focusQuestion(focused);
   const log = get('tutor-history');
   if (log.dataset.reading) return;
-  state.tutor.forEach((turn, i) => {
+  const turns = tutorConversation();
+  turns.forEach((turn, i) => {
     const row = log.children[i];
-    const parent = focused && questionId(i);
+    const parent = focused && questionId(turns, i);
     if (row) row.hidden = Boolean(focused && parent !== focused && !ui.questionTurns?.includes(parent));
   });
 }
@@ -586,7 +592,6 @@ function setTutor(open, focus = false, remember = true, opener = document.active
       else history.replaceState(null, '', location.href.split('#')[0]);
     }
   }
-  if (!open && typeof scrapbook !== 'undefined') { scrapbook.stopPicking(); scrapbook.clearAsked(); }
   const body = get('tutor-body');
   const changed = tutorToggle.getAttribute('aria-expanded') !== String(open);
   if (!open && body.contains(document.activeElement)) tutorToggle.focus({ preventScroll: true });
@@ -597,7 +602,7 @@ function setTutor(open, focus = false, remember = true, opener = document.active
   labelTutorToggle();
   rail.tutorChanged(open);
   showQuestion();
-  if (state) watchScrapbookProgress();
+  if (state) watchIntakeProgress();
   body.inert = !open;
   body.setAttribute('aria-hidden', String(!open));
   displayPendingError();
@@ -634,11 +639,12 @@ function showReadingQuestions(opener) {
 }
 function openExchange(id) {
   if (!id) return false;
-  const index = state.tutor.findIndex(turn => turn.id === id);
+  const turns = tutorConversation();
+  const index = turns.findIndex(turn => turn.id === id);
   if (index < 0) return false;
   if (page === 'read') renderTutor(false);
-  const turn = state.tutor[index];
-  const root = questionId(index);
+  const turn = turns[index];
+  const root = questionId(turns, index);
   if (root !== ui.questionId) delete ui.questionTurns;
   ui.questionId = root;
   // Previews link an answer. History links the learner's original.
@@ -697,7 +703,6 @@ function hasTutorDraft() {
 function expireUnusedAbout() {
   if (!ui.tutorContext || hasTutorDraft()) return;
   delete ui.tutorContext;
-  scrapbook.clearAsked();
   persist();
   renderTutorContext();
 }
@@ -732,7 +737,6 @@ function primeTutor(context, opener) {
 }
 function chooseReply(reply) {
   delete ui.pendingTutorContext;
-  scrapbook.clearAsked();
   delete ui.tutorContext;
   ui.tutorReply = reply;
   const legacyDraft = ui.wordReplies?.[reply.wordReplyTo?.intakeId];
@@ -745,7 +749,6 @@ function chooseReply(reply) {
   setTutor(true, true);
 }
 function clearTutorTarget() {
-  scrapbook.clearAsked();
   delete ui.tutorContext;
   delete ui.tutorReply;
   // Clearing an older reply must also leave the latest question unselected.
@@ -788,14 +791,12 @@ function markBusy(value) {
   if (state) annotations.render();
 }
 function messageNode(message, casual = false) {
-  const observation = message.kind === 'observation';
-  const el = node('div', undefined, 'message' + (observation ? ' observation' : message.role === 'user' ? ' out' : ''));
+  const el = node('div', undefined, 'message' + (message.role === 'user' ? ' out' : ''));
   if (casual && message.id) {
     el.id = 'chat-line-' + message.id;
     el.tabIndex = -1;
   }
-  if (!observation) el.append(node('span', message.role === 'user' ? 'You: ' : casual ? 'Conversation partner: ' : 'Tutor: ', 'sr'));
-  if (observation) el.append(node('span', 'Tutor’s note', 'small'));
+  el.append(node('span', message.role === 'user' ? 'You: ' : casual ? 'Conversation partner: ' : 'Tutor: ', 'sr'));
   const ref = message.reference;
   if (ref && sourceHref(ref)) {
     const a = link(ref.label + ' ↗', sourceHref(ref), 'source-link');
@@ -901,7 +902,7 @@ function renderTutor(reading = Boolean(get('tutor-history').dataset.reading)) {
   const atEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 48;
   const target = route();
   const documentId = reading && page === 'read' && readingReference(target, routeAnnotation(target))?.split('/')[0];
-  const turns = documentId ? readingTurns(state, documentId) : state.tutor;
+  const turns = documentId ? readingTurns(state, documentId) : tutorConversation();
   const changed = log.dataset.reading !== (documentId || '');
   log.dataset.reading = documentId || '';
   if (changed) log.replaceChildren();
@@ -944,7 +945,7 @@ function renderTutor(reading = Boolean(get('tutor-history').dataset.reading)) {
   });
   for (const extra of existing.slice(turns.length)) extra.remove();
   showQuestion();
-  tutorPreviews.render(state);
+  tutorPreviews.render(state, tutorConversation());
   labelTutorToggle();
   if (!turns.length && ui.pending?.type !== 'tutor' && !ui.tutorRetry)
     log.replaceChildren(node('p', documentId ? readingLabel(state, documentId) : 'What’s on your mind?', 'sub'));
@@ -954,12 +955,8 @@ function renderTutor(reading = Boolean(get('tutor-history').dataset.reading)) {
 function reflectionSummary(reflection) {
   const el = node('details', undefined, 'reflection-summary');
   el.id = 'reflection-' + reflection.id;
-  const count = reflection.takeaways.length;
-  el.append(node('summary', count ? 'Reflection · ' + count + (count === 1 ? ' note' : ' notes') : 'Reflection'));
+  el.append(node('summary', 'Reflection'));
   el.append(trackDisplay(node('p', reflection.overview), { kind: 'reflection', id: reflection.id }));
-  for (const takeaway of reflection.takeaways) {
-    el.append(link('“' + takeaway.quote + '”', href('chat', 'annotation', takeaway.annotationId), 'reflection-quote'));
-  }
   el.append(button('Discuss reflection', () => primeTutor({
     surface: 'chat', referenceId: reflection.id, source: reflection.overview, label: 'this reflection',
   }), 'text-button'));
@@ -982,7 +979,6 @@ function renderChat() {
     renderedThread = state.activeThreadId;
     log.replaceChildren();
   }
-  // Keep existing turns in the live log. A reflection’s visible notes can change when the learner deletes a piece.
   const entries = [];
   state.chat.forEach((message, i) => {
     entries.push({ key: 'turn-' + message.id, message });
@@ -992,17 +988,10 @@ function renderChat() {
   const matches = Array.from(log.children).every((el, i) => el.dataset.entry === entries[i]?.key);
   if (!matches) log.replaceChildren();
   entries.forEach((entry, i) => {
-    const existing = log.children[i];
-    const noteCount = entry.snapshot && String(entry.snapshot.takeaways.length);
-    if (existing && existing.dataset.noteCount === noteCount) return;
+    if (log.children[i]) return;
     const el = entry.snapshot ? reflectionSummary(entry.snapshot) : messageNode(entry.message, true);
     el.dataset.entry = entry.key;
-    if (entry.snapshot) {
-      el.dataset.noteCount = noteCount;
-      el.open = existing?.open || false;
-    }
-    if (existing) existing.replaceWith(el);
-    else log.append(el);
+    log.append(el);
   });
   setComposerValue(chatDraft, ui.chatDrafts?.[state.activeThreadId] || '');
 }
@@ -1336,7 +1325,7 @@ function cancelPracticePoll() {
   practicePoll = undefined;
 }
 function mergePracticeView({ revision, practice, attempts, notice, observations }) {
-  // Activity and scrapbook links can still open an older attempt during this visit.
+  // History links can still open an older attempt during this visit.
   if (revision < state.practiceRevision) return;
   state = { ...state, practiceRevision: revision, practice, notice, attempts: mergeAttempts(state.attempts, attempts) };
   for (const attempt of attempts) compactAttemptRevisions.set(attempt, revision);
@@ -1758,36 +1747,15 @@ function renderExercise(card, result, attempt, continueLabel) {
   }
   return body;
 }
-function renderScrapbook() {
-  renderWall(scrapbook.render(state));
-  const activity = get('activity-list');
-  const focused = activity.contains(document.activeElement) && document.activeElement.href;
-  activity.replaceChildren();
-  for (const item of [...state.activity].reverse()) {
-    const row = node('li');
-    const date = new Date(item.at);
-    if (Number.isFinite(date.getTime())) {
-      const time = node('time', date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), 'small');
-      time.dateTime = date.toISOString();
-      row.append(time);
-    }
-    row.append(node('p', item.text));
-    if (item.reference && sourceHref(item.reference)) row.append(link(item.reference.label + ' ↗', sourceHref(item.reference), 'text-button'));
-    else if (item.source) row.append(node('span', item.source, 'sub'));
-    activity.append(row);
-  }
-  if (focused) [...activity.querySelectorAll('a')].find(a => a.href === focused)?.focus({ preventScroll: true });
-  if (!state.activity.length) activity.append(node('li', 'No activity yet.', 'sub'));
-}
 function renderState() {
   rail.render(state);
   get('demo-footer').hidden = state.mode !== 'demo';
   renderTutor();
   renderChat();
   renderPractice();
-  watchScrapbookProgress();
+  watchIntakeProgress();
   reader.render(state);
-  renderScrapbook();
+  renderWall();
   if (page === 'library') library.render(state);
   markBusy(busy);
   loadReadingPreviews();
@@ -1797,24 +1765,6 @@ function focusTarget(el, scrollTarget = el) {
   if (!el.matches('summary, a[href], button, input, textarea, select')) el.tabIndex = -1;
   el.focus({ preventScroll: true });
   scrollTarget.scrollIntoView({ block: 'center' });
-}
-function focusScrapbookTarget(target) {
-  // Keep focus on the piece even when its notes are taller than the screen.
-  const destination = target.querySelector('.saved-photo') || target;
-  focusTarget(target, destination);
-  let scrollTop = window.scrollY;
-  const observer = new ResizeObserver(() => {
-    // Previews and photos above the link can load late. Once the viewport
-    // moves independently, leave it alone even if the layout changed too.
-    if (document.activeElement !== target || window.scrollY !== scrollTop) {
-      observer.disconnect();
-      return;
-    }
-    destination.scrollIntoView({ block: 'nearest' });
-    scrollTop = window.scrollY;
-  });
-  observer.observe(get('scrapbook'));
-  target.addEventListener('blur', () => observer.disconnect(), { once: true });
 }
 function routeAnnotation(target) {
   return target.kind === 'annotation' && state.annotationThreads.find(note => note.id === target.id && note.anchor.surface === target.page);
@@ -1831,9 +1781,9 @@ async function navigate(initial = false) {
   attemptRequest?.abort();
   cancelPracticePoll();
   practiceWaiting = false;
-  if ((previous === 'read' || previous === 'scrapbook') && !ui.pending && !loadFailed) showError('');
+  if (previous === 'read' && !ui.pending && !loadFailed) showError('');
   if (noteDialog.open) noteDialog.close();
-  if (get('board-actions').open) get('board-actions').close();
+  const plainHome = redirectSavedLink();
   // Let native fragment navigation create the history entry, then clean it
   // before any request snapshots the route. A trailing # also has an empty hash.
   if (location.hash === '#home' || (!location.hash && location.href.endsWith('#'))) {
@@ -1856,7 +1806,6 @@ async function navigate(initial = false) {
   // Remember the exit if an in-flight action postpones this read.
   if (previous === 'practice' && target.page !== 'practice') refreshAfterPractice = true;
   const historical = target.page === 'practice' && target.kind === 'attempt';
-  let refreshed = false;
   if (checkReading || revisitPractice || (state && !busy && !historical && (historyBootstrap ||
       (target.page !== 'practice' && refreshAfterPractice) || (attemptPage && state.practiceRevision < attemptPage.revision)))) {
     const hash = location.hash;
@@ -1869,7 +1818,6 @@ async function navigate(initial = false) {
       else {
         setFullState(fresh);
         renderState();
-        refreshed = true;
       }
     } catch (err) {
       if (location.hash !== hash) return;
@@ -1893,9 +1841,6 @@ async function navigate(initial = false) {
   annotations.close();
   if (target.page !== 'practice' || target.kind !== 'attempt') attemptPage = undefined;
   page = target.page;
-  // Scrapbook visits have explicit destinations, including Back from a reading.
-  if (page === 'scrapbook') history.scrollRestoration = 'manual';
-  else if (previous === 'scrapbook') history.scrollRestoration = 'auto';
   if (previous === 'read' && page !== 'read') reader.leave();
   if (previous === 'library' && page !== 'library') library.leave();
   if (previous && previous !== page) {
@@ -1907,13 +1852,10 @@ async function navigate(initial = false) {
   if (page === 'home') get('rail-home').setAttribute('aria-current', 'page');
   else get('rail-home').removeAttribute('aria-current');
   placeQuestion();
-  get('tutor-point').hidden = page !== 'scrapbook';
-  if (page !== 'scrapbook') scrapbook.stopPicking();
-  else scrapbook.showPhotos();
   // A restored full-screen chat would make the linked destination inert on a phone.
   const historyLink = page === 'home' && (target.kind === 'save' || target.kind === 'undated');
   const returningToHistory = page === 'home' && history.state?.historyReturn;
-  if (get('content').inert && (historyLink || returningToHistory || (page === 'scrapbook' && target.kind) || (page === 'chat' && target.kind === 'line'))) {
+  if (get('content').inert && (historyLink || returningToHistory || target.kind === 'annotation' || (page === 'chat' && target.kind === 'line'))) {
     ui.quickOpen = [];
     ui.tutorOpen = false;
   }
@@ -1923,8 +1865,8 @@ async function navigate(initial = false) {
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
   persist();
-  const restored = page === 'home' && (!target.kind || historyLink) && homeHistory.restore(target);
-  if (!initial && !restored && (previous !== page || page === 'scrapbook') && !target.kind) {
+  const restored = page === 'home' && (!target.kind || historyLink) && homeHistory.restore(target, plainHome);
+  if (!initial && !restored && (plainHome || (previous !== page && !target.kind))) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
@@ -1934,28 +1876,6 @@ async function navigate(initial = false) {
   if (zoneReportDue && !(page === 'practice' && target.kind === 'attempt')) {
     zoneReportDue = false;
     reportTimeZone();
-  }
-  if (!refreshed && !initial && previous !== page && page === 'scrapbook' && !busy && !ui.pending) {
-    const hash = location.hash;
-    try { await refreshScrapbookProgress(); } catch { /* The last loaded scrapbook is still available. */ }
-    if (location.hash !== hash) return;
-  }
-  if (page === 'scrapbook') {
-    let scrapbookTarget;
-    if (target.kind === 'piece') {
-      scrapbookTarget = scrapbook.piece(target.id);
-      if (!scrapbookTarget) {
-        focusTarget(get('scrapbook').querySelector('h1'));
-        showError('This piece is no longer in your saved items.');
-      }
-    } else if (target.kind === 'archive') {
-      const archive = get('board-archive');
-      archive.open = !archive.hidden;
-      scrapbookTarget = archive.hidden ? get('scrapbook').querySelector('h1') : archive.querySelector('summary');
-    } else if (previous === 'read' && !target.kind) {
-      scrapbookTarget = scrapbook.groupTitle('read:' + reader.documentId());
-    }
-    if (scrapbookTarget) focusScrapbookTarget(scrapbookTarget);
   }
   if (page === 'chat' && target.kind === 'thread' && target.id !== state.activeThreadId) {
     if (!state.threads.some(t => t.id === target.id)) { showError('This conversation could not be found.'); return; }
@@ -2239,7 +2159,6 @@ async function runAction(action) {
     else if (ui.tutorContext) {
       ui.pendingTutorContext = ui.tutorContext;
       delete ui.tutorContext;
-      scrapbook.clearAsked();
     }
     if (tutorDraft.value.trim() === action.message) {
       setComposerValue(tutorDraft, '');
@@ -2500,7 +2419,7 @@ function tutorDestination() {
     const { label, ...target } = reply;
     return { surface: 'home', source: label, ...target };
   }
-  const context = ui.tutorContext || { surface: page === 'scrapbook' || page === 'library' ? 'home' : page, source, referenceId };
+  const context = ui.tutorContext || { surface: page === 'library' ? 'home' : page, source, referenceId };
   const sourceLabel = context.label || (page === 'chat' ? thread().title : reading?.title);
   return { source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel,
     practiceSelection: context.practiceSelection, messageSelection: context.messageSelection };

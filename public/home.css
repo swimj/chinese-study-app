@@ -1,3 +1,33 @@
+body[data-view="home"] .masthead,
+body[data-view="home"] .journal > footer { display: none; }
+body[data-view="home"] .journal { padding: 0; }
+body[data-view="home"] .layout,
+body[data-view="home"] .layout.with-tutor { display: block; }
+body[data-view="home"] #notice {
+  position: fixed;
+  z-index: 20;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.developer-tools { margin-block: 1.2rem; }
+.developer-tools summary { cursor: pointer; margin-bottom: .5rem; }
+
+.external-quote { white-space: pre-wrap; }
+.external-triage {
+  border-top: 1px solid var(--line);
+  margin-top: .65rem;
+  padding-top: .55rem;
+  font-size: .85rem;
+  line-height: 1.45;
+}
+.external-triage ul { margin: 0; padding-inline-start: 1rem; }
+.external-triage p { margin: 0; }
+.external-triage ul + p { margin-top: .35rem; }
+.external-triage button { margin-top: .35rem; }
+.external-intake-status { display: block; }
+.external-notes { list-style: none; margin: 0; padding: 0; }
+
 .home {
   --rule: #cccac4;
   position: relative;
@@ -333,7 +363,7 @@
   .home-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) .masthead { display: none; }
+body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) .masthead { display: none; }
 
 #history-entries h3 {
   display: flex;

@@ -1,3 +1,4 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -17,49 +18,36 @@ const demo = {
   friend: async (ctx: TurnContext) => demoFriend(ctx),
 };
 
-test('board dispositions persist without changing their sources or learning evidence', async () => {
+test('opening an old journal preserves saves, notes, observations, events and visibility marks', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'journal-board-'));
   const path = join(directory, 'fixture.sqlite');
   try {
     const before = await buildFixture(path);
     const db = new DatabaseSync(path);
-    let journal = openJournal(path, demo);
+    const documentId = before.reading.documents[0].id;
+    const docKey = 'read:' + documentId;
+    const chatKey = 'chat:' + before.activeThreadId;
+    const note = before.annotationThreads.find(t => t.anchor.surface === 'read')!;
+    const takeaway = before.reflections[0].takeaways[0];
+    const word = before.saved.find(item => item.kind === 'Word')!;
+    const pieces = [
+      { kind: 'annotation', pieceId: note.id },
+      { kind: 'annotation', pieceId: takeaway.annotationId },
+      { kind: 'saved', pieceId: word.id },
+      { kind: 'line', pieceId: before.chat.find(m => m.role === 'user')!.id },
+    ] as const;
+    for (const { kind, pieceId } of pieces) recordOldDeletion(path, kind, pieceId);
+    db.prepare("UPDATE journal SET body=json_set(body,'$.board.archivedGroups',json(?),'$.board.deletedGroups',json(?))")
+      .run(JSON.stringify([docKey, 'chat:first']), JSON.stringify([chatKey]));
+    const evidence = () => [db.prepare('SELECT body FROM journal WHERE id=1').get(), events(db), judgments(db), targets(db)];
+    const original = evidence();
+    const journal = openJournal(path, demo);
     try {
-      const evidence = () => [events(db), judgments(db), targets(db)];
-      const record = evidence();
-      const original = db.prepare('SELECT body FROM journal WHERE id=1').get()!;
-      const group = (key: string, disposition: 'archived' | 'deleted' | 'visible') =>
-        journal.act({ type: 'boardGroup', id: randomUUID(), key, disposition });
-      const docKey = 'read:' + before.reading.documents[0].id;
-      const chatKey = 'chat:' + before.activeThreadId;
-      await group(docKey, 'archived');
-      await group(chatKey, 'archived');
-      await group(docKey, 'archived');
-      assert.deepEqual(journal.get().board.archivedGroups, [docKey, chatKey]);
-      await group(chatKey, 'visible');
-      await group(chatKey, 'deleted');
-      await assert.rejects(group(chatKey, 'visible'), /deleted/);
-      await assert.rejects(group('loose', 'archived'), /unavailable/);
-
-      const note = before.annotationThreads.find(t => t.anchor.surface === 'read')!;
-      const takeaway = before.reflections[0].takeaways[0];
-      const word = before.saved.find(item => item.kind === 'Word')!;
-      const pieces = [
-        { kind: 'annotation', pieceId: note.id },
-        { kind: 'annotation', pieceId: takeaway.annotationId },
-        { kind: 'saved', pieceId: word.id },
-        { kind: 'line', pieceId: before.chat.find(m => m.role === 'user')!.id },
-      ] as const;
-      for (const piece of pieces) {
-        const action = { id: randomUUID(), type: 'deletePiece', ...piece } as const;
-        await journal.act(action);
-        await journal.act(action);
-      }
-      await assert.rejects(journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'saved', pieceId: note.id }), /unavailable/);
-      journal.close();
-      journal = openJournal(path, demo);
       const view = journal.get();
-      assert.deepEqual(view.board.archivedGroups, [docKey]);
+      assert.deepEqual(evidence(), original);
+      assert.ok(view.historyExchanges.some(e => e.threadId === 'first'));
+      assert.ok(!view.historyExchanges.some(e => e.threadId === before.activeThreadId));
+      assert.deepEqual(view.board.archivedGroups, [docKey, 'chat:first']);
       assert.deepEqual(view.board.deletedGroups, [chatKey]);
       assert.deepEqual(view.board.deletedPieces.map(({ kind, pieceId }) => ({ kind, pieceId })), pieces);
       assert(!view.reading.annotations.some(n => n.id === note.id));
@@ -67,10 +55,14 @@ test('board dispositions persist without changing their sources or learning evid
       assert(!view.reflections[0].takeaways.some(t => t.annotationId === takeaway.annotationId));
       assert.deepEqual(view.chat, before.chat);
       assert.deepEqual(view.practice, before.practice);
-      const persisted = db.prepare('SELECT body FROM journal WHERE id=1').get()!;
-      assert.deepEqual({ ...JSON.parse(String(persisted.body)), board: null }, { ...JSON.parse(String(original.body)), board: null });
-      assert.deepEqual(evidence(), record);
 
+      const organize = (disposition: 'archived' | 'visible' | 'deleted', id = documentId) =>
+        journal.act({ type: 'organizeReadings', id: randomUUID(), documentIds: [id], disposition });
+      await assert.rejects(organize('archived', chatKey), /unavailable/);
+      assert.deepEqual((await organize('visible')).board.archivedGroups, ['chat:first']);
+      assert.deepEqual((await organize('archived')).board.archivedGroups, ['chat:first', docKey]);
+      assert.deepEqual((await organize('deleted')).board.deletedGroups, [chatKey, docKey]);
+      await assert.rejects(organize('visible'), /deleted/);
       await assert.rejects(journal.act({
         type: 'annotationPost', id: randomUUID(), annotationId: note.id, askTutor: false, message: 'stale reply',
       }), /unavailable/);
@@ -117,7 +109,7 @@ test('a slower explicit save can reuse a hidden word, but a subsequent deletion 
       };
       await save();
       await preparing;
-      await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'saved', pieceId: word.id });
+      recordOldDeletion(path, 'saved', word.id);
       release();
       await settle();
       assert(journal.get().board.deletedPieces.some(p => p.pieceId === word.id));
@@ -153,9 +145,8 @@ test('old journals keep distinct, stable IDs for duplicate observations and tuto
       assert(ids.every(Boolean));
       assert.equal(new Set(ids).size, 4);
       assert.deepEqual(journal.get().board, { archivedGroups: [], deletedGroups: [], deletedPieces: [] });
-      await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'observation', pieceId: ids[0] });
+      await journal.act({ type: 'timeZone', id: randomUUID(), timeZone: 'UTC' });
       assert.deepEqual(journal.get().tutor.map(m => m.id), ids);
-      assert.deepEqual(journal.get().board.deletedPieces.map(p => p.pieceId), [ids[0]]);
     } finally {
       journal.close();
     }

@@ -136,7 +136,7 @@ test('a complete import reopens in the Journal with the same records, lookup evi
     const stored = db.journal;
     for (const key of ['media', 'mediaJobs', 'mediaDecisions']) assert.ok(!(key in stored));
     assert.deepEqual(stored.settings, { timeZone: zone });
-    assert.deepEqual(stored.board.deletedPieces, original.state.board.deletedPieces);
+    assert.deepEqual(stored.board, original.state.board);
     assert.deepEqual(stored.board.deletedPieces.map(p => p.kind), ['saved', 'line', 'observation']);
     const actual = practiceAdmission(db, readingEvidence(workspace));
     assert.deepEqual(actual.outcomes, outcomes);
@@ -158,6 +158,7 @@ test('a complete import reopens in the Journal with the same records, lookup evi
     const journal = openJournal(workspace, { mode: 'demo', tutor: unexpected, friend: unexpected }, createActivity(db));
     try {
       const state = journal.getForAttempt();
+      assert.ok(state.historyExchanges.some(e => e.threadId === state.activeThreadId));
       // Both views normalize pre-ID messages and surface unanswered word
       // questions from older journals. Compare with the local app's view.
       for (const field of ['saved', 'reading', 'tutor', 'reflections', 'annotationThreads', 'wordIntakes',

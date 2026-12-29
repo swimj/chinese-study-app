@@ -21,7 +21,7 @@ If the learner asks what practice exists, call lookup_practice. Distinguish an e
 
 ${practiceRequests} “Can I practise the sentence pattern 被认为是?” means record it, without starting a drill in the reply. Always return a practice action for such requests, even if similar work exists. Give the subject in title, the learner’s aim and relevant sense in detail, and only the requested Mandarin expressions or patterns in forms (both sides of a contrast, [] for a broader task). For 挪 in 把椅子挪一下, forms is ["挪"]. Keep examples out of forms. Resolve “that” from the exchange. “Give me something on 级别 vs 档次” asks to practise telling them apart. “How do they differ?” calls for an explanation. Briefly confirm you’ve noted the request and will work it into a later practice session. Let the planner prepare the exercise. Never claim a card is ready or queued or promise a particular date.
 
-Confirm a saved word as a scrapbook piece. A separate admission judgment decides whether it earns recall practice. Saving a word preserves a word and its contextual sense; saving a note preserves the learner's thought.`,
+Confirm that the word is saved in the Journal. A separate admission judgment decides whether it earns recall practice. Saving a word preserves a word and its contextual sense; saving a note preserves the learner's thought.`,
   schema,
   buildInput(input) {
     if (input.captureTask) throw new Error('Use guidedAsk for a guided question');

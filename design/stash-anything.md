@@ -3,7 +3,7 @@
 Use this when designing or reviewing how a learner brings a fragment of life
 into the journal and how the journal receives it. The [interface](../DESIGN.md)
 places Home and Tutor in the rest of the app. The [learning model](../MODEL.md)
-explains how a piece in the Scrapbook relates to what the learner practices.
+explains how a save in History relates to what the learner practices.
 The [README](../README.md) describes what learners can do today.
 
 ## What the learner brings
@@ -74,7 +74,7 @@ alone can tell the tutor where to look.
 A [tap or drag](../public/photo-focus.js) marks a region without cropping
 the scene. On a sign saying 老板去接娃，马上回来 someone can ask about 娃
 and keep the whole message. **Just keep it** saves the photo and selection
-in Scrapbook without starting a conversation or practice.
+in History without starting a conversation or practice.
 
 ## How much help to offer
 

@@ -1,16 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dailyEntries, historyDay } from '../../public/home-history.js';
-import * as scrapbook from '../../public/scrapbook.js';
+import * as home from '../../public/home.js';
 import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, readingSummary } from './reading.ts';
 
 // Project these editable journal fixtures the same way as a full-state response.
 function publicView(state) {
-  const documents = state.reading.documents.map(doc => readingSummary(doc, state.reading, state.saved));
-  return { ...state, reading: { ...state.reading, documents } };
+  const documents = state.reading.documents.map(doc => readingSummary(doc, state.reading));
+  return { ...state, annotationThreads: home.visibleAnnotations(state), reading: { ...state.reading, documents } };
 }
-const buildScrapbook = (state) => scrapbook.buildScrapbook(publicView(state));
-const libraryReadings = state => scrapbook.libraryReadings(publicView(state));
+const libraryReadings = state => home.libraryReadings(publicView(state));
 const kiosk = { id: 'kiosk', title: '河边的报刊亭', paragraphs: [{ id: 'p1', text: '每次路过，我总觉得亭子在等什么人。' }, { id: 'p2', text: '窗台上搁着半杯茶。' }, { id: 'p3', text: '窗子还开着。' }] };
 const encore = { id: 'encore', title: '散场以后', paragraphs: [{ id: 'e1', text: '演唱会散场了。' }] };
 
@@ -39,75 +38,26 @@ function journal(overrides = {}) {
     ...overrides,
   };
 }
-const byKey = (clusters) => Object.fromEntries(clusters.map((c) => [c.key, c]));
 
-test('board edits hide groups and pieces in place while keeping their sources available', () => {
-  const state = journal({ board: {
-    archivedGroups: ['read:kiosk'], deletedGroups: ['chat:library'], deletedPieces: [{ kind: 'annotation', pieceId: 'r1-takeaway-0' }],
-  } });
-  const visible = byKey(buildScrapbook(state));
-  assert.deepEqual(Object.keys(visible).sort(), ['chat:birds', 'loose', 'read:encore']);
-  assert.deepEqual(visible['chat:birds'].scraps.map(s => [s.title, s.also]), [['等', []]]);
-  assert.deepEqual(visible.loose.scraps.map(s => s.title || s.quote), ['报备', '等什么人']);
-  assert.equal(state.saved.length, 3);
-  assert.equal(state.reflections[0].takeaways.length, 1);
-  assert.equal(offers(state).reading, undefined);
-  state.board.archivedGroups = [];
-  const restored = byKey(buildScrapbook(state))['read:kiosk'];
-  assert.equal(restored.scraps[0].id, 'n1');
-  assert.equal(restored.progress.at, 2);
-});
-
-test('material clusters by what it is about, takeaways once, words where they appeared', () => {
-  const clusters = buildScrapbook(journal());
-  const c = byKey(clusters);
-  assert.deepEqual(c['chat:birds'].scraps.map((s) => s.kind), ['takeaway', 'word']);
-  assert.equal(c['chat:birds'].overview, 'You talked about watching birds.');
-  assert.equal(c['chat:birds'].scraps[0].href, '#chat/reflection/r1');
-  assert.equal(c['read:encore'].title, '散场以后', 'unopened stories stay reachable from the scrapbook');
-  const note = c['read:kiosk'].scraps.find((s) => s.kind === 'note');
-  assert.deepEqual([note.quote, note.voice, note.replies], ['等什么人', 'yours', 1]);
-  const { at, of, percent } = c['read:kiosk'].progress;
-  assert.deepEqual({ at, of, percent }, { at: 2, of: 3, percent: 81 });
-  assert.equal(c['chat:library'].scraps.find((s) => s.title === '透透气')?.context, '图书馆太闷了');
-  assert.deepEqual(c.loose.scraps.map((s) => s.title), ['报备']);
-  // 等 shows up in a conversation takeaway and in the reading: one home, one link.
-  const deng = clusters.flatMap((x) => x.scraps).filter((s) => s.title === '等');
-  assert.equal(deng.length, 1);
-  assert.equal(deng[0].also.length, 1);
-  assert.equal(clusters.at(-1).key, 'loose', 'loose ends sort last');
-  assert.equal(clusters[0].key, 'chat:library', 'the open conversation sorts first');
-});
-
-test('a fresh journal still offers its readings and nothing else', () => {
-  const clusters = buildScrapbook(journal({
-    threads: [{ id: 'first', title: 'Conversation' }], activeThreadId: 'first', chat: [],
-    reflections: [], annotationThreads: [], saved: [], reading: { positions: {}, documents: [kiosk, encore] },
-  }));
-  assert.deepEqual(clusters.map((c) => c.key), ['read:kiosk', 'read:encore']);
-  assert.ok(clusters.every((c) => !c.scraps.length));
-});
-
-test('a historical whole-reading piece keeps its excerpt in the scrapbook', () => {
-  const piece = { id: 'old-reading', kind: 'Reading', title: kiosk.title, detail: 'An earlier excerpt', source: kiosk.id };
-  const clusters = buildScrapbook(journal({ saved: [piece] }));
-  const scrap = clusters.flatMap(c => c.scraps).find(s => s.id === piece.id);
-  assert.deepEqual([scrap.kind, scrap.title, scrap.meaning], ['saved', piece.title, piece.detail]);
-});
-
-test('an unreflected conversation restored while another thread is open has a board entry', () => {
-  const state = journal();
-  state.threads.push({ id: 'other', title: 'Another topic', hasTurns: true });
-  state.board = { archivedGroups: ['chat:other'] };
-  assert.equal(byKey(buildScrapbook(state))['chat:other'], undefined);
-  state.board.archivedGroups = [];
-  assert.deepEqual(byKey(buildScrapbook(state))['chat:other'].scraps, []);
+test('old chat archives allow saves and discussions, while deletions keep them hidden', () => {
+  const state = journal({ board: { archivedGroups: ['chat:birds'] }, saved: [
+    { id: 'line', title: '鸟', message: { author: 'partner', source: { kind: 'chat', threadId: 'birds', messageId: 'b1' } } },
+    { id: 'old-reading', kind: 'Reading', title: kiosk.title, detail: 'An earlier excerpt', source: kiosk.id },
+  ] });
+  const thread = state.annotationThreads[0];
+  thread.messages.push({ role: 'user', text: 'My follow-up' });
+  const { undated } = offers(state);
+  assert.deepEqual(undated.find(row => row.save.id === 'old-reading').save.detail, 'An earlier excerpt');
+  assert.equal(undated.find(row => row.key === 'saved:line').href, '#chat/line/b1');
+  assert.deepEqual(undated.find(row => row.key === 'annotation:' + thread.id).save.messages, thread.messages.slice(1));
+  state.board.deletedGroups = ['chat:birds'];
+  assert.deepEqual(offers(state).undated.map(row => row.key || row.label), ['annotation:n1', 'saved:old-reading', 'Read']);
 });
 
 function offers(state) {
   state.reading.recentIds = recentReadingIds(state.reading);
-  return { ...scrapbook.practiceOffer(state.practice), reading: scrapbook.readingOffer(publicView(state)),
-    ...scrapbook.homeEntries(state, buildScrapbook(state)) };
+  return { ...home.practiceOffer(state.practice), reading: home.readingOffer(publicView(state)),
+    ...home.homeEntries(publicView(state)) };
 }
 
 test('Home offers the current session and exact paragraph and dates only recorded visits and saves', () => {
@@ -198,7 +148,7 @@ test('a sitting starts at the previous bookmark after three hours without a visi
   assert.equal(reading.sittingStarts[story.id], story.paragraphs[1].id);
   assert.equal(reading.sittingStarts[other.id], null);
   applyReadingPosition(reading, story.id, story.paragraphs[0].id, '2026-12-13T14:30:00Z', true);
-  const { exactPercent, sittingStartPercent } = readingSummary(story, reading, []).progress;
+  const { exactPercent, sittingStartPercent } = readingSummary(story, reading).progress;
   assert.ok(exactPercent < sittingStartPercent, 'moving the bookmark back keeps the original baseline');
 });
 
@@ -222,7 +172,7 @@ test('the Home offer banks a legacy bookmark and preserves a sub-percent advance
 test('Library follows archive and restore, and a missing bookmark leaves the reading available to start', () => {
   const state = journal({ board: { archivedGroups: ['read:encore'], deletedGroups: ['read:kiosk'] } });
   assert.deepEqual(libraryReadings(state), []);
-  const archived = () => scrapbook.libraryReadings(publicView(state), 'archived').map(r => r.id);
+  const archived = () => home.libraryReadings(publicView(state), 'archived').map(r => r.id);
   assert.deepEqual(archived(), ['encore']);
   state.board = { archivedGroups: ['read:encore', 'chat:library', 'read:kiosk'] };
   assert.deepEqual(archived(), ['kiosk', 'encore']);
@@ -251,7 +201,6 @@ test('scrolling back and explicitly moving the bookmark both keep a finished rea
     assert.equal(stored.positions[doc.id], doc.paragraphs.at(index).id);
     assert.deepEqual(libraryReadings(state).at(-1), { id: doc.id, title: doc.title, finished: true });
     assert.equal(offers(state).reading.documentId, other.id);
-    assert.equal(byKey(buildScrapbook(state))['read:' + doc.id].finished, true);
   }
   assertFinishedAt(-1);
   visit(0, true);
@@ -301,7 +250,7 @@ test('wall skips hidden pieces and invalid bookmarks and can open on a fresh jou
   const wall = offers(state);
   assert.equal(wall.reading, undefined);
   for (const piece of state.saved) piece.savedAt = '2026-11-25T01:00:00Z';
-  assert.deepEqual(offers(state).entries.map(e => e.href), ['#home/save/saved%3Aw2']);
+  assert.deepEqual(offers(state).entries.map(e => e.href), ['#home/save/saved%3Aw1', '#home/save/saved%3Aw2', '#home/save/saved%3Aw3']);
   const fresh = offers(journal({ threads: [], chat: [], reflections: [], annotationThreads: [], saved: [],
     practice: { card: null, done: false }, reading: { ...initialReading(), documents: [] } }));
   assert.equal(fresh.practice, 'Start a session');
@@ -357,7 +306,7 @@ test('the same two saves straddle midnight only in the current device zone', t =
   assert.equal(dailyEntries(rows).length, 1);
 });
 
-test('a word clustered by matching text keeps its History link and saved destination after a reading moves', () => {
+test('a word that also occurs in a reading keeps its History link and saved destination after a reading moves', () => {
   const state = journal({ saved: [{ id: 'tea', kind: 'Word', title: '半杯', word: { meaning: 'half a cup' },
     savedAt: '2026-01-01T00:00:00Z', source: '半杯茶' }] });
   const original = offers(state).entries;
@@ -365,7 +314,6 @@ test('a word clustered by matching text keeps its History link and saved destina
   for (const mark of ['archivedGroups', 'deletedGroups']) {
     state.board = { [mark]: ['read:kiosk'] };
     assert.deepEqual(offers(state).entries, original);
-    assert.equal(byKey(buildScrapbook(state)).loose.scraps.find(s => s.id === 'tea').title, '半杯');
   }
 });
 

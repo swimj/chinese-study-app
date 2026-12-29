@@ -8,10 +8,10 @@ Limiting the selection to one message protects the learning record. Reusing 透�
 
 | Action | What the next message carries |
 | --- | --- |
+| Ask on a word in Tutor | The selected word and its sentence |
 | Ask on practice feedback | The prompt, answer if given, feedback and attempt ID |
 | Discuss reflection | The overview and reflection ID |
 | Follow up | The capture and completed Tutor reply, including available label and source |
-| Point to something in Saved items | The cluster title and visible piece text |
 
 Reopening an exchange from History or reading a completed preview adds no subject. The [preview](../public/tutor-previews.js) highlights the exchange. Opening a waiting question can still select **Reply about …** in an empty composer. Home can also suggest a reply to the latest waiting question.
 

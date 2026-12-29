@@ -28,8 +28,10 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
   // The focused view needs the same membership as the dated row, even
   // when a clarification was answered after intervening exchanges.
   const tutorParents = new Map<string, string>();
+  // A bookmark to an individual chat line can fall inside a longer exchange.
+  const chatParents = new Map<string, string>();
   const undatedQuestions = { tutor: false, chat: false };
-  const hidden = new Set([...s.board.archivedGroups, ...s.board.deletedGroups]);
+  const deletedGroups = new Set(s.board.deletedGroups);
   const deletedLines = new Set(s.board.deletedPieces.filter(p => p.kind === 'line').map(p => p.pieceId));
   const savedWords = new Set(s.wordIntakes.filter(i => i.savedIds?.length).map(i => i.id));
 
@@ -93,7 +95,9 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
       } else {
         current.more++;
       }
-      if (!threadId) {
+      if (threadId) {
+        if (id !== current.id) chatParents.set(id, current.id);
+      } else {
         byMessage.set(id, current);
         if (id !== current.id) tutorParents.set(id, current.id);
         if (reply) byMessage.set(reply, current);
@@ -104,7 +108,7 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
 
   collect(s.tutor);
   for (const thread of s.threads) {
-    if (!hidden.has('chat:' + thread.id)) collect(thread.turns, thread.id);
+    if (!deletedGroups.has('chat:' + thread.id)) collect(thread.turns, thread.id);
   }
-  return { historyExchanges, undatedQuestions, tutorParents: Object.fromEntries(tutorParents) };
+  return { historyExchanges, undatedQuestions, tutorParents: Object.fromEntries(tutorParents), chatParents: Object.fromEntries(chatParents) };
 }

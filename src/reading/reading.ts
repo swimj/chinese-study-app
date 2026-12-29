@@ -114,8 +114,8 @@ export function readingProgress(at: number, of: number, through: number, total: 
   return { at, of, percent, exactPercent, sittingStartPercent };
 }
 
-/** The library and scrapbook can render a reading without downloading its paragraphs. */
-export function readingSummary(doc: ReadingDocument, reading: ReadingState, saved: { id: string; title: string }[]) {
+/** Library and Home can render a reading without downloading its paragraphs. */
+export function readingSummary(doc: ReadingDocument, reading: ReadingState) {
   const { paragraphs, ...metadata } = doc;
   const position = reading.positions[doc.id];
   const index = position === undefined ? -1 : paragraphs.findIndex(p => p.id === position);
@@ -131,10 +131,7 @@ export function readingSummary(doc: ReadingDocument, reading: ReadingState, save
     }
     progress = readingProgress(index + 1, paragraphs.length, throughBookmark, total, throughStart);
   }
-  // The scrapbook groups a saved piece with the readings in which its title occurs.
-  const text = paragraphs.map(p => p.text).join('\n');
-  const matches = saved.filter(item => /[㐀-鿿]/.test(item.title) && text.includes(item.title));
-  return { ...metadata, progress, matchingSavedIds: matches.map(item => item.id) };
+  return { ...metadata, progress };
 }
 
 export class ReadingConflict extends Error {}

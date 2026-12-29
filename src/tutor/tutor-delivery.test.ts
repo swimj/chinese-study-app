@@ -1,3 +1,4 @@
+import { recordOldDeletion } from '../../test/legacy-board.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -124,12 +125,11 @@ test('a later deletion wins over a delayed tutor save, and a new save restores t
       BEGIN SELECT RAISE(ABORT, 'fixture write failed'); END`);
     const delayed = action();
     await journal.act(delayed);
-    const deletion = { type: 'deletePiece' as const, kind: 'saved' as const, id: randomUUID(), pieceId: piece.id };
-    await journal.act(deletion);
+    const actionId = recordOldDeletion(path, 'saved', piece.id);
     db.exec('DROP TRIGGER block_delivery');
     for (let i = 0; i < 200 && journal.busy(); i++) await delay(15);
     assert.ok(db.prepare('SELECT confirmed_at FROM tutor_action_confirmations WHERE id=?').get(delayed.id)?.confirmed_at);
-    assert.deepEqual(journal.get().board.deletedPieces, [{ kind: 'saved', pieceId: piece.id, actionId: deletion.id }]);
+    assert.deepEqual(journal.get().board.deletedPieces, [{ kind: 'saved', pieceId: piece.id, actionId }]);
     const restored = await journal.act(action());
     assert.deepEqual(restored.saved, [piece]);
     assert.deepEqual(restored.board.deletedPieces, []);

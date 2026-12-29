@@ -121,8 +121,7 @@ function hasMessage(a: { message: string; attachmentId?: string }) {
 }
 const source = z.string().max(12000);
 const id = z.string().uuid();
-const pieceKind = z.enum(['annotation', 'saved', 'line', 'observation']);
-type PieceKind = z.infer<typeof pieceKind>;
+type PieceKind = 'annotation' | 'saved' | 'line' | 'observation';
 type Board = {
   archivedGroups: string[];
   deletedGroups: string[];
@@ -257,8 +256,6 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ id, type: z.literal('saveReading'), title: text, detail: text, source }),
   z.object({ id, type: z.literal('organizeReadings'), documentIds: z.array(text).nonempty(),
     disposition: z.enum(['visible', 'archived', 'deleted']) }),
-  z.object({ id, type: z.literal('boardGroup'), key: text, disposition: z.enum(['visible', 'archived', 'deleted']) }),
-  z.object({ id, type: z.literal('deletePiece'), kind: pieceKind, pieceId: text }),
   // The browser reports its IANA zone; learning days follow it (src/practice/day.ts).
   z.object({ id, type: z.literal('timeZone'), timeZone: z.string().max(64).refine(validZone, 'Unknown time zone.') }),
 ]);
@@ -732,7 +729,7 @@ function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: 
       recentIds: recentReadingIds(s.reading),
       annotations: readingNotes(annotationThreads),
       documents: documentsFor(s.reading).map(doc => ({
-        ...readingSummary(doc, s.reading, s.saved),
+        ...readingSummary(doc, s.reading),
         ...legacyImportWarning(doc),
       })),
     },
@@ -753,21 +750,13 @@ function showSaved(board: Board, ids: string[], canRestore: (actionId: string) =
   board.deletedPieces = board.deletedPieces.filter(p => p.kind !== 'saved' || !ids.includes(p.pieceId) || !canRestore(p.actionId));
 }
 
-function pieceExists(s: State, kind: PieceKind, id: string) {
-  switch (kind) {
-    case 'annotation': return s.annotationThreads.some(t => t.id === id);
-    case 'saved': return s.saved.some(item => item.id === id);
-    case 'line': return s.threads.some(t => t.turns.some(m => m.role === 'user' && m.id === id));
-    case 'observation': return s.tutor.some(m => m.kind === 'observation' && m.reference?.kind !== 'reflection' && m.id === id);
-  }
-}
-
-function setBoardGroups(s: State, keys: string[], disposition: Extract<Action, { type: 'boardGroup' }>['disposition']) {
-  const available = new Set([...s.threads.map(t => 'chat:' + t.id), ...documentsFor(s.reading).map(d => 'read:' + d.id)]);
+function organizeReadings(s: State, { documentIds, disposition }: Extract<Action, { type: 'organizeReadings' }>) {
+  const available = new Set(documentsFor(s.reading).map(d => d.id));
   const archived = new Set(s.board.archivedGroups);
   const deleted = new Set(s.board.deletedGroups);
-  for (const key of keys) {
-    if (!available.has(key)) throw new JournalConflict('This board item is unavailable.');
+  for (const id of documentIds) {
+    if (!available.has(id)) throw new JournalConflict('This board item is unavailable.');
+    const key = 'read:' + id;
     if (deleted.has(key) && disposition !== 'deleted') throw new JournalConflict('This board item has been deleted.');
     if (disposition === 'archived') archived.add(key);
     else archived.delete(key);
@@ -3371,15 +3360,8 @@ async function mutate(
       }
       return;
     }
-    case 'boardGroup':
-      return setBoardGroups(s, [a.key], a.disposition);
     case 'organizeReadings':
-      return setBoardGroups(s, a.documentIds.map(id => 'read:' + id), a.disposition);
-    case 'deletePiece':
-      if (deletedPiece(s.board, a.kind, a.pieceId)) return;
-      if (!pieceExists(s, a.kind, a.pieceId)) throw new JournalConflict('This piece is unavailable.');
-      s.board.deletedPieces.push({ kind: a.kind, pieceId: a.pieceId, actionId: a.id });
-      return;
+      return organizeReadings(s, a);
     case 'timeZone':
       // Day keys are recomputed from stored instants, so a new zone rewrites no history.
       s.settings.timeZone = a.timeZone;
@@ -5255,7 +5237,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (outbox.events.length || a.type === 'timeZone') notices.wake();
     if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length ||
         a.type === 'practice' && formerlyShown && formerlyShown !== currentCard(s.practice)?.id ||
-        ['readingPosition','captureReading','capturePractice','captureMessage','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
+        ['readingPosition','captureReading','capturePractice','captureMessage','lessOfThisTopic','timeZone'].includes(a.type))
       curation.dirty();
     if (outbox.practiceRequest) void curation.wake('request');
     // Check again may claim ready work, but an unchanged stop is not a new session end.

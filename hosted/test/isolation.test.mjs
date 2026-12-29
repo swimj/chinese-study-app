@@ -438,6 +438,18 @@ test('message selections belong to one journal and survive a worker restart and 
   assert.deepEqual((await a.json('/api/threads/' + threadId)).turns, turns);
 });
 
+test('old controls cannot archive or delete a conversation or remove a save', async t => {
+  const a = await hostedJournal(t);
+  const before = await a.act(keep('旧照片'));
+  const key = 'chat:' + before.activeThreadId;
+  await a.act({ type: 'boardGroup', key, disposition: 'archived' }, 400);
+  await a.act({ type: 'boardGroup', key, disposition: 'deleted' }, 400);
+  await a.act({ type: 'deletePiece', kind: 'saved', pieceId: before.saved[0].id }, 400);
+  const after = await a.state();
+  assert.deepEqual(after.board, before.board);
+  assert.deepEqual(after.saved, before.saved);
+});
+
 test('Library changes persist for one learner and reimport restores only the matched reading', async t => {
   const a = await hostedJournal(t, {});
   const b = await a.account('B');

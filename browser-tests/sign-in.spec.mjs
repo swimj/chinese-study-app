@@ -218,6 +218,7 @@ test('a returning draft stays in its tab and signing out closes all views before
   await expect(other.locator('.journal')).toHaveCount(0);
   await expect(page.locator('#dev-note-bubble')).toHaveCount(0);
   await expect(page.getByText('Model activity')).toHaveCount(0);
+  await expect(page.locator('.developer-tools')).toHaveCount(0);
   await page.locator('#stash-phrase').click();
   await expect(field).toHaveValue('');
   for (const tab of [page, other]) {
@@ -327,25 +328,19 @@ test('a thumbnail and its new-tab original both require the current session', as
   await page.locator('.history-photo').click();
   const viewer = page.locator('.history-viewer img');
   await expect(viewer).toHaveAttribute('src', /^blob:/);
-  const saved = await page.context().newPage();
-  await saved.goto(fixtureURL + '/#saved');
-  const image = saved.locator('#saved-items .saved-photo img').first();
-  await expect(image).toHaveAttribute('src', /^blob:/);
-  const opened = page.context().waitForEvent('page');
-  await image.click();
-  const photo = await opened;
+  const photo = await page.context().newPage();
+  await photo.goto(fixtureURL + '/?photo#' + attachmentId);
   await photo.bringToFront();
   await expect(photo.locator('#photo img')).toHaveAttribute('src', /^blob:/);
   await expect.poll(() => photo.locator('#photo img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   await photo.locator('#exit').click();
   await expect(page.locator('#gate')).toContainText('Sign-in changed');
-  await expect(saved.locator('#saved-items')).toHaveCount(0);
   await expect(viewer).toHaveCount(0);
   await expect(row).toHaveCount(0);
   expect(failures).toEqual([]);
 });
 
-test('the operator can save a developer note and open both private reports', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }) => {
+test('the operator can save a developer note and open both private reports', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }, info) => {
   const failures = await signIn(page, fixtureURL);
   if (!isMobile) {
     await page.locator('#dev-note-bubble').click();
@@ -360,9 +355,13 @@ test('the operator can save a developer note and open both private reports', { t
   await page.locator('#stash-keep').click();
   await page.locator('#stash-receipt a').click();
   await expect(page.locator('.history-entry:focus')).toContainText('我们改天再去吧。');
-  await page.goto(fixtureURL + '/#scrapbook');
-  await page.getByText('Developer tools', { exact: true }).click();
-  await page.getByRole('link', { name: 'Model activity' }).click();
+  await page.addStyleTag({ content: 'html:root { font-size: 125% }' });
+  await page.getByText('Developer tools', { exact: true }).press('Enter');
+  await expect(page.getByRole('link', { name: 'Model activity' })).toHaveAttribute('href', '/?operator=activity');
+  const activity = page.getByRole('link', { name: 'Model activity' });
+  await activity.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('operator-tools.png'), scale: 'css' });
+  await activity.click();
   await page.getByRole('link', { name: 'Reader dictionary' }).click();
   const search = page.getByRole('searchbox');
   await search.fill('你好');

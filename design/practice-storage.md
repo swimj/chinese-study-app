@@ -19,7 +19,7 @@ daily time credits, serving history and activity retain their original records.
 
 Practice actions and workers fetch the journal fields they need, such as saved material for a hint. They can grade or prepare a card outside the write transaction. At commit, a stale exercise or mismatched practice revision still causes a conflict. A reading bookmark can advance the journal revision independently.
 
-Some features span both owners. Feedback that yields a tutor observation appends it to the current tutor conversation in the same transaction as the attempt update. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Admission decisions and changes to target readings also invalidate practice. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
+Some features span both owners. Feedback that yields a tutor observation stores it in the tutor record in the same transaction as the attempt update. The observation stays out of the question window. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Admission decisions and changes to target readings also invalidate practice. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
 
 ## Prepared openings and their history
 
@@ -38,9 +38,9 @@ On upgrade, validated cards keep their decisions and IDs. Legacy `reserve` becom
 
 ## Reading a surface
 
-`GET /api/practice?revision=P` reconciles the active deck, including a waking-day rollover or a retired card, before comparing its practice revision with `P`. An equal revision returns 304. A changed revision returns the compact card, relevant attempts and their tutor observations. A bookmark in another tab leaves that comparison unchanged.
+`GET /api/practice?revision=P` reconciles the active deck, including a waking-day rollover or a retired card, before comparing its practice revision with `P`. An equal revision returns 304. A changed revision returns the compact card and relevant attempts. A bookmark in another tab leaves that comparison unchanged.
 
-Answer, Reveal, Next, Skip exercise, Skip for today, contrast and refresh choices, removal and Undo, Flag and Wrap up return the same compact view. It includes the current card’s feedback and the relevant attempts, including the one being answered, revealed, refreshed or flagged. The browser merges by practice revision and updates an open [linked answer](architecture/practice.md#opening-a-saved-answer) by attempt ID. New observations also appear in the question window.
+Answer, Reveal, Next, Skip exercise, Skip for today, contrast and refresh choices, removal and Undo, Flag and Wrap up return the same compact view. It includes the current card’s feedback and the relevant attempts, including the one being answered, revealed, refreshed or flagged. The browser merges by practice revision and updates an open [linked answer](architecture/practice.md#opening-a-saved-answer) by attempt ID.
 
 The [browser](../public/app.js) offers Retry after ten seconds for quick actions and after ninety seconds for Answer, which can wait on a model. Retry sends the original action ID. If the action already committed, the server recognizes its receipt and returns the current practice view without applying the action again.
 

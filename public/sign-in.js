@@ -142,9 +142,9 @@ async function mount(html, controls) {
 async function showJournal() {
   const html = await page('/api/screen');
   for (const form of html.querySelectorAll('form')) form.autocomplete = 'off';
-  const activity = html.querySelector('a[href="/operator/activity"]');
-  if (session.operator && activity) activity.href = '/?operator=activity';
-  else activity?.remove();
+  const tools = html.querySelector('.developer-tools');
+  if (session.operator) tools.querySelector('a').href = '/?operator=activity';
+  else tools.remove();
   await mount(html, html.querySelector('.home-header'));
 }
 

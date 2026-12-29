@@ -187,7 +187,7 @@ test('saved words from before admission stay targets without a migration', async
   }
 });
 
-test('a reused save reads other encounters and keeps one scrapbook piece', async t => {
+test('a reused save reads other encounters and keeps one saved word', async t => {
   const box = sandbox();
   const j = openJournal(box.path, demo);
   t.after(() => { j.close(); box.done(); });

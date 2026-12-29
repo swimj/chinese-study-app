@@ -1,5 +1,5 @@
 /* The study rooms share the reader's desk and room tools. */
-body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) {
+body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   min-height: 100dvh;
   background: var(--desk-dots) 0 0 / 26px 26px var(--table);
 
@@ -492,7 +492,7 @@ html:has(#practice-note[open]) { overflow: hidden; }
   margin: .65rem 0 0;
 }
 @media (max-width: 860px) {
-  html:has(body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"])) {
+  html:has(body:is([data-view="library"], [data-view="chat"], [data-view="practice"])) {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
   .practice-next { scroll-margin-block-end: 3rem; }
