@@ -24,6 +24,19 @@ async function photoUrl(path) {
   return url;
 }
 
+// Transcripts can be built while their rooms are hidden.
+// Defer the request itself, including the authenticated fetch on hosted.
+export function showWhenVisible(image, path, link) {
+  if (link) link.href = session ? '/?photo#' + path.split('/').at(-1) : path;
+  if (!globalThis.IntersectionObserver) return showScreenshot(image, path);
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    if (!session?.signal.aborted && image.isConnected) showScreenshot(image, path);
+  });
+  observer.observe(image);
+}
+
 export function showScreenshot(image, path, link) {
   if (link) link.href = session ? '/?photo#' + path.split('/').at(-1) : path;
   if (sources.get(image) === path) return;
@@ -41,7 +54,10 @@ export function showScreenshot(image, path, link) {
     // A draft may have been replaced while its old screenshot was loading.
     if (sources.get(image) !== path || session.signal.aborted) return;
     if (url) image.src = url;
-    else sources.delete(image);
+    else {
+      sources.delete(image);
+      image.dispatchEvent(new Event('error'));
+    }
   });
 }
 

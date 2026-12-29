@@ -115,7 +115,7 @@ test('identical request and thread IDs stay independent across images, conversat
     const state = await owner.state();
     assert.equal(state.saved[0].title, name);
     assert.deepEqual(state.historyExchanges, [
-      { id: attempt, threadId, text: name + ' first', at: state.historyExchanges[0].at, more: 0 },
+      { id: attempt, threadId, attachmentId: own, text: name + ' first', at: state.historyExchanges[0].at, more: 0 },
     ]);
     assert.ok(Date.parse(state.historyExchanges[0].at));
     assert.ok(!JSON.stringify(state).includes(other));
@@ -128,6 +128,17 @@ test('identical request and thread IDs stay independent across images, conversat
     assert.equal(denied.status, 404);
     assert.equal(await denied.text(), await missing.text());
     assert.deepEqual(Buffer.from(await (await owner.request(imagePath + own)).arrayBuffer()), image(n));
+    const thumb = id => owner.request(imagePath + id + '?thumbnail');
+    const visible = await thumb(own);
+    assert.equal(visible.status, 200);
+    assert.equal(visible.headers.get('cache-control'), 'private, no-store');
+    assert.equal(visible.headers.get('content-type'), 'image/jpeg');
+    assert.notDeepEqual(Buffer.from(await visible.arrayBuffer()), image(n));
+    const hidden = await thumb(foreign);
+    const absent = await thumb('0'.repeat(64));
+    assert.equal(hidden.status, 404);
+    assert.equal(absent.status, 404);
+    assert.equal(await hidden.text(), await absent.text());
     await owner.act({ type:'capture', captureIntent:'keep', captureKind:'photo', attachmentId:foreign }, 404);
   }
   const privateChat = randomUUID();

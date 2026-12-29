@@ -56,3 +56,17 @@ export async function contentResponse(content: Content, path: string, operator: 
   }
   return error(404, 'Screenshot unavailable.');
 }
+
+// Only transform bytes returned by the journal's normal attachment read.
+// Keep decoding outside the hosted transaction. No derivative is stored.
+export async function imageBytes(path: string, original: Buffer) {
+  if (!path.startsWith('/api/attachments/') || !new URL(path, 'http://localhost').searchParams.has('thumbnail'))
+    return original;
+  const { default: sharp } = await import('sharp');
+  return sharp(original, { limitInputPixels: 16_000_000 })
+    .autoOrient()
+    .resize(128, 128, { fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 75 })
+    .toBuffer()
+    .catch(() => undefined); // A damaged photo must never fall back to sending the original.
+}

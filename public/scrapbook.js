@@ -281,6 +281,10 @@ export function homeEntries(state, clusters) {
     const time = Date.parse(at);
     if (Number.isFinite(time)) entries.push({ time, label, text, href, more, ...details });
   }
+  function photo({ attachmentId, focus }) {
+    const path = attachmentUrl(attachmentId);
+    if (path) return { photo: { path, focus } };
+  }
   for (const group of clusters) {
     if (group.kind === 'read') {
       add(state.reading.bookmarkedAt[group.id], 'Read', group.title, '#read/source/' + encodeURIComponent(group.id));
@@ -314,13 +318,16 @@ export function homeEntries(state, clusters) {
         });
       } else if (item.message) {
         add(item.savedAt, 'Saved', item.title, piece.href, 0, { saveId: item.id, from: piece.from, sentence: piece.context, note: piece.text });
-      } else add(item.savedAt, 'Saved', item.title, href);
+      } else {
+        const title = item.attachmentId && item.title === 'Photo' && item.source ? item.source : item.title;
+        add(item.savedAt, 'Saved', title, href, 0, photo(item));
+      }
     }
   }
   for (const exchange of state.historyExchanges ?? []) {
     const chat = Boolean(exchange.threadId);
     const path = chat ? '#chat/line/' : '#home/exchange/';
-    add(exchange.at, chat ? 'Chatted' : 'Asked', exchange.text, path + encodeURIComponent(exchange.id), exchange.more);
+    add(exchange.at, chat ? 'Chatted' : 'Asked', exchange.text, path + encodeURIComponent(exchange.id), exchange.more, photo(exchange));
   }
   return entries.sort((a, b) => b.time - a.time);
 }
@@ -331,6 +338,12 @@ function pieceKey(piece) {
 }
 
 export function createScrapbook({ host, list, node, link, openThread, submit }) {
+  // Home builds these same clusters for History. Load the originals only
+  // when entering Saved items, preserving that page’s existing layout.
+  const pendingPhotos = [];
+  function showPhotos() {
+    for (const load of pendingPhotos.splice(0)) load();
+  }
   const archive = document.getElementById('board-archive');
   const home = document.getElementById('rail-home');
   function piece(key) {
@@ -515,7 +528,7 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
         open.rel = 'noopener';
         open.ariaLabel = 'Open saved photo in a new tab';
         const image = node('img');
-        showScreenshot(image, photo, open);
+        pendingPhotos.push(() => showScreenshot(image, photo, open));
         image.alt = 'Saved photo';
         open.append(image);
         createPhotoFocus(open).set(scrap.focus);
@@ -686,11 +699,13 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
   }
 
   return {
-    piece, groupTitle,
+    piece, groupTitle, showPhotos,
     render(state) {
       const restoreFocus = rememberFocus();
       const clusters = buildScrapbook(state);
+      pendingPhotos.length = 0;
       list.replaceChildren(...clusters.map(clusterNode));
+      if (!host.hidden) showPhotos();
       document.getElementById('tutor-point').disabled = !clusters.length;
       if (!clusters.length) list.append(node('p', 'Nothing kept yet.', 'sub'));
       const archived = state.board?.archivedGroups || [];

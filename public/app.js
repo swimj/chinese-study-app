@@ -1901,6 +1901,7 @@ async function navigate(initial = false) {
   placeQuestion();
   get('tutor-point').hidden = page !== 'scrapbook';
   if (page !== 'scrapbook') scrapbook.stopPicking();
+  else scrapbook.showPhotos();
   // A restored full-screen chat would make the linked destination inert on a phone.
   if (get('content').inert && ((page === 'scrapbook' && target.kind) || (page === 'chat' && target.kind === 'line'))) {
     ui.quickOpen = [];
