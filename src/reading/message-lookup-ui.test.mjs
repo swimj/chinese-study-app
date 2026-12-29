@@ -34,6 +34,23 @@ async function journal(t, { onReading, ...options }) {
   return { window, state, query, lookups, flags, gloss, control, key };
 }
 
+test('a new source offers the standard actions without a screen allowlist', async t => {
+  const { window, query } = await journal(t, { page: 'home', initial: {} });
+  const block = document.createElement('span');
+  block.textContent = '明天去学校。';
+  Object.assign(block.dataset, { annotationSurface: 'future', annotationOwner: 'test', annotationBlock: 'first' });
+  document.body.append(block);
+  const range = document.createRange();
+  range.setStart(block.firstChild, 2);
+  range.setEnd(block.firstChild, 5);
+  window.getSelection().addRange(range);
+  document.dispatchEvent(new window.Event('selectionchange'));
+  const actions = query('.an-quick-actions');
+  assert.equal(actions.closest('[hidden]'), null);
+  assert.deepEqual([...actions.querySelectorAll('button:not([hidden])')].map(button => button.textContent),
+    ['Save', 'Save with note', 'Ask', 'Look up']);
+});
+
 test('a tutor lookup survives replacing its message controls and keeps the text offsets through retry and context', async t => {
   const text = 'Try 𠀀银行。';
   const initial = {
@@ -54,7 +71,7 @@ test('a tutor lookup survives replacing its message controls and keeps the text 
   const row = words().parentElement;
   assert.equal(row.querySelector('.source-link').textContent, '读物 ↗借钱');
   assert.equal(row.querySelector('.word-choices').textContent, '行业Reply');
-  assert.equal(query('#tutor-history').querySelectorAll('.an-shortcut').length, 1);
+  assert.equal(query('#tutor-history').querySelectorAll('.an-shortcut').length, 2);
   const shortcut = row.querySelector('.an-shortcut');
   assert.equal(shortcut.textContent, 'Look up 𠀀');
   shortcut.focus();
@@ -130,7 +147,10 @@ test('Talk clears an in-flight lookup on thread change even when the new thread 
   window.getSelection().addRange(range);
   document.dispatchEvent(new window.Event('selectionchange'));
   assert.ok(control('Look up'));
-  control('Quote').click();
+  assert.ok(control('Save'));
+  assert.ok(control('Save with note'));
+  assert.equal(control('Quote'), undefined);
+  control('Ask').click();
   assert.equal(query('#annotation-panel').hidden, false);
   assert.equal(query('#annotation-panel blockquote').textContent, '学校');
   assert.equal(lookups.length, 1);

@@ -233,6 +233,9 @@ const annotations = createAnnotations({
   askPractice(selection, opener) {
     primeTutor({ surface: 'practice', label: selection.quote, source: '', practiceSelection: selection }, opener);
   },
+  askTutor(selection, opener) {
+    primeTutor({ surface: 'tutor', label: selection.quote, source: '', messageSelection: selection }, opener);
+  },
   lookupPassage(body) {
     if (body.source?.kind === 'practice')
       return postJson('/api/reader-lookup', { ...body, practiceVisit: practiceVisit().visit });
@@ -490,7 +493,7 @@ function renderWall(clusters) {
 }
 
 const rail = createChatRail({
-  get, node, ui, images, persist, setTutor, sendAction, writeDraft: writeChatDraft, acceptState: acceptRailState,
+  get, node, ui, images, annotations, persist, setTutor, sendAction, writeDraft: writeChatDraft, acceptState: acceptRailState,
   async readThread(id) {
     const response = await journalRequest('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' });
     if (response.status === 404) {
@@ -724,13 +727,10 @@ function messageNode(message, casual = false) {
   }
   if (message.text) {
     const words = node('span', message.text, 'message-text');
-    if (casual) {
-      words.dataset.annotationSurface = 'chat';
-      words.dataset.annotationOwner = state.activeThreadId;
-      words.dataset.annotationBlock = message.id;
-    } else if (message.role === 'assistant' && message.id) {
-      annotations.tutorReply(words, message.id);
-      if (!message.lookingInto && !message.captureQuestionId)
+    // Only committed messages have stable text. Intake status lines are replaced.
+    if (message.id && !message.lookingInto) {
+      annotations.message(words, message.id, casual ? state.activeThreadId : undefined);
+      if (!casual && message.role === 'assistant' && !message.captureQuestionId)
         trackDisplay(words, { kind: 'tutor', id: message.id });
     }
     el.append(words);
@@ -786,6 +786,7 @@ function followsConversation(kind) {
   return !get('tutor-body').inert && log.scrollHeight - log.scrollTop - log.clientHeight < 48;
 }
 function followConversation(kind) {
+  if (annotations.activeIn(get(kind + '-messages'))) return;
   if (kind === 'chat') get('chat-form').scrollIntoView({ block: 'nearest' });
   else get('tutor-messages').scrollTop = get('tutor-messages').scrollHeight;
 }
@@ -854,7 +855,7 @@ function renderTutor() {
   tutorPreviews.render(state);
   labelTutorToggle();
   if (!state.tutor.length && ui.pending?.type !== 'tutor' && !ui.tutorRetry) log.replaceChildren(node('p', 'What’s on your mind?', 'sub'));
-  if (atEnd || !existing.length) scroll.scrollTop = scroll.scrollHeight;
+  if ((atEnd || !existing.length) && !annotations.activeIn(scroll)) scroll.scrollTop = scroll.scrollHeight;
   renderTutorContext();
 }
 function reflectionSummary(reflection) {
@@ -1917,7 +1918,7 @@ async function navigate(initial = false) {
       if (!await submit({ type: 'selectThread', threadId: note.anchor.ownerId })) return;
       if (location.hash !== href(page, 'annotation', note.id)) return;
     }
-    const source = [...document.querySelectorAll('[data-annotation-block]')].find(el =>
+    const source = [...get('content').querySelectorAll('[data-annotation-block]')].find(el =>
       el.dataset.annotationSurface === page && el.dataset.annotationOwner === note.anchor.ownerId &&
       el.dataset.annotationBlock === note.anchor.startId);
     source?.scrollIntoView({block:'nearest'});
@@ -2035,7 +2036,7 @@ async function reportTimeZone() {
   }
 }
 function hasCommittedTurn(action) {
-  if (action.type === 'capturePractice' || action.type === 'capture' && action.captureIntent === 'keep') return state.saved.some(item => item.id === action.id);
+  if (action.type === 'capturePractice' || action.type === 'captureMessage' || action.type === 'capture' && action.captureIntent === 'keep') return state.saved.some(item => item.id === action.id);
   if (action.type === 'chat') return state.chat.some(m => m.id === action.id);
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
@@ -2182,7 +2183,8 @@ async function runAction(action) {
     persist();
     if (practiceOnly) renderPractice();
     else renderState();
-    if (action.type === 'capturePractice' && action.note) annotations.practiceNoteSaved(action);
+    if ((action.type === 'capturePractice' || action.type === 'captureMessage') && action.note)
+      annotations.selectionNoteSaved(action);
     if (page === 'practice' && !get('active-practice').hidden) {
       if (action.type === 'withdrawAdmission') queueMicrotask(() => get('undo-removal').focus());
       if (action.type === 'undoAdmissionWithdrawal')
@@ -2410,7 +2412,7 @@ function tutorDestination() {
   const context = ui.tutorContext || { surface: page === 'scrapbook' || page === 'library' ? 'home' : page, source, referenceId };
   const sourceLabel = context.label || (page === 'chat' ? thread().title : reading?.title);
   return { source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel,
-    practiceSelection: context.practiceSelection };
+    practiceSelection: context.practiceSelection, messageSelection: context.messageSelection };
 }
 get('tutor-form').onsubmit = (e) => {
   e.preventDefault();

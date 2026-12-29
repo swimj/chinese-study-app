@@ -10,11 +10,12 @@ const practiceSource = z.strictObject({ kind: z.literal('practice'), cardId: ide
   bounds: boundsSchema.optional(),
 }).refine(source => !source.bounds || source.part === 'prompt');
 type LookupBounds = z.infer<typeof boundsSchema>;
-export const textSource = z.discriminatedUnion('kind', [
-  practiceSource,
+export const messageSource = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('chat'), threadId: identifier, messageId: identifier }),
   z.strictObject({ kind: z.literal('tutor'), messageId: identifier }),
 ]);
+export type MessageSource = z.infer<typeof messageSource>;
+export const textSource = z.discriminatedUnion('kind', [practiceSource, ...messageSource.options]);
 export type TextLookupSource = z.infer<typeof textSource>;
 
 const gesture = { kind: z.enum(['tap', 'selection']), start: offset, end: offset };
@@ -24,6 +25,16 @@ export const practiceVisit = z.union([z.strictObject({ sessionId: identifier }),
 export type PracticeVisit = z.infer<typeof practiceVisit>;
 const textRequest = z.strictObject({ source: textSource, practiceVisit: practiceVisit.optional(), text: z.string().min(1), ...gesture });
 export const lookupRequest = z.union([readingRequest, textRequest]);
+
+const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
+
+// A phrase can straddle a sentence boundary. Keep both ends of the selection.
+export function selectionSentence(text: string, { start, end }: LookupBounds) {
+  const segments = sentences.segment(text);
+  const first = segments.containing(start)!;
+  const last = segments.containing(end - 1)!;
+  return text.slice(first.index, last.index + last.segment.length).trim();
+}
 
 export function insideBounds(bounds: LookupBounds, span: LookupBounds) {
   return bounds.start <= span.start && span.end <= bounds.end;

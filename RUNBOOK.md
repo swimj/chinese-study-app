@@ -847,11 +847,13 @@ Locally, the activity tables live in the SQLite database and travel with its bac
 
 ## Lookup dogfood and decision ledger
 
-In Read, tap a Han character for a quick lookup. Escape, ×, or another tap on the underlined text closes it. Tapping a different word opens its lookup directly. Selecting a span opens Save, Ask and **Look up**. Only Look up requests a definition for that selection.
+In Read, Practice, Tutor, Talk or a bottom bar chat, tap a Han character for a quick lookup. By keyboard, focus **Look up**, choose a character with the arrow keys and press Enter. Check for **Save**, **Save with note** and **Ask**, in that order. Escape, × or another tap on the underlined text closes the popup. Selecting a phrase adds **Look up**. Only that button requests a definition for the selection.
 
 In Practice, tap a Han character or select text within a card part and choose **Look up**. The same popover offers **Check in context** on a quick answer and **Something seems off** on a contextual answer. Choices still submit answers. On a refresh card, tap any word around the highlighted expression. Close the popover to resume the card. After **Let me check** or **Refresh my memory**, the highlight opens for lookup too. Other exercises allow lookups before the answer on parts that omit the expected answer and its accepted forms. A choice card that asks for the English meaning keeps its cue closed to lookup until then.
 
-In Talk messages and tutor sidebar replies, tap a Han character or focus **Look up** and use the arrow keys to choose a character. Press Enter to open its lookup. Talk also offers **Quote message** and margin notes.
+Try both sides of a completed exchange. With the same thread in Talk and a small chat, leave a draft, save a word with a note in the small chat and check **Saved** in Talk. Escape should close the popup or note first. Open another thread and follow the saved sentence from Home’s History or Scrapbook back to the original message. Removing the piece should leave the message intact.
+
+In Tutor, **Ask** attaches the selection and sentence to the composer. In Talk and small chats, send the question in the margin and reopen the reply from its marker. Try **Quote message** for a whole turn. The offline tutor can lack a gloss for a chat message. You can still try the actions.
 
 To try the whole flow offline, open **Practice** in a fresh fixture and tap 这 in the opening cloze 我＿＿在这儿等人。 Choose **Check in context**, then **Something seems off**. The button reads **Flagged as off** once the journal records the feedback. These two glosses for 这儿 are scripted fixture examples. In **Model activity**, open the practice lookup to inspect its gesture and context. The cloze stays open for your answer. Choose **Show me** and tap the revealed 只是 for another offline example.
 

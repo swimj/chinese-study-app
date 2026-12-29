@@ -22,7 +22,8 @@ import { demoCuration } from './tools/demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './practice/teaching-events.ts';
 import { z } from 'zod';
 import { practiceSelection, practiceSubject, refreshView, resolvePracticeText, type PracticePlace, type PracticeSelection } from './practice/practice-selection.ts';
-import type { PracticeVisit } from './reading/reader-lookup-input.ts';
+import { conversationMessage, messageSelection, resolveMessageSelection, type MessagePlace } from './tutor/message-selection.ts';
+import type { MessageSource, PracticeVisit } from './reading/reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity/activity.ts';
 import { AttachmentError, attachmentIdSchema, fetchAttachment } from './storage/attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './tutor/situations/capture.ts';
@@ -161,6 +162,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     sourceLabel: text.optional(),
     referenceId: text.optional(),
     practiceSelection: practiceSelection.optional(),
+    messageSelection: messageSelection.optional(),
     wordReplyTo: z.object({ intakeId: id, requestId: id }).optional(),
     captureQuestionId: id.optional(),
     expectedLastTurnId: text.nullable().optional(),
@@ -201,6 +203,10 @@ export const actionSchema = z.discriminatedUnion('type', [
   // Keep the legacy flag in the fingerprint when an older tab retries a bookmark.
   z.object({ id, type: z.literal('readingPosition'), documentId: text, paragraphId: text,
     bookmarkOnly: z.literal(true).optional(), setBookmark: z.literal(true).optional() }),
+  z.object({
+    id, type: z.literal('captureMessage'), selection: messageSelection,
+    note: z.string().trim().min(1).max(1600).optional(),
+  }),
   z.object({
     id, type: z.literal('capturePractice'), selection: practiceSelection,
     note: z.string().trim().min(1).max(1600).optional(),
@@ -426,6 +432,7 @@ type Outbox = PracticeInputs & {
 };
 type Item = {
   practice?: PracticePlace;
+  message?: MessagePlace;
   triage?: NoteTriage; savedAt?: string; word?: WordContent; id: string; kind: string;
   title: string; detail: string; source: string; reference?: Reference;
   attachmentId?: string; focus?: CaptureFocus;
@@ -1442,7 +1449,7 @@ function writingMaterial(plan: Selection) {
   if (plan.forms.length <= 1 && plan.group.objectives.includes('production')) {
     for (const member of plan.members) {
       const reading = member.readingSaves?.find(save => save.source)?.source;
-      const sentence = reading?.sentence ?? member.practiceSaves?.[0]?.sentence;
+      const sentence = reading?.sentence ?? member.practiceSaves?.[0]?.sentence ?? member.messageSaves?.[0]?.sentence;
       if (!sentence) continue;
       const [form] = member.forms;
       if (!form || member.forms.length !== 1) throw new Error('Expected one expression for a saved selection');
@@ -3126,6 +3133,28 @@ async function mutate(
       }
       return { documentId };
     }
+    case 'captureMessage': {
+      const place = resolveMessageSelection(s, a.selection);
+      const { source, start, end, sentence, author } = place;
+      const { quote } = a.selection;
+      const existing = s.saved.find(({ id, message }) => message && !deletedPiece(s.board, 'saved', id) &&
+        message.source.kind === source.kind && message.source.messageId === source.messageId &&
+        (source.kind !== 'chat' || message.source.kind === 'chat' && message.source.threadId === source.threadId) &&
+        message.start === start && message.end === end);
+      const room = source.kind === 'chat' ? 'Talk' : 'Tutor';
+      if (existing) {
+        if (a.note) {
+          existing.detail = [existing.detail, a.note].filter(Boolean).join('\n');
+          logActivity(s, 'Added a note to ' + quote, room);
+        }
+        return;
+      }
+      s.saved.push({ id: a.id, kind: 'Message', title: quote, detail: a.note ?? '', source: sentence, savedAt: now, message: place });
+      outbox.events.push({ id: a.id, at: now, kind: 'capture', surface: source.kind, ref: a.id, text: quote,
+        context: { sentence, author } });
+      logActivity(s, 'Saved from ' + room + ' · ' + quote, room);
+      return;
+    }
     case 'capturePractice': {
       const { quote, text } = a.selection;
       const { place } = outbox.resolveSelection(a.selection);
@@ -3214,7 +3243,9 @@ async function mutate(
     }
     case 'tutor': {
       if (a.practiceSelection && a.surface !== 'practice') throw new JournalConflict('Select a word in practice.');
-      if ([a.referenceId, a.captureQuestionId, a.wordReplyTo, a.practiceSelection].filter(Boolean).length > 1)
+      if (a.messageSelection && (a.surface !== 'tutor' || a.messageSelection.source.kind !== 'tutor'))
+        throw new JournalConflict('Select a word in Tutor.');
+      if ([a.referenceId, a.captureQuestionId, a.wordReplyTo, a.practiceSelection, a.messageSelection].filter(Boolean).length > 1)
         throw new JournalConflict('Choose one item to reply to.');
       if (a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (s.tutor.at(-1)?.id ?? null))
         throw new JournalConflict('The Tutor conversation has a new turn. Read it before sending.');
@@ -3250,6 +3281,11 @@ async function mutate(
         question.captureResolved = true;
       }
       let anchor: { source: string; reference?: Reference } | undefined = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
+      if (a.messageSelection) {
+        const { author, sentence } = resolveMessageSelection(s, a.messageSelection);
+        anchor = { source: 'Selected text: ' + a.messageSelection.quote + '\n' +
+          (author === 'learner' ? 'Learner: ' : 'Tutor: ') + sentence };
+      }
       if (a.practiceSelection) {
         const { place, card, attemptId } = outbox.resolveSelection(a.practiceSelection);
         const { quote } = a.practiceSelection;
@@ -3649,7 +3685,7 @@ function upgradeJournalFields(parsed: State & { chat?: Message[] }) {
   // Older board observations had only their text, which can repeat across distinct turns.
   parsed.tutor.forEach((message, index) => {
     if (message.kind === 'observation' && message.reference?.kind !== 'reflection') message.id ??= 'legacy-observation-' + index;
-    else if (message.role === 'assistant') message.id ??= 'legacy-tutor-' + index;
+    else message.id ??= 'legacy-tutor-' + index;
   });
   if ('documentId' in parsed.reading) delete parsed.reading.documentId;
   parsed.reading.bookmarkedAt ??= {};
@@ -5085,7 +5121,9 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         const { s } = read('practice');
         // Even the names of queued exercises and requests can identify the
         // solution. Keep the counts available while the learner is answering.
-        const redact = a.type === 'tutor' && a.practiceSelection && currentCard(s.practice) && !s.practice.result;
+        const askingAboutText = a.type === 'tutor' && (a.practiceSelection || a.messageSelection) ||
+          a.type === 'annotationPost' && a.askTutor;
+        const redact = askingAboutText && currentCard(s.practice) && !s.practice.result;
         const hidden = 'Details hidden while answering';
         const describe = (card: QueuedCard) => redact ? { title: hidden, prompt: '' } : {
           title: card.curation?.forms.join(' / ') || card.title || cardEncounter(card) || card.prompt, ...cueContext(card),
@@ -5179,7 +5217,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (outbox.events.length || a.type === 'timeZone') notices.wake();
     if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length ||
         a.type === 'practice' && formerlyShown && formerlyShown !== currentCard(s.practice)?.id ||
-        ['readingPosition','captureReading','capturePractice','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
+        ['readingPosition','captureReading','capturePractice','captureMessage','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
     if (outbox.practiceRequest) void curation.wake('request');
     // Check again may claim ready work, but an unchanged stop is not a new session end.
@@ -5336,6 +5374,9 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
         s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending')
       );
+    },
+    messageText(source: MessageSource) {
+      return conversationMessage(read().s, source)?.text;
     },
     readingParagraphs(documentId: string) {
       return documentsFor(read().s.reading).find(doc => doc.id === documentId)?.paragraphs;

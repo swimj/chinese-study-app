@@ -68,6 +68,10 @@ A lookup from feedback on a card can cite that card for context without
 inheriting its grade. A practice save supplies the chosen expression, its
 sentence and any learner note in `practiceSaves`. The sentence comes from the
 displayed card. Only the answer record establishes what the learner wrote.
+A save from Tutor or Talk, including a bottom bar chat, supplies the expression,
+sentence, speaker and any note in `messageSaves`. It carries the same interest
+as a reading save. The learner chose the expression and wrote any note. A
+partner or tutor sentence provides context only.
 Flagged attempts lose their weight. The tutor sees
 excluded spellings. The snapshot retains the reason for each exclusion.
 The previous decision, intention, date and rationale travel with a returning
@@ -85,7 +89,7 @@ a cloze for 心得 gives no evidence that the learner struggles with 心得
 or wants to drop it. Skips supply no grades, teaching or candidate
 history. Feedback’s **Skip for today** stays out of this list.
 
-In `curate-v18`, the [tutor](../src/practice/curation-report.ts) sees open candidates,
+In `curate-v19`, the [tutor](../src/practice/curation-report.ts) sees open candidates,
 their cited evidence and any explicit requests. A returning candidate’s
 `mistake` identifies the reason and, when recorded, the event. Attempt totals,
 the prepared inventory and the full history stay private. The tutor returns

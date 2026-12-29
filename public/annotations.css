@@ -14,6 +14,10 @@
   inset-inline-start: auto;
   inset-inline-end: calc(100% + 3px);
 }
+/* The chat window has no outer margin. Keep its notes inside the scrolling log. */
+.quick-line > .an-rail { position: static; }
+.quick-line .an-marker { vertical-align: middle; }
+.quick-line .an-shortcut:focus-visible { inset: 0 auto auto 0; max-width: 100%; }
 .an-marker {
   display: inline-flex;
   align-items: center;
@@ -312,7 +316,7 @@
 }
 
 ::highlight(journal-lookup-cursor) { text-decoration: underline solid var(--clay); }
-.an-term, .an-gloss, .an-chunks { overflow-wrap: anywhere; }
+.an-term, .an-gloss, .an-chunks, .an-pronunciation { overflow-wrap: anywhere; }
 .an-chunks { margin: .3rem 0; font: 1rem/1.5 var(--han); color: var(--quiet); }
 .an-lookup-action { padding: 3px 0 6px; font: .8rem/1.4 var(--sans); color: var(--quiet); }
 .an-feedback-error { display: block; font-size: .8rem; }

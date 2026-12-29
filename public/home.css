@@ -415,6 +415,8 @@ body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [dat
 #history-entries a:hover .entry-text { color: var(--solid); text-decoration: underline; }
 .entry-label, #history-entries small, #history-undated { color: var(--quiet); font: 1rem/1.45 var(--serif); }
 #history-entries small { display: inline-block; margin-left: .6rem; }
+#history-entries .saved-sentence, #history-entries .saved-note { display: block; margin: .16rem 0 0; }
+#history-entries .saved-note { font-size: 1rem; white-space: pre-line; }
 #history-undated { margin: 0; }
 @container home (max-width: 36rem) {
   #history-entries { display: block; }

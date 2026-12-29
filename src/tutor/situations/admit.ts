@@ -45,7 +45,7 @@ When the case for productive practice is uncertain, leave the expression for rec
         encounters: {
           otherIntake: encounters.otherIntake, otherIntakeContext: sourceView(encounters.otherIntakeContext),
           selectedInReading: encounters.selectedInReading, selectedInPractice: encounters.selectedInPractice,
-          learnerChat: encounters.learnerChat,
+          selectedInMessage: encounters.selectedInMessage, learnerChat: encounters.learnerChat,
           productionNeed: encounters.productionNeed,
           lookups: encounters.lookups?.map(lookup => ({ form: lookup.form, ...lookupView(lookup) })),
         },

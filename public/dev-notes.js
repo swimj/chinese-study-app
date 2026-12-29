@@ -31,7 +31,7 @@ function visibleTurns() {
     const bounds = log.getBoundingClientRect();
     const bottom = Math.min(bounds.bottom, document.getElementById('new-quick-chat').getBoundingClientRect().top);
     const channel = log.id === 'tutor-messages' ? 'tutor' : log.id ? 'chat' : 'quick chat';
-    const messages = log.querySelectorAll('.message-text, [data-preview]:not(.turn-status), .quick-line > span:not(.turn-status)');
+    const messages = log.querySelectorAll('.message-text, [data-preview]:not(.turn-status), .quick-line > span:not(.turn-status):not(.an-rail)');
     const recent = [];
     for (let i = messages.length - 1; i >= 0 && recent.length < 3; i--) {
       const item = messages[i];

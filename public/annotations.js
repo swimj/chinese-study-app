@@ -28,8 +28,15 @@ function singleBlock(surface) {
   return surface === 'practice' || surface === 'tutor';
 }
 
-function blocksOf(surface, ownerId) {
-  return [...document.querySelectorAll(sourceSelector)].filter(el =>
+// A Talk turn can be on the page twice. Keep the log that received the
+// gesture on the view only. Both copies have the same persistent identity.
+function inLog(anchor, block) {
+  return anchor.surface === 'chat' ? { ...anchor, log: block.closest('[role="log"]') } : anchor;
+}
+
+function blocksOf({ surface, ownerId, log }) {
+  const root = log || (surface === 'chat' ? document.getElementById('chat-history') : document);
+  return [...root.querySelectorAll(sourceSelector)].filter(el =>
     el.dataset.annotationSurface === surface && el.dataset.annotationOwner === ownerId &&
     (surface !== 'practice' || el.getClientRects().length));
 }
@@ -67,6 +74,7 @@ function selectedAnchor() {
   if (touched.some(el => el.dataset.annotationSurface !== surface || el.dataset.annotationOwner !== ownerId)) return;
 
   if (singleBlock(surface) && first !== last) return;
+  if (surface === 'chat' && first.closest('[role="log"]') !== last.closest('[role="log"]')) return;
 
   // Browsers may place a line selection's endpoint on the paragraph itself.
   function offset(block, node, point) {
@@ -89,11 +97,12 @@ function selectedAnchor() {
   if (first === last && lookupBounds(first, startOffset, endOffset) === null) return;
   const quote = touched.map(el => sourceText(el).slice(el === first ? startOffset : 0, el === last ? endOffset : undefined)).join('\n');
   if (!quote.trim() || (singleBlock(surface) && !/\p{Script=Han}/u.test(quote))) return;
-  return { surface, ownerId, startId: first.dataset.annotationBlock, endId: last.dataset.annotationBlock, startOffset, endOffset, quote };
+  return inLog({ surface, ownerId, startId: first.dataset.annotationBlock, endId: last.dataset.annotationBlock,
+    startOffset, endOffset, quote }, first);
 }
 
 function sourceRanges(anchor) {
-  const blocks = blocksOf(anchor.surface, anchor.ownerId);
+  const blocks = blocksOf(anchor);
   const first = blocks.findIndex(el => el.dataset.annotationBlock === anchor.startId);
   const last = blocks.findIndex(el => el.dataset.annotationBlock === anchor.endId);
   if (first < 0 || last < first) return [];
@@ -142,7 +151,7 @@ export function afterLookupPaint(started, isVisible, report) {
   });
 }
 
-export function createAnnotations({ submit, getState, practiceVisit, askPractice, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup, reportLookupShown }) {
+export function createAnnotations({ submit, getState, practiceVisit, askPractice, askTutor, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup, reportLookupShown }) {
   const toolbar = element('div', 'an-quote-action');
   toolbar.hidden = true;
   toolbar.setAttribute('role', 'group');
@@ -249,17 +258,39 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   const controls = new Map();
   const practiceNoteKey = ({ cardId, visit, part, start, end, quote }) =>
     JSON.stringify(['practice', cardId, visit, part, start, end, quote]);
+  const messageNoteKey = ({ source, start, end, quote }) =>
+    JSON.stringify([source.kind, source.threadId, source.messageId, start, end, quote]);
   const keyFor = view => view.anchor.surface === 'practice' ? practiceNoteKey(practiceSelectionFor(view.anchor))
+    : view.mode === 'capture' && view.anchor.surface !== 'read' ? messageNoteKey(messageSelectionFor(view.anchor))
     : (view.mode === 'capture' ? 'capture:' : '') + (view.id || anchorKey(view.anchor));
   const groupFor = (anchor) => sources().filter(t =>
     t.anchor.surface === anchor.surface && t.anchor.ownerId === anchor.ownerId && t.anchor.startId === anchor.startId);
-  const startBlock = (anchor) => blocksOf(anchor.surface, anchor.ownerId).find(el => el.dataset.annotationBlock === anchor.startId);
+  const startBlock = (anchor) => blocksOf(anchor).find(el => el.dataset.annotationBlock === anchor.startId);
 
   const threadAt = anchor => sources().find(thread => anchorKey(thread.anchor) === anchorKey(anchor));
 
   function practiceSelectionFor(anchor) {
     return { cardId: anchor.ownerId, visit: anchor.visit, part: anchor.startId, text: anchor.text,
       start: anchor.startOffset, end: anchor.endOffset, quote: anchor.quote };
+  }
+
+  function messageSource({ surface, ownerId, startId }) {
+    return { kind: surface, ...(surface === 'chat' && { threadId: ownerId }), messageId: startId };
+  }
+
+  function messageSelectionFor(anchor) {
+    return { source: messageSource(anchor), start: anchor.startOffset, end: anchor.endOffset, quote: anchor.quote };
+  }
+
+  function savedSelection(anchor) {
+    if (anchor.surface === 'read') return;
+    if (anchor.surface === 'practice') return savedPractice(anchor);
+    const { saved, board } = getState();
+    const { source, start, end } = messageSelectionFor(anchor);
+    return saved.find(({ id, message }) => message && message.source.kind === source.kind &&
+      message.source.threadId === source.threadId && message.source.messageId === source.messageId &&
+      message.start === start && message.end === end &&
+      !board.deletedPieces.some(piece => piece.kind === 'saved' && piece.pieceId === id));
   }
 
   function savedPractice(anchor) {
@@ -271,7 +302,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   }
 
   function updateCapture() {
-    const saved = candidate?.surface === 'practice' ? savedPractice(candidate) : candidate && threadAt(candidate)?.capturedAt;
+    const saved = candidate && (candidate.surface === 'read' ? threadAt(candidate)?.capturedAt : savedSelection(candidate));
     capture.textContent = saved ? 'Saved' : 'Save';
     withNote.textContent = saved ? 'Add note' : 'Save with note';
     capture.disabled = Boolean(saved) || !canSubmit();
@@ -294,8 +325,12 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     rangesByBlock = new WeakMap();
     const notes = [];
     const saves = [];
+    const logs = document.querySelectorAll('#chat-history, .quick-log [role="log"]');
     for (const thread of sources()) {
-      for (const range of sourceRanges(thread.anchor)) {
+      const { anchor } = thread;
+      const ranges = anchor.surface === 'chat'
+        ? [...logs].flatMap(log => sourceRanges({ ...anchor, log })) : sourceRanges(anchor);
+      for (const range of ranges) {
         const block = range.startContainer.parentElement;
         if (!rangesByBlock.has(block)) rangesByBlock.set(block, []);
         rangesByBlock.get(block).push({range, thread});
@@ -333,8 +368,10 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     if (active) {
       paint();
       if (restore) {
-        const fallback = controls.get(startBlock(active.anchor));
-        const target = active.trigger?.isConnected && active.trigger !== toolbar ? active.trigger : active.id ? fallback?.marker : fallback?.shortcut;
+        const block = startBlock(active.anchor);
+        const fallback = controls.get(block);
+        const target = active.trigger?.isConnected && active.trigger !== toolbar ? active.trigger
+          : active.id ? fallback?.marker : fallback?.shortcut || block?.querySelector('.an-shortcut');
         target?.focus({ preventScroll: true });
       }
     }
@@ -357,7 +394,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const right = Math.min(viewportLeft + (view?.width || innerWidth), reader ? reader.right : Infinity) - 8;
     const bottom = Math.min(viewportTop + (view?.height || innerHeight), reader ? reader.bottom : Infinity) - 8;
     if (candidate) {
-      const log = candidate.surface === 'tutor' && startBlock(candidate)?.closest('#tutor-messages')?.getBoundingClientRect();
+      const log = startBlock(candidate)?.closest('#tutor-messages, .quick-log')?.getBoundingClientRect();
       const visibleTop = log ? Math.max(top, log.top) : top;
       const visibleBottom = log ? Math.min(bottom, log.bottom) : bottom;
       const rect = sourceRanges(candidate).flatMap(range => [...range.getClientRects()])
@@ -365,6 +402,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       if (!rect) { clearCandidate(); return; }
       toolbar.hidden = false;
       toolbar.style.maxHeight = Math.max(0, bottom - top) + 'px';
+      toolbar.style.maxWidth = 'min(19rem, ' + (right - left) + 'px)';
       toolbar.style.left = clamp(rect.left, left, right - toolbar.offsetWidth) + 'px';
       toolbar.style.top = clamp(rect.top - toolbar.offsetHeight - 5 >= top ? rect.top - toolbar.offsetHeight - 5 : rect.bottom + 5, top, bottom - toolbar.offsetHeight) + 'px';
     }
@@ -400,7 +438,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
 
   function displayThread() {
     const action = pendingAsk();
-    if (!current.id && action?.anchor && anchorKey(action.anchor) === anchorKey(current.anchor)) {
+    if (current.mode !== 'capture' && !current.id && action?.anchor && anchorKey(action.anchor) === anchorKey(current.anchor)) {
       current.id = action.id;
     }
     const thread = sources().find(t => t.id === current.id);
@@ -428,8 +466,8 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       }
       chooser.value = current.id;
     }
-    const practiceNote = current.anchor.surface === 'practice' && savedPractice(current.anchor)?.detail;
-    const turns = practiceNote ? [{ role: 'user', text: practiceNote }] : thread?.messages || [];
+    const note = current.mode === 'capture' && savedSelection(current.anchor)?.detail;
+    const turns = note ? [{ role: 'user', text: note }] : thread?.messages || [];
     const entries = waiting ? [...turns, { role: 'user', text: action.message }] : turns;
     const threadKey = current.id || anchorKey(current.anchor);
     const atEnd = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24;
@@ -491,21 +529,22 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     return true;
   }
 
-  function open(id) {
+  function open(id, log) {
     const thread = sources().find(t => t.id === id);
-    const block = thread && startBlock(thread.anchor);
+    if (!thread) return false;
+    const anchor = { ...thread.anchor, log };
+    const block = startBlock(anchor);
     if (!block?.getClientRects().length) return false;
     block.scrollIntoView({ block: 'nearest' });
-    return show(thread.anchor, id, controls.get(block)?.marker, 'inspect');
+    return show(anchor, id, controls.get(block)?.marker, 'inspect');
   }
 
-  function openBlock(surface, ownerId, blockId) {
-    const block = blocksOf(surface, ownerId).find(el => el.dataset.annotationBlock === blockId);
-    if (!block) return false;
+  function openBlock(block) {
+    const { annotationSurface: surface, annotationOwner: ownerId, annotationBlock: blockId } = block.dataset;
     const quote = block.textContent;
     if (!quote.trim()) return false;
-    return show({ surface, ownerId, startId: blockId, endId: blockId, startOffset: 0, endOffset: quote.length, quote },
-      undefined, document.activeElement);
+    const anchor = { surface, ownerId, startId: blockId, endId: blockId, startOffset: 0, endOffset: quote.length, quote };
+    return show(inLog(anchor, block), undefined, document.activeElement);
   }
 
   function updateLookupActions() {
@@ -539,8 +578,14 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   };
 
   function focusLookupAction() {
-    const action = [capture, compose, inspect, closeLookup].find(el => !el.hidden && !el.disabled);
+    const action = [capture, withNote, compose, inspect, closeLookup].find(el => !el.hidden && !el.disabled);
     action?.focus({ preventScroll: true });
+  }
+
+  // Talk also allows a margin quote across speakers or in another language.
+  // There is no single Chinese occurrence to look up or save in that case.
+  function quoteOnly(anchor) {
+    return anchor.surface === 'chat' && (anchor.startId !== anchor.endId || !/\p{Script=Han}/u.test(anchor.quote));
   }
 
   function offer(anchor, entry, trigger) {
@@ -549,9 +594,11 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     candidate = anchor;
     lookup = entry;
     lookupTrigger = trigger;
-    const reading = anchor.surface === 'read';
-    const practice = anchor.surface === 'practice';
-    if (practice) {
+    if (anchor.surface === 'chat' || anchor.surface === 'tutor') {
+      lookupTrigger = trigger?.classList.contains('an-shortcut') ? trigger
+        : startBlock(anchor)?.parentElement.querySelector('.an-shortcut');
+    }
+    if (anchor.surface === 'practice') {
       const block = startBlock(anchor);
       Object.assign(anchor, practiceVisit(), { text: sourceText(block) });
       if (!trigger?.classList.contains('an-shortcut')) {
@@ -560,17 +607,14 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
         lookupTrigger = opener?.isConnected ? opener : block.querySelector('.an-shortcut');
       }
     }
-    const onlyLookup = anchor.surface === 'tutor';
-    const canLookup = anchor.surface !== 'chat' || (anchor.startId === anchor.endId && /\p{Script=Han}/u.test(anchor.quote));
+    const quote = quoteOnly(anchor);
     toolbar.removeAttribute('aria-describedby');
     dictionary.hidden = !entry;
-    capture.hidden = withNote.hidden = !reading && !practice;
+    capture.hidden = withNote.hidden = quote;
     const retry = entry?.error || entry?.route === 'unavailable';
-    inspect.hidden = !canLookup || Boolean(entry && !retry);
-    compose.hidden = onlyLookup;
-    quickActions.hidden = onlyLookup && inspect.hidden;
+    inspect.hidden = quote || Boolean(entry && !retry);
     inspect.textContent = retry ? 'Retry lookup' : 'Look up';
-    compose.textContent = reading || practice ? 'Ask' : 'Quote';
+    compose.textContent = quote ? 'Quote' : 'Ask';
     toolbar.classList.toggle('has-gloss', Boolean(entry));
     if (entry) {
       spelling.replaceChildren();
@@ -628,8 +672,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       source = { documentId: ownerId, blockId: startId, ...(startId !== endId && { endBlockId: endId }) };
     } else {
       const location = surface === 'practice' ? { kind: surface, cardId: ownerId, part: startId, ...(bounds && { bounds }) }
-        : surface === 'chat' ? { kind: surface, threadId: ownerId, messageId: startId }
-        : { kind: surface, messageId: startId };
+        : messageSource(original);
       source = { source: location, text: sourceText(block) };
     }
     requestLookup(event, { anchor: original, original, kind, whole, pending: true }, trigger, {
@@ -737,7 +780,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       const { annotationSurface: surface, annotationOwner: ownerId, annotationBlock: blockId } = block.dataset;
       const anchor = { surface, ownerId, startId: blockId, endId: blockId,
         startOffset: before + startOffset, endOffset: before + startOffset + quote.length, quote };
-      startLookup(event, anchor, 'tap', block.parentElement);
+      startLookup(event, inLog(anchor, block), 'tap', block.parentElement);
       return;
     }
   }
@@ -773,7 +816,8 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
         key.textContent = 'Look up ' + glyphs[index][0];
         if (window.CSS?.highlights && window.Highlight) {
           const { index: startOffset, 0: quote } = glyphs[index];
-          const ranges = sourceRanges({ surface, ownerId: owner, startId: id, endId: id, startOffset, endOffset: startOffset + quote.length });
+          const ranges = sourceRanges(inLog({ surface, ownerId: owner, startId: id, endId: id,
+            startOffset, endOffset: startOffset + quote.length }, block));
           CSS.highlights.set('journal-lookup-cursor', new Highlight(...ranges));
         }
       };
@@ -781,8 +825,8 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       key.onclick = event => {
         close();
         const { index: startOffset, 0: quote } = glyphs[index];
-        startLookup(event, { surface, ownerId: owner, startId: id, endId: id, startOffset,
-          endOffset: startOffset + quote.length, quote }, 'tap', key);
+        startLookup(event, inLog({ surface, ownerId: owner, startId: id, endId: id, startOffset,
+          endOffset: startOffset + quote.length, quote }, block), 'tap', key);
         focusLookupAction();
       };
       rail.append(key);
@@ -815,8 +859,11 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     return attachSingleBlock(block, 'practice', card.id, part);
   }
 
-  function tutorReply(block, messageId) {
-    return attachSingleBlock(block, 'tutor', 'tutor', messageId);
+  function message(block, messageId, threadId) {
+    if (!threadId) return attachSingleBlock(block, 'tutor', 'tutor', messageId);
+    // Chat also has whole-message quotes and margin markers, even on English turns.
+    Object.assign(block.dataset, { annotationSurface: 'chat', annotationOwner: threadId, annotationBlock: messageId });
+    return block;
   }
 
   function attach(block) {
@@ -824,7 +871,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     block.parentElement.classList.add('an-host');
     const { annotationSurface: surface, annotationOwner: owner, annotationBlock: id } = block.dataset;
     const shortcut = button('an-shortcut', 'Quote ' + (surface === 'read' ? 'paragraph' : 'message'));
-    shortcut.onclick = () => openBlock(surface, owner, id);
+    shortcut.onclick = () => openBlock(block);
     const marker = button('an-marker');
     marker.hidden = true;
     marker.setAttribute('aria-haspopup', 'dialog');
@@ -838,7 +885,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     function showGroup(mode) {
       const group = groupFor({ surface, ownerId: owner, startId: id });
       const thread = group.find(t => t.id === current?.id) || group[0];
-      if (thread) show(thread.anchor, thread.id, marker, mode);
+      if (thread) show(inLog(thread.anchor, block), thread.id, marker, mode);
     }
     marker.onclick = () => {
       if (current?.trigger === marker && !current.preview) { close(true); return; }
@@ -873,7 +920,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
         const label = onlySaved ? 'saved passage' : 'note';
         marker.setAttribute('aria-label', group.length === 1 ? 'Open ' + label + ' on “' + group[0].anchor.quote + '”' :
           'Open ' + group.length + (onlySaved ? ' saved passages' : ' margin items'));
-        marker.setAttribute('aria-expanded', String(Boolean(current?.id && group.some(t => t.id === current.id))));
+        marker.setAttribute('aria-expanded', String(Boolean(current?.id && group.some(t => t.id === current.id) && block === startBlock(current.anchor))));
       }
     }
     if (current) {
@@ -890,31 +937,36 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   function openCandidate(mode) {
     if (!candidate) return;
     const anchor = candidate;
-    const trigger = lookupTrigger || controls.get(startBlock(anchor))?.shortcut;
-    const thread = anchor.surface === 'read' && threadAt(anchor);
+    const trigger = lookupTrigger || startBlock(anchor)?.parentElement.querySelector('.an-shortcut');
+    const thread = (anchor.surface === 'read' || mode === 'ask') && threadAt(anchor);
     window.getSelection()?.removeAllRanges();
     if (anchor.surface === 'practice' && mode === 'ask') {
       clearCandidate();
       askPractice(practiceSelectionFor(anchor), trigger);
       return;
     }
-    show(anchor, thread?.id, trigger, anchor.surface === 'chat' ? 'edit' : mode);
+    if (anchor.surface === 'tutor' && mode === 'ask') {
+      clearCandidate();
+      askTutor(messageSelectionFor(anchor), trigger);
+      return;
+    }
+    show(anchor, thread?.id, trigger, mode);
   }
   function chooseAction(action) {
     // A tap can expand from one character to a word. A quick Enter on
     // Save should keep the same word the lookup is about to show.
-    if (candidate?.surface === 'practice' && lookup?.kind === 'tap' && lookup.pending && !lookup.checkingFrom)
+    if (lookup?.kind === 'tap' && lookup.pending && !lookup.checkingFrom)
       lookup.whenReady = action;
     else action();
   }
-  compose.onclick = () => chooseAction(() => openCandidate('ask'));
+  compose.onclick = () => chooseAction(() => openCandidate(quoteOnly(candidate) ? 'edit' : 'ask'));
   withNote.onclick = () => chooseAction(() => openCandidate('capture'));
   appendNote.onclick = () => show(current.anchor, current.id, current.trigger, 'capture');
   discuss.onclick = () => show(current.anchor, current.id, current.trigger, 'ask');
   function captureAction(anchor, note) {
-    return anchor.surface === 'practice'
-      ? { type: 'capturePractice', selection: practiceSelectionFor(anchor), note }
-      : { type: 'captureReading', anchor, note };
+    if (anchor.surface === 'read') return { type: 'captureReading', anchor, note };
+    if (anchor.surface === 'practice') return { type: 'capturePractice', selection: practiceSelectionFor(anchor), note };
+    return { type: 'captureMessage', selection: messageSelectionFor(anchor), note };
   }
   function confirmSaved(rect) {
     clearTimeout(confirmationTimer);
@@ -925,8 +977,8 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   }
   // Receipt recovery after a lost reply also commits the note. Leave any
   // newer draft at this location alone.
-  function practiceNoteSaved({ selection, note }) {
-    const key = practiceNoteKey(selection);
+  function selectionNoteSaved({ type, selection, note }) {
+    const key = type === 'capturePractice' ? practiceNoteKey(selection) : messageNoteKey(selection);
     if (drafts.get(key)?.trim() === note) setDraft(key, '');
     if (!current || keyFor(current) !== key || input.value.trim() !== note) return;
     const rect = panel.getBoundingClientRect();
@@ -952,7 +1004,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   panel.onpointerenter = () => clearTimeout(hoverTimer);
   panel.onpointerleave = releasePreview;
   panel.onpointerdown = panel.onfocusin = () => { if (current) current.preview = false; };
-  chooser.onchange = () => open(chooser.value);
+  chooser.onchange = () => open(chooser.value, current.anchor.log);
   input.oninput = () => { if (current) setDraft(keyFor(current), input.value); updateButtons(); };
   input.onkeydown = e => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229 && !save.disabled) {
@@ -966,7 +1018,8 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const view = current;
     const key = keyFor(view);
     const askTutor = e.submitter === ask;
-    const source = view.id ? { annotationId: view.id } : { anchor: view.anchor };
+    const { log, ...anchor } = view.anchor;
+    const source = view.id ? { annotationId: view.id } : { anchor };
     const message = input.value.trim();
     const action = view.mode === 'capture' ? captureAction(view.anchor, message)
       : { type: 'annotationPost', ...source, message, askTutor };
@@ -983,7 +1036,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     inFlight = key;
     updateButtons();
     try {
-      if (!await submit(action) || action.type === 'capturePractice') return;
+      if (!await submit(action) || action.type === 'capturePractice' || action.type === 'captureMessage') return;
       setDraft(key, '');
       if (current !== view) return;
       const id = view.id || sources().find(t => !existing.has(t.id) && anchorKey(t.anchor) === anchorKey(view.anchor))?.id;
@@ -1004,21 +1057,23 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom));
     if (!hit) { releasePreview(); return; }
     clearTimeout(hoverTimer);
-    if (current?.id !== hit.thread.id) hoverTimer = setTimeout(() =>
-      show(hit.thread.anchor, hit.thread.id, controls.get(startBlock(hit.thread.anchor))?.marker, 'hover'), 220);
+    const anchor = inLog(hit.thread.anchor, block);
+    if (current?.id !== hit.thread.id || current.anchor.log !== anchor.log) hoverTimer = setTimeout(() =>
+      show(anchor, hit.thread.id, controls.get(startBlock(anchor))?.marker, 'hover'), 220);
   });
 
   document.addEventListener('selectionchange', () => {
     if (toolbar.contains(document.activeElement)) return;
     const next = selectedAnchor();
-    if (next && candidate && anchorKey(next) === anchorKey(candidate)) return;
+    if (next && candidate && next.log === candidate.log && anchorKey(next) === anchorKey(candidate)) return;
     if (!next) { if (!lookup) clearCandidate(); return; }
     if (current) close();
     offer(next);
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && (current || candidate)) {
+    if (e.key === 'Escape' && !e.isComposing && (current || candidate)) {
       e.preventDefault();
+      e.stopPropagation(); // The enclosing chat would minimize on the same keystroke.
       dismissPopover();
     } else if (candidate && !toolbar.hidden && e.key === 'Tab' && !e.shiftKey && !toolbar.contains(document.activeElement)) {
       e.preventDefault();
@@ -1026,7 +1081,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
       if (character) character.focus({ preventScroll: true });
       else focusLookupAction();
     }
-  });
+  }, true);
   document.addEventListener('pointerdown', e => {
     dismissedRange = undefined;
     if (panel.contains(e.target) || e.target.closest('.an-rail') || toolbar.contains(e.target)) return;
@@ -1063,5 +1118,9 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   function practiceOpen() {
     return candidate?.surface === 'practice' || current?.anchor.surface === 'practice';
   }
-  return { render, close, open, restore, practicePart, practiceOpen, practiceNoteSaved, tutorReply };
+  function activeIn(log) {
+    const anchor = candidate || current?.anchor;
+    return Boolean(anchor && log.contains(startBlock(anchor)));
+  }
+  return { render, close, open, restore, practicePart, practiceOpen, selectionNoteSaved, message, activeIn };
 }

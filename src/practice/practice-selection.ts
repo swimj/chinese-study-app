@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { JournalConflict } from '../reading/annotations.ts';
 import type { QueuedCard, State } from '../journal.ts';
 import { answerParts, feedbackParts } from '../../public/practice-text.js';
-import { practiceVisit, validFocus } from '../reading/reader-lookup-input.ts';
+import { practiceVisit, selectionSentence, validFocus } from '../reading/reader-lookup-input.ts';
 import { refreshNote, refreshTargetRanges } from '../tutor/situations/refresh.ts';
 
 export const practiceSelection = z.strictObject({
@@ -17,7 +17,6 @@ export type PracticePlace = Pick<PracticeSelection, 'cardId' | 'part' | 'start' 
 
 type Attempt = State['attempts'][number];
 type Reading = { form: string; pinyin: string };
-const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
 
 export function refreshView(card: QueuedCard): {
   refreshTargetRanges: ReturnType<typeof refreshTargetRanges>;
@@ -92,10 +91,7 @@ export function resolvePracticeText(selection: PracticeSelection, card: QueuedCa
       (card.kind === 'refresh' && !card.refreshChoice && refreshTargetRanges(card.prompt, card.answer)
         .some(range => start < range.end && end > range.start)))
     throw new JournalConflict('This selection is unavailable on this practice card.');
-  const segments = sentences.segment(text);
-  const first = segments.containing(start)!;
-  const last = segments.containing(end - 1)!;
-  return { cardId, part, start, end, visitId, sentence: text.slice(first.index, last.index + last.segment.length).trim() };
+  return { cardId, part, start, end, visitId, sentence: selectionSentence(text, selection) };
 }
 
 export function practiceSubject(quote: string, sentence: string, card: QueuedCard) {

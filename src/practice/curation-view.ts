@@ -39,6 +39,7 @@ export function curationView({ asOf, today, excluded, knownContrasts, recentSkip
         // itself just names the subject.
         lessOfTheseTopics: c.topicPreferences?.map(({ description, at }) => ({ description, at })),
         observation: c.observation,
+        messageSaves: c.messageSaves?.map(({ at, sentence, author, note }) => ({ at, sentence, author, note })),
         practiceSaves: c.practiceSaves?.map(({ at, sentence, note }) => ({ at, sentence, note })),
         readingSaves: c.readingSaves?.map(({ at, source }) => ({ at, source })),
         lookups: c.lookups?.map(lookupView),

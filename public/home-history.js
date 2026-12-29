@@ -22,10 +22,12 @@ export function createHomeHistory({ get, node, link }) {
   let visible;
   let sources;
 
-  function row({ label, text, href, more }) {
+  function row({ label, text, href, more, from, sentence, note }) {
     const a = link('', href);
     const words = node('span');
     words.append(node('span', text, 'entry-text'));
+    if (sentence) words.append(node('small', from + ' · ' + sentence, 'saved-sentence'));
+    if (note) words.append(node('span', note, 'saved-note'));
     if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     a.append(node('span', label, 'entry-label'), words);
     return a;

@@ -8,15 +8,19 @@ test('a card lookup opens under its session and keeps its context check and flag
     return response.json();
   };
   const act = data => post('action', { id: crypto.randomUUID(), ...data });
-  const { practice: { card, session } } = await act({ type: 'practice', mode: 'Daily mix' });
+  const { practice: { card, session }, tutor, chat, activeThreadId } = await act({ type: 'practice', mode: 'Daily mix' });
   const text = '我＿＿在这儿等人。';
   const tap = { source: { kind: 'practice', cardId: card.id, part: 'prompt' }, text, kind: 'tap', start: 4, end: 5 };
   const lookup = await post('reader-lookup', { ...tap, practiceVisit: { sessionId: session.id } });
   for (const start of [0, 3, 5, 6]) {
     await post('reader-lookup', { ...tap, start, end: start + 1, practiceVisit: { sessionId: session.id } });
   }
-  await post('reader-lookup', { ...tap, source: { kind: 'tutor', messageId: 'reply' } });
-  await post('reader-lookup', { ...tap, source: { kind: 'chat', messageId: 'message', threadId: 'thread' } });
+  for (const [kind, turns] of [['tutor', tutor], ['chat', chat]]) {
+    const { id, text } = turns.find(m => /\p{Script=Han}/u.test(m.text));
+    const start = text.search(/\p{Script=Han}/u);
+    await post('reader-lookup', { kind: 'tap', text, start, end: start + 1,
+      source: { kind, messageId: id, ...(kind === 'chat' && { threadId: activeThreadId }) } });
+  }
   await post('reader-lookup', { kind: 'tap', documentId: 'riverside-kiosk', blockId: 'opening', start: 0, end: 1 });
   await act({ type: 'answer', cardId: card.id, answer: '只是' });
   await act({ type: 'next', cardId: card.id });

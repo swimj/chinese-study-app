@@ -41,7 +41,7 @@ export function createApplication(storage: JournalStorage, release: LanguageRele
   const ledger = readerLedger(storage);
   const growth = startReaderGrowth(ledger, catalog, activity);
   const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, growth,
-    activity, journal.recordPracticeLookup);
+    activity, journal.recordPracticeLookup, journal.messageText);
   const imageRoutes: { url: string; directory: ImageStore }[] = [
     { url: '/api/attachments', directory: typeof storage === 'string' ? storage + '.attachments' : { db: storage.db, kind: 'attachment' } },
   ];
@@ -73,6 +73,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',
   newThread: 'Start conversation', selectThread: 'Open conversation', closeQuickChat: 'Close quick chat', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage', capturePractice: 'Save from practice',
+  captureMessage: 'Save from a conversation',
   annotate: 'Annotate reading', annotationPost: 'Post margin note',
   addWord: 'Add word',
   timeZone: 'Set learning time zone', flagExercise: 'Flag practice exercise',

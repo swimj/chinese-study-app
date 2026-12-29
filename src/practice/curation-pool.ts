@@ -25,10 +25,11 @@ import { documentsFor } from '../reading/reading.ts';
 import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from '../storage/record.ts';
 import type { ExternalTriage } from '../tutor/situations/external-triage.ts';
 import { learnerLines } from '../tutor/chat-notices.ts';
+import type { MessageAuthor } from '../tutor/message-selection.ts';
 import type { Notice } from '../tutor/situations/notice.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 
-type Source = 'target' | 'material' | 'observation' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save' | 'practice-save'
+type Source = 'target' | 'material' | 'observation' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save' | 'practice-save' | 'message-save'
   | 'request' | 'ask' | 'lookup' | 'external' | 'read-check';
 export type Candidate = {
   /** id is local to the model call. key follows the same evidence across calls. */
@@ -55,6 +56,7 @@ export type Candidate = {
   lookupCardEvents?: number[];
   readCheck?: ReadCheck;
   readCheckCooling?: boolean;
+  messageSaves?: { at: string; sentence: string; author: MessageAuthor; note?: string }[];
   practiceSaves?: { at: string; sentence: string; note?: string }[];
   readingSaves?: {
     threadId: string; at: string;
@@ -241,17 +243,26 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
   const checks = readCheckCandidates(db, encounters, now, zone, (form, id) =>
     context.saved?.find(piece => piece.id === id && piece.title === form)?.word,
     new Set(), retired, 'allSenses');
-  const practiceSaves = new Map(context.saved?.filter(item => item.practice).map(item => [item.id, item]));
+  const selections = new Map(context.saved?.filter(item => item.practice || item.message).map(item => [item.id, item]));
   // A selection can be the only record of interest. It need not have a target.
   for (const e of ledger) {
     if (e.kind === 'addWord' && e.context.intent === 'save' && !admissions.has(e.id)) {
       const item = formItem(e.text, 'event:' + e.seq);
       if (item) link(item, 'explicit-save', e);
     }
+    if (e.kind === 'capture' && (e.surface === 'chat' || e.surface === 'tutor')) {
+      const item = formItem(e.text, 'event:' + e.seq);
+      if (!item) continue;
+      const save = e.ref && selections.get(e.ref);
+      if (!save || !save.message || !e.at) throw new Error('Missing message selection for capture ' + e.id);
+      const { sentence, author } = save.message;
+      link(item, 'message-save', e);
+      (item.messageSaves ??= []).push({ at: e.at, sentence, author, note: save.detail || undefined });
+    }
     if (e.kind === 'capture' && e.surface === 'practice') {
       const item = formItem(e.text, 'event:' + e.seq);
       if (!item) continue;
-      const save = e.ref && practiceSaves.get(e.ref);
+      const save = e.ref && selections.get(e.ref);
       if (!save || !save.practice || !e.at) throw new Error('Missing practice selection for capture ' + e.id);
       link(item, 'practice-save', e);
       (item.practiceSaves ??= []).push({ at: e.at, sentence: save.practice.sentence, note: save.detail || undefined });
