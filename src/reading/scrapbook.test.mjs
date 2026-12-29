@@ -48,7 +48,7 @@ test('board edits hide groups and pieces in place while keeping their sources av
   const visible = byKey(buildScrapbook(state));
   assert.deepEqual(Object.keys(visible).sort(), ['chat:birds', 'loose', 'read:encore']);
   assert.deepEqual(visible['chat:birds'].scraps.map(s => [s.title, s.also]), [['等', []]]);
-  assert.deepEqual(visible.loose.scraps.map(s => s.title), ['报备']);
+  assert.deepEqual(visible.loose.scraps.map(s => s.title || s.quote), ['报备', '等什么人']);
   assert.equal(state.saved.length, 3);
   assert.equal(state.reflections[0].takeaways.length, 1);
   assert.equal(offers(state).reading, undefined);
@@ -135,7 +135,7 @@ test('Home offers the current session and exact paragraph and dates only recorde
     ['Chatted', '今天好冷。', '#chat/line/line', 0],
   ]);
   state.board = { archivedGroups: ['read:kiosk'], deletedPieces: [{ kind: 'saved', pieceId: 'w3' }] };
-  assert.deepEqual(offers(state).entries.map(e => e.label), ['Asked', 'Chatted']);
+  assert.deepEqual(offers(state).entries.map(e => e.label), ['Asked', 'Read', 'Chatted']);
   state.board.archivedGroups = [];
   assert.deepEqual(offers(state).entries.map(e => e.label), ['Asked', 'Read', 'Chatted']);
   state.practice.result = { feedback: 'Try again' };
@@ -222,6 +222,11 @@ test('the Home offer banks a legacy bookmark and preserves a sub-percent advance
 test('Library follows archive and restore, and a missing bookmark leaves the reading available to start', () => {
   const state = journal({ board: { archivedGroups: ['read:encore'], deletedGroups: ['read:kiosk'] } });
   assert.deepEqual(libraryReadings(state), []);
+  const archived = () => scrapbook.libraryReadings(publicView(state), 'archived').map(r => r.id);
+  assert.deepEqual(archived(), ['encore']);
+  state.board = { archivedGroups: ['read:encore', 'chat:library', 'read:kiosk'] };
+  assert.deepEqual(archived(), ['kiosk', 'encore']);
+  state.board.deletedGroups = ['read:kiosk'];
   state.board.archivedGroups = [];
   state.reading.positions.encore = 'missing';
   assert.deepEqual(libraryReadings(state), [{ id: encore.id, title: encore.title }]);
@@ -333,7 +338,11 @@ test('25 words occupy the latest save slot and keep their day key, across visits
   assert.equal(result[1].key, single.key);
   assert.equal(result[1].words.length, 25);
   state.board = { archivedGroups: ['read:kiosk'], deletedPieces: [{ kind: 'saved', pieceId: 'word-23' }] };
-  assert.equal(rows()[1].words.length, 23);
+  assert.equal(rows()[1].words.length, 24);
+  assert.equal(rows()[2].label, 'Read');
+  state.board = { deletedGroups: ['read:kiosk'] };
+  assert.deepEqual(rows().map(row => row.label), ['Asked', 'Saved', 'Asked']);
+  assert.deepEqual(rows()[1].words, result[1].words);
   state.board = { deletedPieces: [{ kind: 'annotation', pieceId: 'n1' }] };
   assert.equal(rows()[1].words.length, 24);
 });
@@ -346,4 +355,16 @@ test('the same two saves straddle midnight only in the current device zone', t =
   assert.equal(dailyEntries(rows).length, 2);
   process.env.TZ = 'Asia/Shanghai';
   assert.equal(dailyEntries(rows).length, 1);
+});
+
+test('a word clustered by matching text keeps its History link and saved destination after a reading moves', () => {
+  const state = journal({ saved: [{ id: 'tea', kind: 'Word', title: '半杯', word: { meaning: 'half a cup' },
+    savedAt: '2026-01-01T00:00:00Z', source: '半杯茶' }] });
+  const original = offers(state).entries;
+  assert.equal(original[0].word.href, '#scrapbook/piece/saved%3Atea');
+  for (const mark of ['archivedGroups', 'deletedGroups']) {
+    state.board = { [mark]: ['read:kiosk'] };
+    assert.deepEqual(offers(state).entries, original);
+    assert.equal(byKey(buildScrapbook(state)).loose.scraps.find(s => s.id === 'tea').title, '半杯');
+  }
 });

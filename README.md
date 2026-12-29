@@ -70,7 +70,9 @@ The **Read** row on Home shows a percentage and a slim progress bar for the most
 
 The blue tip shows how far you moved your bookmark in the latest sitting. A three-hour break from that reading starts a new sitting. Earlier progress stays grey. The blue begins to fade after 12 hours without a visit and is fully grey after 24.
 
-Choose **Library** beside Read on Home to pick another reading. Readings with unfinished bookmarks show **In progress · N%**. The Library percentage and the Home bar measure the share of non-whitespace characters through the end of your bookmarked paragraph. Readings in progress come first, followed by those you haven’t started and those you’ve finished. Newer additions come first within each group. Open a title to read from your bookmark or the beginning. In Read, **Library** returns to the list. **Home** stays at the left of the bottom bar in every room. **Import reading** works here even when the Library is empty.
+Choose **Library** beside Read on Home. **Up next** shows up to five readings. **All** shows the full active list in the same order. Unfinished bookmarks come first, most recently visited first, then readings you haven’t started and finally finished ones, newest additions first in each group. **In progress · N%** and the Home bar measure the share of non-whitespace characters through the end of your bookmarked paragraph. Open a title to read from your bookmark or the beginning. In Read, **Library** returns to the list. **Home** stays at the left of the bottom bar in every room.
+
+Check one or more titles, then choose **Archive** to set them aside. With a keyboard, press Space to select and Enter to reach the actions. Open **Archived** to read or restore them, most recently archived first. They stay in History with their notes and drop out of Home’s reading offer. **Delete** also hides each reading’s own History row after confirmation. Your daily words, passage links and practice stay intact. Nothing is erased. **Import reading** works even in an empty Library. Importing the same address, pasted article, PDF or Chrome capture again brings the matching reading back with its bookmark and notes.
 
 Choose **New chat** on the bottom bar to start a conversation from any room. Your first message gives the thread its title. **Open conversation** takes you to that same thread in the room. Click its tab to tuck it away or pick it up again. Several chats can stay open on desktop. On a phone, one fills the screen and **Back** returns to the room. The bar keeps the focused chat and recent chats at hand. Choose **+N** to open or close an older chat.
 
@@ -98,7 +100,7 @@ You can answer a practice card as soon as you return from Read. The journal save
 
 Follow **Open saved item** from History or visit `#scrapbook` to browse your pieces from top to bottom. Each conversation and reading has its own group. A check by a reading means you’ve reached its end. Whole readings saved in older journals still appear among your pieces. Words without a source collect under **Loose ends**. To ask about a piece, choose **Ask**, select **Point to something** and select the piece. Press **Escape** to cancel.
 
-Use the **•••** button on a reading or conversation to archive it with its pieces, or delete its entry from Saved items. Open **Archived items** below the groups to restore one. Each piece also has a delete action, including pieces under Loose ends. Deleting a margin note also removes it from the source margin. Learning history and practice targets are preserved.
+Use the **•••** button to archive or delete a group. For readings this also changes the Library. Their saved pieces remain under Loose ends. Open **Archived items** below the groups to restore one. Each piece also has a delete action, including pieces under Loose ends. Deleting a margin note also removes it from the source margin. Learning history and practice targets are preserved.
 
 ## Try a learner journey
 

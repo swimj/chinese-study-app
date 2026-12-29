@@ -67,9 +67,60 @@ body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [dat
 .library-index li a:hover { text-decoration: none; background: #78947a0c; }
 .library-index li a:hover .library-name { text-decoration: underline; text-underline-offset: .2em; }
 .library-index li a:focus-visible { outline-offset: -3px; }
-.library-name { font: 500 1.55rem/1.45 var(--serif); }
+.library-name { font: 500 1.55rem/1.45 var(--serif); text-wrap: balance; }
 .library-place, #library-empty { color: var(--quiet); }
 #library-empty { margin: 1.75rem 0; font: 1.2rem/1.5 var(--serif); }
+
+.library-tools {
+  display: grid;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+/* Reserve both toolbars’ wrapped height so selecting a row never moves it. */
+.library-tools [inert] { visibility: hidden; }
+.library-tools > div {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(.5rem, 3vw, 1.4rem);
+  align-items: center;
+  padding-inline: var(--margin);
+}
+.library-tools button {
+  color: var(--solid);
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: .14em;
+  overflow-wrap: anywhere;
+}
+.library-tools [aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: bold;
+  text-decoration: none;
+}
+#library-delete, #library-confirm-delete { color: var(--clay); }
+#library-clear { margin-left: auto; }
+#library-readings li { display: flex; }
+#library-readings li:has(:checked) { background: var(--tint); }
+#library-readings label {
+  -webkit-tap-highlight-color: transparent;
+  display: grid;
+  place-items: center;
+  min-width: max(44px, 2 * var(--margin) + 1.1rem);
+  cursor: pointer;
+}
+#library-readings input {
+  margin: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--solid);
+  cursor: pointer;
+}
+#library-readings a { flex: 1; min-width: 0; padding-inline-start: 0; }
+#library-readings :is(a, input) { scroll-margin-block: 6rem; }
 
 /* Like Home, keep a failed initial load from pushing the room down. */
 body:is([data-view="chat"], [data-view="practice"]) .journal:has(#thread-picker:empty) > #notice {

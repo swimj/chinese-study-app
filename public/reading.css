@@ -216,3 +216,10 @@ body[data-view='home'] .home-import-panel #notice {
   overflow-wrap: anywhere;
 }
 .home-import-pdf progress { max-width: 100%; accent-color: var(--solid); }
+.reader-disposition:not(:empty) {
+  display: block;
+  padding: 0 .6rem .45rem;
+  font-size: .9rem;
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}

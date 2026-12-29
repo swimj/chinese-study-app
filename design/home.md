@@ -108,7 +108,11 @@ Calendar days follow the device time zone, including when the learner travels.
 
 - **Read** shows each visited reading once, at its last recorded visit.
   Preview the passage and choose **Continue reading**. Lookups and questions in
-  the reader stay with the reading.
+  the reader stay with the reading. Archive removes a reading from the
+  Home offer and active Library, keeping its History row. Delete also
+  hides that row. Both keep the day’s saved words and notes, working
+  passage links, bookmarks and practice. Reimporting the same reading
+  makes it visible again. See [reading visibility](../public/reading.js).
 - **Saved** gathers the day’s words at the most recent word save, across
   visits. One word keeps its own title. For several, the row names up to
   three and gives the total. Open it to read the words, pronunciations,
@@ -126,8 +130,8 @@ Calendar days follow the device time zone, including when the learner travels.
   matches the saved selection. History uses the original wording while the
   decision is pending, when the meaning belongs only to the passage or when
   the sense is no longer available. The recorded answer stays unchanged.
-- Photos, lines and ChatGPT notes keep individual rows. Archived groups
-  and deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
+- Photos, lines and ChatGPT notes keep individual rows. Hidden conversations
+  and individually deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
 - **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat
   closed from the bar. The first learner message supplies the date and
   up to 200 characters of text.

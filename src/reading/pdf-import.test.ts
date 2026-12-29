@@ -60,7 +60,10 @@ test('a PDF and its anchors survive restart, renaming the file, and another PDF 
 
     journal.close();
     journal = openJournal(file, backend);
+    await journal.act({ type: 'boardGroup', id: randomUUID(), key: 'read:' + doc.id, disposition: 'deleted' });
+    assert.deepEqual((await journal.act(request)).board.deletedGroups, ['read:' + doc.id], 'receipt replay keeps later deletion');
     const again = await journal.act({ ...request, id: randomUUID(), title: '新文件名' });
+    assert.deepEqual(again.board.deletedGroups, []);
     assert.equal(again.documentId, doc.id);
     assert.equal(again.reading.documents.length, state.reading.documents.length + 1);
     assert.equal(again.reading.documents.find(d => d.id === doc.id)?.title, doc.title);

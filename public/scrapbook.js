@@ -2,7 +2,7 @@ import { trackDisplay } from './display.js';
 // Scrapbook: the learner's material, clustered by what it is about.
 // Everything here is derived from journal state; nothing is invented or stored.
 
-import { importedDocument, readingPreviewUrl } from './reading.js';
+import { importedDocument, readingPreviewUrl, readingVisibility } from './reading.js';
 import { showScreenshot, attachmentUrl } from './images.js';
 import { createPhotoFocus } from './photo-focus.js';
 
@@ -19,28 +19,33 @@ function pieceTarget(scrap) {
   return { kind: pieceKinds[scrap.kind], pieceId: scrap.id };
 }
 
-function hiddenGroups(board) {
-  return new Set([...(board?.archivedGroups || []), ...(board?.deletedGroups || [])]);
-}
-
 function readingPlace(reading, doc) {
   if (reading.finished[doc.id]) return { finished: true };
   return doc.progress ? { progress: doc.progress } : {};
 }
 
 // Documents are the built-ins followed by imports in the order they arrived.
-function visibleDocuments({ reading, board }) {
-  const hidden = hiddenGroups(board);
-  return reading.documents.filter(doc => !hidden.has('read:' + doc.id));
+function shelfDocuments({ reading, board }, shelf = 'visible') {
+  const visibility = readingVisibility(board);
+  return reading.documents.filter(doc => visibility(doc.id).shelf === shelf);
 }
 
-export function libraryReadings(state) {
-  const inProgress = [], notStarted = [], finished = [];
-  for (const doc of visibleDocuments(state).reverse()) {
-    const place = readingPlace(state.reading, doc);
-    const shelf = place.progress ? inProgress : place.finished ? finished : notStarted;
-    shelf.push({ id: doc.id, title: doc.title, ...place });
+export function libraryReadings(state, shelf = 'visible') {
+  const documents = shelfDocuments(state, shelf);
+  // The last archive action is the easiest one to undo.
+  if (shelf === 'archived') {
+    const byKey = new Map(documents.map(doc => ['read:' + doc.id, doc]));
+    return (state.board?.archivedGroups || []).map(key => byKey.get(key)).filter(Boolean).reverse()
+      .map(doc => ({ id: doc.id, title: doc.title, ...readingPlace(state.reading, doc) }));
   }
+  const inProgress = [], notStarted = [], finished = [];
+  for (const doc of documents.reverse()) {
+    const place = readingPlace(state.reading, doc);
+    const section = place.progress ? inProgress : place.finished ? finished : notStarted;
+    section.push({ id: doc.id, title: doc.title, ...place });
+  }
+  const recent = new Map(state.reading.recentIds?.map((id, index) => [id, index]));
+  inProgress.sort((a, b) => (recent.get(a.id) ?? Infinity) - (recent.get(b.id) ?? Infinity));
   return [...inProgress, ...notStarted, ...finished];
 }
 
@@ -173,7 +178,16 @@ export function buildScrapbook(state) {
     if (thread.hasTurns) threadCluster(thread.id);
   }
 
-  const hidden = hiddenGroups(state.board);
+  const visibility = readingVisibility(state.board);
+  const hidden = new Set([...(state.board?.archivedGroups || []), ...(state.board?.deletedGroups || [])]
+    .filter(key => key.startsWith('chat:')));
+  // Keep piece addresses working on Saved items when their reading moves
+  // out of the index. History dates the reading separately from its saves.
+  for (const group of clusters.values()) {
+    if (group.kind !== 'read' || visibility(group.id).shelf === 'visible') continue;
+    hidden.add(group.key);
+    for (const scrap of group.scraps) loose().scraps.push(scrap);
+  }
   const deleted = new Set((state.board?.deletedPieces || []).map(({ kind, pieceId }) => kind + ':' + pieceId));
   const visible = [...clusters.values()].filter(c => !hidden.has(c.key));
   for (const c of visible) {
@@ -214,7 +228,7 @@ export function buildScrapbook(state) {
 
 export function readingOffer(state) {
   const { reading } = state;
-  const visible = visibleDocuments(state);
+  const visible = shelfDocuments(state);
   const documents = new Map(visible.map(doc => [doc.id, doc]));
   for (const id of reading.recentIds) {
     const doc = documents.get(id);
@@ -272,7 +286,7 @@ export function practiceOffer(view) {
   return { practice: 'Start a session', practiceTime, start: true };
 }
 
-// Use exactly the pieces that the Scrapbook can focus, including its group visibility rules.
+// Use the same pieces that Saved items can focus, including individual deletions.
 export function homeEntries(state, clusters) {
   const entries = [];
   const saved = new Map(state.saved.map(item => [item.id, item]));
@@ -285,10 +299,12 @@ export function homeEntries(state, clusters) {
     const path = attachmentUrl(attachmentId);
     if (path) return { photo: { path, focus } };
   }
+  const visibility = readingVisibility(state.board);
+  for (const doc of state.reading.documents) {
+    if (visibility(doc.id).inHistory)
+      add(state.reading.bookmarkedAt[doc.id], 'Read', doc.title, '#read/source/' + encodeURIComponent(doc.id));
+  }
   for (const group of clusters) {
-    if (group.kind === 'read') {
-      add(state.reading.bookmarkedAt[group.id], 'Read', group.title, '#read/source/' + encodeURIComponent(group.id));
-    }
     for (const piece of group.scraps) {
       const key = pieceKey(piece);
       const lookup = state.historyWords?.[key];
@@ -383,6 +399,7 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
       }
       document.getElementById('board-action-title').textContent = label;
       let description = 'Archive this group to restore it later, or delete its scrapbook entry permanently. The source and learning history stay in the journal.';
+      if (!scrap && parentKey.startsWith('read:')) description = document.getElementById('library-consequences').textContent;
       if (scrap) {
         description = pieceKinds[scrap.kind] === 'annotation'
           ? 'Delete this note from your saved items and its margin.'
