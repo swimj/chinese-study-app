@@ -131,21 +131,33 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     };
   }
 
-  async function openPage({ who = 'A', viewport = process.env.JOURNAL_PHONE ? { width:390, height:844 } : undefined } = {}) {
+  async function openPage({ who = 'A', signup, viewport = process.env.JOURNAL_PHONE ? { width:390, height:844 } : undefined } = {}) {
     const { firefox } = await import('@playwright/test');
     browser ??= await firefox.launch();
     const context = await browser.newContext({ viewport, serviceWorkers: 'block', timezoneId: zone, reducedMotion: 'reduce' });
     await context.exposeFunction('testToken', token);
+    if (signup) await context.exposeFunction('acceptInvitation', () => signup(who));
     await context.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) return route.continue();
       if (url.origin === issuer && ['/npm/@clerk/ui@1/dist/ui.browser.js', '/npm/@clerk/clerk-js@6/dist/clerk.browser.js'].includes(url.pathname)) {
         return route.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' },
           body: url.pathname.endsWith('/clerk.browser.js') ? `
-            const who = localStorage.getItem('account') ?? '${who}';
+            const who = localStorage.getItem('account') ?? '${signup ? '' : who}';
             window.Clerk = { load: async () => {}, addListener() {},
               session: who && { id: 'sess_' + who + '1', getToken: () => testToken(who) },
               signOut: async () => localStorage.setItem('account', ''),
+              mountSignUp(host, options) {
+                if (new URLSearchParams(location.search).get('__clerk_ticket') !== 'fixture') throw new Error();
+                const button = document.createElement('button');
+                button.textContent = 'Accept invitation';
+                button.onclick = async () => {
+                  await acceptInvitation();
+                  localStorage.setItem('account', '${who}');
+                  location.replace(options.forceRedirectUrl);
+                };
+                host.append(button);
+              },
               mountSignIn(host) {
                 const button = document.createElement('button');
                 button.textContent = 'Sign in B';
@@ -164,7 +176,8 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     await page.clock.setFixedTime(new Date(now));
-    await page.goto(origin);
+    await page.goto(signup ? origin + '/?__clerk_ticket=fixture' : origin);
+    if (signup) return page;
     // The bar enables New chat when the first journal snapshot arrives.
     await page.waitForSelector('#new-quick-chat:enabled', { state: 'attached' });
     return page;

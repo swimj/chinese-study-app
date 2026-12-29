@@ -52,7 +52,7 @@ export function providers(scripts) {
   };
   const calls = [];
   return {
-    calls: kind => calls.filter(call => call.kind === kind),
+    calls: kind => calls.filter(call => kind === undefined || call.kind === kind),
     async handle({ method, url, body }) {
       assert.equal(method, 'POST');
       // The asynchronous shadow graders never decide the visible grade.

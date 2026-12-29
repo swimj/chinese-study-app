@@ -3,6 +3,43 @@ import { expect } from '@playwright/test';
 import { createConnection } from '../storage/connections.ts';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
+import { clerkFixture, email } from './clerk.mjs';
+
+test('the invitation opens an empty Home and access changes close and restore that same journal', async t => {
+  const clerk = clerkFixture();
+  const app = await hostedJournal(t, {}, undefined, { zone: 'Asia/Taipei', invitations: clerk.invitations });
+  const operator = await app.openPage();
+  await operator.getByText('Developer tools', { exact: true }).click();
+  await operator.getByRole('link', { name: 'Invitations' }).click();
+  await operator.getByLabel('Email address').fill(email('New'));
+  await operator.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(operator.getByText('Pending', { exact: true })).toBeVisible();
+
+  const page = await app.openPage({ who: 'New', signup: clerk.accept, viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: 'Accept invitation' }).press('Enter');
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  await expect(page).toHaveURL(app.origin + '/');
+  await expect(page.locator('#history-entries')).toBeEmpty();
+  await expect(page.locator('.developer-tools')).toHaveCount(0);
+  expect((await (await app.account('New')).state()).settings.timeZone).toBe('Asia/Taipei');
+  expect(app.calls()).toEqual([]);
+  await page.locator('#stash-phrase').click();
+  await page.locator('#word-text').fill('我们改天再去吧。');
+  await page.locator('#stash-keep').click();
+  await expect(page.locator('#stash-receipt a')).toBeVisible();
+
+  operator.on('dialog', dialog => dialog.accept());
+  await operator.getByRole('button', { name: 'Refresh' }).click();
+  await operator.getByRole('button', { name: 'Turn access off for ' + email('New') }).press('Enter');
+  await expect(page.locator('#gate')).toContainText('Access changed');
+  await expect(page.locator('.journal')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#gate')).toContainText('doesn’t have journal access');
+  await operator.getByRole('button', { name: 'Turn access on for ' + email('New') }).click();
+  await expect(operator.getByText('Joined', { exact: true })).toBeVisible();
+  await page.locator('#reload').click();
+  await expect(page.locator('.history-entry')).toContainText('我们改天再去吧。', { timeout: 10_000 });
+});
 
 test('a phone can reopen the ChatGPT original and see its review from History', async t => {
   const app = await hostedJournal(t, {}, undefined, { models: 'off' });

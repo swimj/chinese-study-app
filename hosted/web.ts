@@ -9,9 +9,10 @@ import { journalResponse, jsonBodyLimit, jsonTooLarge } from '../src/server/http
 import type { PoolClient } from 'pg';
 import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../src/reading/extension-import.ts';
 import { learningMomentPath, learningMomentRequest } from '../src/tutor/external-learning-moment.ts';
-import { authenticate, authenticateConnection, connectionBearer, InvalidToken } from './auth.ts';
+import { authenticate, authenticateConnection, connectionBearer, InvalidToken, InvitationUnavailable } from './auth.ts';
 import { browserConfig, start, webAddress } from './config.ts';
 import { invitationService } from './invitations.ts';
+import { operatorAccounts } from './storage/access.ts';
 import { operatorConnection } from './storage/connections.ts';
 import { confirmation, confirmationBytes, confirmReports, reportFile, reportRoute, reports } from './storage/reports.ts';
 import { requireSession, signOut } from './storage/sessions.ts';
@@ -26,10 +27,38 @@ const shell = asset('sign-in.html').replaceAll('ISSUER', config.issuer).replaceA
 const client = asset('sign-in.js'), style = asset('sign-in.css');
 
 const waiting = new Map<string, () => void>();
+const watching = new Map<string, Set<() => void>>();
 const listener = await pool.connect();
 listener.on('error', () => process.exit(1));
-listener.on('notification', ({ payload }) => { if (payload) waiting.get(payload)?.(); });
-await listener.query('listen journal_reply');
+listener.on('notification', ({ channel, payload }) => {
+  if (!payload) return;
+  if (channel === 'journal_access') watching.get(payload)?.forEach(wake => wake());
+  else waiting.get(payload)?.();
+});
+await listener.query('listen journal_reply; listen journal_access');
+
+// A connected idle page should close too. Subscribe before rechecking its
+// generation so a concurrent disable can't fall between those operations.
+// No database connection is held while waiting for the notification.
+async function watchAccess(res: ServerResponse, scope: RequestScope, sid: string) {
+  let resolve!: () => void;
+  const promise = new Promise<void>(wake => { resolve = wake; });
+  const pages = watching.get(scope.learnerId) ?? new Set();
+  watching.set(scope.learnerId, pages);
+  pages.add(resolve);
+  const timer = setTimeout(resolve, 45_000);
+  res.once('close', resolve);
+  try {
+    await scoped(pool, scope, db => requireSession(db, sid));
+    if (!res.destroyed) await promise;
+    if (!res.destroyed) await scoped(pool, scope, db => requireSession(db, sid));
+  } finally {
+    clearTimeout(timer);
+    res.off('close', resolve);
+    pages.delete(resolve);
+    if (!pages.size) watching.delete(scope.learnerId);
+  }
+}
 
 type Mail = {
   draft: string; status: number | null; response_headers: Record<string, string | number>; response: Buffer;
@@ -204,7 +233,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (connectionBearer(req.headersDistinct.authorization)) return send(401);
   if (length > jsonBodyLimit) return send(413);
-  if ((req.method !== 'POST' || path === '/api/sign-out') &&
+  if ((req.method !== 'POST' || path === '/api/sign-out' || path === '/api/view') &&
       (req.headers['transfer-encoding'] || length > 0)) return send(400);
   if (req.method === 'GET') {
     if (url === '/health') return send(200, 'ok');
@@ -221,17 +250,27 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
   }
   if ('x-learner-id' in req.headers || 'x-journal-learner' in req.headers) return send(400);
-  const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
+  const opening = url === '/api/view' && req.method === 'POST';
+  const zone = req.headers['x-journal-time-zone'];
+  const firstVisit = opening && invitations.accepts ?
+    { accepts: invitations.accepts, zone: typeof zone === 'string' ? zone : undefined } : undefined;
+  const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization, firstVisit);
   if (url === '/api/sign-out' && req.method === 'POST') {
     if (req.headers['x-journal-session'] !== sid) return send(403);
     await signOut(pool, scope, sid);
+    return send(204);
+  }
+  if (url === '/api/access' && req.method === 'GET') {
+    if (req.headers['x-journal-view'] !== view) return send(403);
+    await watchAccess(res, scope, sid);
     return send(204);
   }
   const operator = await scoped(pool, scope, async (db, id) => {
     await requireSession(db, sid);
     return (await db.query<{operator: boolean}>('select operator from journal.settings where learner_id=$1', [id])).rows[0].operator;
   });
-  if (url === '/api/view' && req.method === 'GET') return send(200, JSON.stringify({ view, sid, operator }), 'application/json');
+  if (opening || (url === '/api/view' && req.method === 'GET'))
+    return send(200, JSON.stringify({ view, sid, operator, watch: !!firstVisit && !operator }), 'application/json');
   if (req.headers['x-journal-view'] !== view) return send(403);
   if (operatorOnly(path) && !operator) return send(404);
   if (req.method === 'GET' && (path === '/api/screen' || operatorOnly(path))) {
@@ -251,7 +290,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       input = parseJson(payload);
       if (input === undefined) return send(400);
     } else if (req.method !== 'GET') return send(404);
-    const result = await invitations(input);
+    const result = await invitations.handle(input, operatorAccounts(pool, scope, sid, config.issuer));
     return send(result.status, JSON.stringify(result.body), 'application/json; charset=utf-8');
   }
   if (!permitted(req.method, path)) return send(404);
@@ -312,7 +351,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
     "connect-src 'self' https://*.protect.clerk.com:* " + config.issuer,
   ].join('; '));
   route(req, res).catch(error => {
-    const status = error instanceof InvalidToken ? 401 : error instanceof AccessDenied ? 403 :
+    const status = error instanceof InvalidToken ? 401 : error instanceof AccessDenied ? 403 : error instanceof InvitationUnavailable ? 503 :
       500;
     if (!res.headersSent) res.writeHead(status);
     res.end();
@@ -338,5 +377,6 @@ setInterval(expireReports, 60 * 60 * 1000).unref();
 server.listen(address, () => { console.log('Journal web ready'); process.send?.({ type: 'listening' }); });
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   server.close(async () => { listener.release(true); await pool.end(); });
+  for (const pages of watching.values()) pages.forEach(wake => wake());
   for (const socket of awaitingRequest) socket.destroy();
 });

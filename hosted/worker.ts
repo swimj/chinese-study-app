@@ -410,12 +410,13 @@ export async function runWorker(pool: Pool, release: LanguageRelease, fatal: () 
   }
   const listener = await pool.connect();
   listener.on('error', fatal);
-  listener.on('notification', ({ payload }) => {
+  listener.on('notification', ({ channel, payload }) => {
+    if (channel === 'journal_access') return void discover();
     const account = payload && accounts.get(payload);
     if (account && account.alive()) account.wake();
     else void discover();
   });
-  await listener.query('listen journal_request');
+  await listener.query('listen journal_request; listen journal_access');
   await discover();
   // Notifications are a latency optimization. Scans recover missed wakeups,
   // pick up newly enabled learners, and finish work even with no web server.

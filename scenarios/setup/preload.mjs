@@ -50,7 +50,7 @@ globalThis.fetch = async (url, init) => {
   const id = ++sequence;
   const invitations = process.env.CLERK_SECRET_KEY === 'sk_test_fixture' &&
     request.headers.get('Authorization') === 'Bearer sk_test_fixture' &&
-    /^https:\/\/api\.clerk\.com\/v1\/invitations(?:\?|\/|$)/.test(request.url);
+    /^https:\/\/api\.clerk\.com\/v1\/(?:invitations(?:\?|\/|$)|users\?)/.test(request.url);
   if (!invitations && (request.method !== 'POST' || !['https://api.openai.com/v1/responses',
     'https://openrouter.ai/api/alpha/decisions', 'https://api.openai.com/v1/decisions'].includes(request.url)))
     blocked(request.url);

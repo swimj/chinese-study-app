@@ -17,16 +17,23 @@
         <input type="email" id="email" required maxlength="254" spellcheck="false" autocapitalize="none">
         <button type="submit" disabled>Send invitation</button>
       </div>
-      <p>The link opens signup on the Journal. After signup, you’ll still need to set up their journal.</p>
+      <p>After signup, their new journal opens automatically.</p>
     </form>
     <p role="status" id="result" tabindex="-1"></p>
-    <section aria-labelledby="history">
+    <section aria-labelledby="people">
       <header>
-        <h2 id="history">Invitation history</h2>
+        <h2 id="people">People</h2>
         <button type="button" id="refresh">Refresh</button>
       </header>
-      <p id="load" role="status">Loading invitations…</p>
-      <ul role="list"></ul>
+      <p id="load" role="status">Loading people and invitations…</p>
+      <ul role="list" id="learners"></ul>
+    </section>
+    <section aria-labelledby="history" hidden>
+      <header>
+        <h2 id="history">Invitation history</h2>
+      </header>
+      <p id="empty" hidden>No invitations yet.</p>
+      <ul role="list" id="invites"></ul>
     </section>
   </main>
 </body>

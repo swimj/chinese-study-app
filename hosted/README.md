@@ -5,6 +5,9 @@ Railway and sign out from Home. Each learner has their own
 journal, including private screenshots, conversations, learned words,
 grades, scheduled reviews and pending work. The operator gets developer
 notes, Model activity and dictionary diagnostics for their own journal.
+With [Invitations](RUNBOOK.md#create-or-suspend-an-account), the operator
+can also invite learners and turn access off or on. New signups through
+that page open an empty journal automatically.
 
 | I want to… | Start here |
 | --- | --- |

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { Pool } from 'pg';
 import { devNotes } from '../../src/server/dev-notes.ts';
 import { saveJpeg } from '../../src/storage/attachments.ts';
-import { bootstrap, migrate, provision } from '../storage/admin.ts';
+import { bootstrap, migrate, provision, versions } from '../storage/admin.ts';
 import { createConnection } from '../storage/connections.ts';
 import { detach, hydrate } from '../storage/records.ts';
 import { confirmReports, reports } from '../storage/reports.ts';
@@ -73,15 +73,21 @@ test('restores on either side of migration replay the same reports and keep exis
     rmSync(host, { recursive: true, force: true });
   });
   await bootstrap(admin);
-  await transaction(admin, async db => {
+  const apply = (pending: string[]) => transaction(admin, async db => {
     await db.query('set local role journal_owner');
-    for (const version of ['001_journal', '002_domain', '003_language', '004_content', '005_connections']) {
+    for (const version of pending) {
       await db.query(readFileSync('hosted/storage/migrations/' + version + '.sql', 'utf8'));
       await db.query('insert into control.migrations(version) values ($1)', [version]);
     }
   });
+  await apply(['001_journal', '002_domain', '003_language', '004_content', '005_connections']);
   const owner = randomUUID();
-  await provision(admin, owner, 'UTC', { operator: true });
+  const issuer = 'https://clerk.fixture.invalid';
+  await provision(admin, owner, 'UTC', { operator: true, account: { issuer, subject: 'user_Operator' } });
+  await provision(admin, randomUUID(), 'Asia/Tokyo', { account: { issuer, subject: 'user_Learner' } });
+  const bindings = async (db: Pool) => (await db.query(`select learner_id,subject,generation,operator,time_zone
+    from control.learners join journal.settings using(learner_id) where issuer=$1 and enabled order by subject`, [issuer])).rows;
+  const accounts = await bindings(admin);
   for (const operation of ['save_learning_moment', 'import_article'] as const)
     await createConnection(admin, owner, operation);
   const connections = async (db: Pool) => (await db.query('select * from control.connections order by id')).rows;
@@ -100,6 +106,8 @@ test('restores on either side of migration replay the same reports and keep exis
     pools.push(db);
     await migrate(db);
     assert.deepEqual(await connections(db), before);
+    assert.deepEqual(await bindings(db), accounts);
+    assert.deepEqual((await db.query('select journal.schema_versions() as versions')).rows[0].versions, versions);
     return db;
   };
   const read = (pool: Pool) => transaction(pool, async db => {
@@ -107,9 +115,12 @@ test('restores on either side of migration replay the same reports and keep exis
     return JSON.parse(await reports(db, owner)).entries;
   });
   const old = dump();
+  await apply(['006_dev_reports']);
+  const beforeAccess = dump();
   await migrate(admin);
   const [legacy] = await read(admin);
   assert.equal(legacy.attachments.length, 1);
+  assert.deepEqual(await read(await restore('before_access', beforeAccess)), [legacy]);
   await insert(admin, 2);
   const migrated = dump();
   const page = await read(admin);
