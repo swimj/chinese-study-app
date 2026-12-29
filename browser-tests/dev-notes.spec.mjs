@@ -29,8 +29,9 @@ test('the default journal has no shortcut, bubble or renderer', async ({ page, f
   page.on('request', request => {
     if (/dev-notes|html2canvas/.test(request.url())) assets.push(request.url());
   });
-  await page.goto(fixtureURL + '/#chat');
-  const composer = page.locator('#chat-draft');
+  await page.goto(fixtureURL);
+  await page.locator('#new-quick-chat').click();
+  const composer = page.locator('.quick-window textarea');
   await expect(composer).toBeVisible();
   await composer.focus();
   await page.keyboard.press(shortcut);
@@ -193,8 +194,9 @@ test.describe('developer mode', () => {
         await route.fulfill({ response });
       }
     });
-    await page.goto(fixtureURL + '/#chat');
-    const draft = page.locator('#chat-draft');
+    await page.goto(fixtureURL);
+    await page.locator('#new-quick-chat').click();
+    const draft = page.locator('.quick-window textarea');
     await draft.focus();
     await bubble(page).click();
     await note(page).fill('Still rendering');

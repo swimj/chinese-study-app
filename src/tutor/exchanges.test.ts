@@ -61,7 +61,7 @@ test('History keeps the opening photo, its selection and the learner’s custom 
   ]);
 });
 
-test('a closed quick chat stays addressable, splitting after three quiet hours, with no transcript in Home', () => {
+test('a closed chat stays addressable, splitting after three quiet hours, with no transcript in Home', () => {
   const s = initial();
   s.threads.push({ id: 'quick', title: 'Trains', hiddenFromBar: true, quickChatAt: start, turns: [
     turn('你好。', 0), { id: 'answer', role: 'assistant', text: 'Reply' },
@@ -132,4 +132,63 @@ test('a typed reply to a word clarification gets a date and the finished save re
   await t.waitFor(() => assert.equal(j.get().wordIntakes[0].status, 'ready'));
   assert.deepEqual(j.get().historyExchanges, []);
   assert.equal(j.get().saved[0].title, '蜘蛛');
+});
+
+test('every earlier chat is reachable without promoting the archive or recording another exchange', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'chat-reachability-'));
+  const path = join(dir, 'fixture.sqlite');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const backend = { mode: 'demo' as const, tutor: async () => assert.fail(), friend: async () => assert.fail() };
+  openJournal(path, backend).close();
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  const old = (id: string) => ({ id, text: id, role: 'user' });
+  const threads = [
+    { id: 'first', title: 'Shopping', turns: [turn('a', 0), { id: 'reply', role: 'assistant', text: '好' }] },
+    { id: 'topic', title: 'Trains', turns: [old('old'), old('older')] },
+    { id: 'mixed', title: 'Films', turns: [old('undated'), turn('dated', 1)] },
+    { id: 'read', title: 'Trip', source: 'doc', turns: [old('reading')] },
+    { id: 'closed', title: 'Music', quickChatAt: start, hiddenFromBar: true, turns: [turn('song', 2)] },
+    { id: 'open', title: 'Cooking', quickChatAt: start, turns: [turn('recipe', 3)] },
+    { id: 'partner', title: 'Hi', turns: [{ id: 'greeting', role: 'assistant', text: '你好' }] },
+    { id: 'gone', title: 'Deleted', quickChatAt: start, turns: [old('hidden'), turn('deleted', 4)] },
+    { id: 'empty', title: 'Empty', turns: [] },
+  ];
+  const reviews = [{ id: 'review', overview: 'At the market', threadId: 'first', end: 2, takeaways: [] }];
+  db.prepare(`UPDATE journal SET body=json_set(body, '$.threads', json(?), '$.reflections', json(?),
+    '$.board.deletedGroups',json('["chat:gone"]'))`).run(JSON.stringify(threads), JSON.stringify(reviews));
+  const evidence = () => db.prepare(`SELECT json_extract(body, '$.threads', '$.reflections') as records,
+    (select count(*) from events) as events FROM journal`).get();
+  const before = evidence();
+  const j = openJournal(path, backend);
+  t.after(() => j.close());
+  const state = j.get();
+  assert.deepEqual(evidence(), before);
+  assert.deepEqual(state.quickChats.map(c => c.id), ['open']);
+  assert.deepEqual(state.undatedChatIds, ['topic', 'mixed', 'read', 'partner']);
+  assert.deepEqual(state.historyExchanges.map(e => e.threadId), ['first', 'mixed', 'closed', 'open']);
+  const reachable = new Set([...state.quickChats.map(c => c.id), ...state.undatedChatIds, ...state.historyExchanges.map(e => e.threadId)]);
+  assert.deepEqual(reachable, new Set(threads.filter(c => c.id !== 'gone' && c.turns.length).map(c => c.id)));
+  const open = (target: { threadId: string } | { messageId: string }) =>
+    j.act({ type: 'selectThread', id: randomUUID(), quick: true, ...target });
+  await assert.rejects(j.act({ type: 'chat', id: randomUUID(), target: 'thread', threadId: 'gone',
+    expectedLastTurnId: 'deleted', message: 'stale client', source: '' }), /unavailable/);
+  assert.ok(!state.threads.some(t => t.id === 'gone'));
+  await assert.rejects(open({ messageId: 'deleted' }), /could not be found/);
+  await assert.rejects(open({ threadId: 'gone' }), /unavailable/);
+  for (const threadId of reachable) {
+    assert.ok(threadId);
+    const opened = await open({ threadId });
+    assert.equal(opened.selectedThreadId, threadId);
+    assert.ok(opened.quickChats.some(c => c.id === threadId));
+    await j.act({ type: 'closeQuickChat', id: randomUUID(), threadId });
+    assert.deepEqual(j.getThread(threadId)?.turns, threads.find(c => c.id === threadId)?.turns);
+  }
+  assert.equal((await open({ messageId: 'reply' })).selectedThreadId, 'first');
+  const after = j.get();
+  assert.deepEqual(after.historyExchanges, state.historyExchanges);
+  assert.deepEqual(after.reflections, reviews);
+  assert.deepEqual(after.practice, state.practice);
+  assert.deepEqual(after.threads, state.threads);
+  assert.equal(evidence()?.events, before?.events);
 });

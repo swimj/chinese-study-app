@@ -201,7 +201,7 @@ choice, grammar, usage and register. Comments on completeness, reasoning
 or the strength of an argument stay with the exercise.
 
 A [language notice](src/tutor/situations/notice.ts) records evidence about individual
-expressions. Talk and quick chats stay ungraded. Five minutes after the
+expressions. Chats stay ungraded. Five minutes after the
 last reply in a thread, a [chat notice](src/tutor/situations/chat-notice.ts) reads
 the unchecked learner lines together. Only new sends carry this deadline.
 Each point needs an exact quote from one learner line. The partner supplies
@@ -209,13 +209,13 @@ context. Images, pasted passages and quotations cannot establish mistakes.
 A clear slip or a missing expression can lead to teaching. Casual wording,
 style and typing slips need no practice.
 
-A reflection still covers the full exchange since the last reflection.
+Stored reflections remain available to practice. Each one covers the
+exchange since the previous reflection.
 Its private notice reads only lines the chat notice has yet to check. It
 can record natural uses and only the flaws and needs the takeaways addressed.
 The two paths share a worker and daily budget. A completed stretch costs
 one model check regardless of its length. A failed call spends a check
-and ends automatic work on those lines. An explicit reflection may still
-cover them.
+and ends automatic work on those lines.
 A private suggestion for refinement creates no error, grade, target or owed
 exercise. Teach an unseen refinement before testing it.
 
@@ -411,7 +411,7 @@ graduation.
   readable, including their [reading notes](design/practice-curation.md#writing-from-a-reading).
   Feedback can finish and keeps its ungraded judgment in `landed`. Target
   use can inform priority independently. Practice hides **Less of this topic**
-  during the pause and retains saved topic preferences. Writing in Talk,
+  during the pause and retains saved topic preferences. Writing in chats,
   Tutor and elsewhere in the journal remains available.
 - **Sentence revision.** Feedback on an answered open card can reserve a
   fresh sentence with the same flaw. A natural edit that preserves the meaning and fixes

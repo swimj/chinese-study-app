@@ -53,7 +53,7 @@ measures local Chrome performance separately from the PostgreSQL benchmark
 above. See [scenario scope](../scenarios/README.md) and
 [timing limits](../design/hosted-service.md#size-and-timing-evidence).
 
-Expect Home, saved photos, Talk, Tutor, the reader and Practice to work
+Expect Home, saved photos, chats, Tutor, the reader and Practice to work
 through the existing UI. Confirm that signing out with another tab open
 clears both views, a new sign-in has an empty draft, and an already accepted
 turn still completes for its sender. Test losses of web and worker separately.

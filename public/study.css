@@ -1,5 +1,5 @@
 /* The study rooms share the reader's desk and room tools. */
-body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
+body:is([data-view="library"], [data-view="practice"]) {
   min-height: 100dvh;
   background: var(--desk-dots) 0 0 / 26px 26px var(--table);
 
@@ -123,7 +123,7 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
 #library-readings :is(a, input) { scroll-margin-block: 6rem; }
 
 /* Like Home, keep a failed initial load from pushing the room down. */
-body:is([data-view="chat"], [data-view="practice"]) .journal:has(#thread-picker:empty) > #notice {
+body[data-view="practice"] .journal:has(#new-quick-chat:disabled) > #notice {
   position: fixed;
   inset: auto 1rem calc(var(--rail-foot) + 1rem);
   z-index: 20;
@@ -132,11 +132,7 @@ body:is([data-view="chat"], [data-view="practice"]) .journal:has(#thread-picker:
   margin-inline: auto;
 }
 
-/* Only draw the card and the end of the conversation once their contents
-   determine where they belong. The room heading and topic tools stay put. */
-#practice-body:empty,
-.conversation-sheet:has(#thread-picker:empty) #chat-form { visibility: hidden; }
-html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: transparent; }
+#practice-body:empty { visibility: hidden; }
 
 .practice-topline {
   display: flex;
@@ -149,8 +145,7 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
 .practice-topline .session-progress { margin: 0; gap: .45rem; padding: .3rem 0; }
 .practice-topline progress { flex: none; width: 4.5rem; }
 
-.practice-paper,
-.conversation-sheet {
+.practice-paper {
   --sheet-padding: clamp(1rem, 3.8vw, 2.25rem);
   border: 1px solid #d5dbce;
   border-radius: 4px;
@@ -453,46 +448,8 @@ html:has(#practice-note[open]) { overflow: hidden; }
 .practice-paper .session-waiting { margin-top: 0; }
 #session-notice:not([hidden]) { margin-bottom: .85rem; }
 
-.conversation-sheet .thread-tools { padding: 0 0 .85rem; border-top: 0; gap: .5rem; }
-/* Native selects can grow a few pixels when their first option arrives. */
-.conversation-sheet .thread-tools select { flex: 1 1 10rem; height: 2.75rem; }
-.conversation-sheet .thread-tools button { color: var(--solid); }
-.conversation-sheet .chat-messages { margin: 1.2rem 0; }
-.conversation-sheet .turn-list { gap: .8rem; }
-.conversation-sheet .message {
-  max-width: calc(100% - 2.5rem);
-  padding: .65rem .85rem;
-  border-inline-start: 3px solid #a6bbae;
-  border-radius: 2px;
-  background: #eef3ec;
-  font: 1.2rem/1.65 var(--serif);
-}
-.conversation-sheet .message.out {
-  border: 0;
-  border-inline-end: 3px solid #caba80;
-  background: var(--card);
-  color: var(--ink);
-}
-.conversation-sheet .reflection-summary {
-  margin: .35rem 0;
-  padding: .6rem .85rem;
-  border: 0;
-  border-inline-start: 2px solid var(--clay);
-  background: var(--tutor-tint);
-}
-.conversation-sheet #chat-form {
-  padding-top: .9rem;
-  border-top: 1px solid var(--line);
-}
-.conversation-sheet #chat-draft {
-  font: 1.2rem/1.6 var(--han);
-  background: #fff;
-}
-.conversation-sheet .tools {
-  margin: .65rem 0 0;
-}
 @media (max-width: 860px) {
-  html:has(body:is([data-view="library"], [data-view="chat"], [data-view="practice"])) {
+  html:has(body:is([data-view="library"], [data-view="practice"])) {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
   .practice-next { scroll-margin-block-end: 3rem; }

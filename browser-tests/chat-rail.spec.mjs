@@ -10,12 +10,11 @@ async function newChat(page) {
     && req.postDataJSON().type === 'newThread');
   await button.click();
   const id = (await created).postDataJSON().id;
-  const href = '#chat/thread/' + id;
-  const panel = page.locator('[data-quick-window]').filter({ has: page.locator('a[href="' + href + '"]') });
+  const panel = page.locator('[data-quick-window="' + id + '"]');
   const draft = panel.getByRole('textbox');
   await expect(draft).toBeFocused();
   const tab = page.locator('[data-quick-tab="' + id + '"]');
-  return { id, href, panel, draft, tab };
+  return { id, panel, draft, tab };
 }
 
 function waitForClose(page) {
@@ -69,7 +68,7 @@ async function resizeChat(page, chat, wider, taller) {
   return chat.panel.boundingBox();
 }
 
-test('a quick chat remembers its size until reset and fits the available desktop', async ({ page, fixtureURL, isMobile }, info) => {
+test('a chat remembers its size until reset and fits the available desktop', async ({ page, fixtureURL, isMobile }, info) => {
   test.skip(isMobile, 'Phone chats fill the screen.');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(fixtureURL);
@@ -183,13 +182,10 @@ test('resized chats share the bar as the viewport shrinks', async ({ page, fixtu
   await expect(third.panel.getByRole('button', { name: 'Reset size' })).toBeHidden();
 });
 
-test('two quick chats keep their replies and drafts while Talk stays on its own topic', async ({ page, fixtureURL, request, isMobile }, info) => {
+test('two chats keep their replies and drafts as replies arrive out of order', async ({ page, fixtureURL, request, isMobile }, info) => {
   test.skip(isMobile, 'Phone shows one full-screen conversation at a time.');
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(fixtureURL + '/#chat');
-  const picker = page.locator('#thread-picker');
-  await expect(picker).toBeEnabled();
-  const original = await picker.inputValue();
+  await page.goto(fixtureURL + '/#library');
   const first = await newChat(page);
   const second = await newChat(page);
   await expect(first.panel).toBeVisible();
@@ -214,8 +210,6 @@ test('two quick chats keep their replies and drafts while Talk stays on its own 
   }
   await expect(first.panel).toContainText('麻雀');
   await expect(second.panel).not.toContainText(birds);
-  await expect(picker).toHaveValue(original);
-  await expect(page.locator('#chat-history')).not.toContainText(music);
 
   // The real journal returns the same persisted turns that the learner sees.
   for (const [chat, text] of [[first, birds], [second, music]]) {
@@ -243,12 +237,8 @@ test('two quick chats keep their replies and drafts while Talk stays on its own 
   if (await tab.getAttribute('aria-expanded') !== 'true') await tab.click();
   await expect(second.draft).toHaveValue('下一次呢？');
   await expect(second.panel).toContainText('最后一首歌');
-  await second.panel.getByRole('link', { name: 'Open conversation' }).click();
-  await expect(page).toHaveURL(fixtureURL + '/' + second.href);
-  await expect(picker).toHaveValue(second.id);
-  await expect(page.locator('#chat-history')).toContainText(music);
-  await send(page.locator('#chat-draft'), '大家一起哼歌。');
-  await expect(page.locator('#chat-history')).toContainText('演出还没完');
+  await send(second.draft, '大家一起哼歌。');
+  await expect(second.panel.getByRole('log')).toContainText('演出还没完');
 });
 
 test('phone tabs open a full screen and return to the room', { tag: ['@phone-only', '@webkit-phone'] }, async ({ page, fixtureURL }, info) => {
@@ -281,7 +271,7 @@ test('phone tabs open a full screen and return to the room', { tag: ['@phone-onl
 
 test('closing an unsent chat retries with the original ID and deletes the draft', { tag: '@chrome-phone' }, async ({ page, fixtureURL, request, isMobile }) => {
   if (!isMobile) await page.setViewportSize({ width: 850, height: 760 });
-  await page.goto(fixtureURL + '/#chat');
+  await page.goto(fixtureURL);
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
   // A minimized chat must keep its place on the bar even if creation needs a retry.
   const failCreate = async route => {
@@ -298,7 +288,7 @@ test('closing an unsent chat retries with the original ID and deletes the draft'
   const endpoint = fixtureURL + '/api/threads/' + chat.id;
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(200);
   await chat.draft.fill(birds);
-  await expect(chat.panel.getByRole('link', { name: 'Open conversation' })).toBeVisible();
+  await expect(chat.panel.getByRole('button', { name: 'Send' })).toBeEnabled();
   const title = await chat.panel.getByRole('heading').textContent();
   const close = chat.panel.getByRole('button', { name: 'Close ' + title, exact: true });
   await closeBeforeReceipt(page, chat, close, { failFirst: true });
@@ -306,17 +296,16 @@ test('closing an unsent chat retries with the original ID and deletes the draft'
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(404);
 
   await page.reload();
-  const picker = page.getByLabel('Topic', { exact: true });
-  await expect(picker).toBeEnabled();
-  await expect(picker.locator('option[value="' + chat.id + '"]')).toHaveCount(0);
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
   await expect(page.getByRole('button', { name: 'New chat', exact: true })).toBeVisible();
 });
 
 test('an empty chat closed elsewhere leaves a rejected first message available as a draft', async ({ page, fixtureURL, request }) => {
-  await page.goto(fixtureURL + '/#chat');
+  await page.goto(fixtureURL);
+  const loaded = page.waitForResponse('**/api/threads/*');
   const chat = await newChat(page);
-  await expect(chat.panel.getByRole('link', { name: 'Open conversation' })).toBeVisible();
+  expect((await loaded).ok()).toBe(true);
   const closed = await request.post(fixtureURL + '/api/action', { data: {
     type: 'closeQuickChat', id: crypto.randomUUID(), threadId: chat.id,
   } });
@@ -354,45 +343,46 @@ async function closeDuringSend(page, chat, close) {
   expect((await closed).ok()).toBe(true);
 }
 
-test('closing while the first message is sending keeps the exchange in Talk', async ({ page, fixtureURL, request }) => {
-  await page.goto(fixtureURL + '/#chat');
+test('closing while the first message is sending keeps the exchange in History', async ({ page, fixtureURL, request }) => {
+  await page.goto(fixtureURL);
   const chat = await newChat(page);
   await closeDuringSend(page, chat, () => chat.panel.getByRole('button', { name: 'Close Untitled chat' }).click());
   const thread = await (await request.get(fixtureURL + '/api/threads/' + chat.id)).json();
   expect(thread.turns.map(turn => turn.role)).toEqual(['user', 'assistant']);
   expect(thread.turns[0].text).toBe(birds);
   await page.reload();
-  await expect(page.locator('#thread-picker option[value="' + chat.id + '"]')).toHaveText(birds);
+  await expect(page.locator('.history-entry[data-history-key="#chat/line/' + thread.turns[0].id + '"]')).toContainText(birds);
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
 });
 
-test('a send rejected after closing returns the submitted message to Talk', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL + '/#chat');
+test('a send rejected after closing restores the submitted message when reopened', async ({ page, fixtureURL, request }) => {
+  await page.goto(fixtureURL);
   const chat = await newChat(page);
-  const draft = page.locator('#chat-draft');
   await closeDuringSend(page, chat, async () => {
-    // Advance the conversation in Talk before the quick chat's send reaches the server.
-    await chat.panel.getByRole('link', { name: 'Open conversation' }).click();
-    await expect(page.locator('#thread-picker')).toHaveValue(chat.id);
-    await send(draft, music);
-    await expect(page.locator('#chat-history')).toContainText('最后一首歌');
-    await draft.fill('下一次呢？');
-    await page.locator('.quick-tab-row .chat-dismiss').click();
-    await expect(draft).toHaveValue('');
+    // Advance this chat on another client before the held send reaches the server.
+    const saved = await request.post(fixtureURL + '/api/action', { data: {
+      id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: chat.id,
+      expectedLastTurnId: null, message: music, source: 'New chat',
+    } });
+    await expect(saved).toBeOK();
+    await chat.draft.fill('下一次呢？');
+    await chat.panel.locator('.chat-dismiss').click();
   });
-  await expect(draft).toHaveValue(birds);
   await expect(chat.tab).toHaveCount(0);
+  await page.goto(fixtureURL + '/#chat/thread/' + chat.id);
+  await expect(chat.panel.getByRole('log')).toContainText('最后一首歌');
+  await expect(chat.draft).toHaveValue(birds);
 });
 
-test('a closed chat stays in Talk across browsers and stays off the bar after another turn', { tag: '@chrome-phone' }, async ({ page, browser, fixtureURL, request, isMobile }) => {
-  await page.goto(fixtureURL + '/#chat');
+test('closing and reopening a chat updates the bar across browsers without losing messages', { tag: '@chrome-phone' }, async ({ page, browser, fixtureURL, request, isMobile }) => {
+  await page.goto(fixtureURL);
   const chat = await newChat(page);
   await send(chat.draft, birds);
   await expect(chat.panel.getByRole('log')).toContainText('麻雀');
   const other = await browser.newPage({ viewport: page.viewportSize() });
   const otherTab = other.locator('[data-quick-tab="' + chat.id + '"]');
   try {
-    await other.goto(fixtureURL + '/#chat');
+    await other.goto(fixtureURL);
     await otherTab.click();
     await expect(other.locator('[data-quick-window="' + chat.id + '"]')).toBeVisible();
 
@@ -409,26 +399,34 @@ test('a closed chat stays in Talk across browsers and stays off the bar after an
     }).toBe(false);
 
     await page.reload();
-    const picker = page.getByLabel('Topic', { exact: true });
-    await expect(picker.locator('option[value="' + chat.id + '"]')).toHaveText(birds);
-    await expect(tab).toBeHidden();
+    await expect(page.locator('#new-quick-chat')).toBeEnabled();
+    await expect(tab).toHaveCount(0);
 
     // This browser had the window open when the first browser closed it.
     await other.reload();
-    await expect(otherTab).toBeHidden();
-    await other.getByLabel('Topic', { exact: true }).selectOption(chat.id);
-    const log = other.getByRole('log', { name: 'Casual conversation' });
+    await expect(other.locator('#new-quick-chat')).toBeEnabled();
+    await expect(otherTab).toHaveCount(0);
+    await other.goto(fixtureURL + '/#chat/thread/' + chat.id);
+    const panel = other.locator('[data-quick-window="' + chat.id + '"]');
+    const log = panel.getByRole('log');
     await expect(log).toContainText(birds);
     await expect(log).toContainText('麻雀');
-    const followUp = '小鸟都飞到哪儿去了？';
-    await send(other.locator('#chat-draft'), followUp);
-    await expect(log).toContainText(followUp);
-    await expect(other.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
 
     await page.reload();
-    await picker.selectOption(chat.id);
-    await expect(page.getByRole('log', { name: 'Casual conversation' })).toContainText(followUp);
-    await expect(tab).toBeHidden();
+    await expect(tab).toBeVisible();
+    const followUp = '小鸟都飞到哪儿去了？';
+    await send(panel.getByRole('textbox'), followUp);
+    await expect(log).toContainText(followUp);
+    await tab.click();
+    await expect(chat.panel.getByRole('log')).toContainText(followUp);
+    const closed = waitForClose(page);
+    await chat.panel.locator('.chat-dismiss').click();
+    expect((await closed).ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator('#new-quick-chat')).toBeEnabled();
+    await expect(tab).toHaveCount(0);
+    const thread = await (await request.get(fixtureURL + '/api/threads/' + chat.id)).json();
+    expect(thread.turns.filter(t => t.role === 'user').map(t => t.text)).toEqual([birds, followUp]);
   } finally {
     await other.close();
   }
@@ -458,7 +456,7 @@ test('overflow promotes an older chat and its next send still checks the last tu
     emptyChats.push({ id, title });
   }
 
-  await page.goto(fixtureURL + '/#chat');
+  await page.goto(fixtureURL);
   const directTabs = page.locator('#quick-shelf [data-quick-tab]:visible');
   await expect(directTabs).toHaveCount(directCount);
   const toggle = page.locator('#quick-overflow-toggle');
@@ -544,7 +542,7 @@ async function holdChatReceipt(page) {
 }
 
 test('closing during a streamed reply survives a reload before its receipt', async ({ page, fixtureURL, request }) => {
-  await page.goto(fixtureURL + '/#chat');
+  await page.goto(fixtureURL);
   const chat = await newChat(page);
   await holdChatReceipt(page);
   await send(chat.draft, birds);
@@ -562,19 +560,16 @@ test('closing during a streamed reply survives a reload before its receipt', asy
   await expect(chat.tab).toHaveCount(0);
   const thread = await (await request.get(fixtureURL + '/api/threads/' + chat.id)).json();
   expect(thread.turns.map(turn => turn.role)).toEqual(['user', 'assistant']);
-  await page.locator('#thread-picker').selectOption(chat.id);
-  await expect(page.locator('#chat-history')).toContainText('麻雀');
-  await expect(page.locator('#chat-draft')).toHaveValue('');
+  await page.goto(fixtureURL + '/#chat/thread/' + chat.id);
+  await expect(chat.panel.getByRole('log')).toContainText('麻雀');
+  await expect(chat.draft).toHaveValue('');
 });
 
 test('a newer turn in the same conversation refreshes its window and preserves both drafts', async ({ page, fixtureURL, request, isMobile }) => {
   test.skip(isMobile, 'Compare two open windows on a narrow desktop.');
   await page.setViewportSize({ width: 850, height: 760 });
-  await page.goto(fixtureURL + '/#chat');
+  await page.goto(fixtureURL);
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
-  const picker = page.locator('#thread-picker');
-  await expect(picker).toBeEnabled();
-  const original = await picker.inputValue();
 
   const first = await newChat(page);
   const longOpener = '我想跟朋友一起去公园看看上次在湖边见到的麻雀，但是那天早上下雨了，所以我们现在还没看见它们。';
@@ -623,7 +618,6 @@ test('a newer turn in the same conversation refreshes its window and preserves b
   await expect(first.panel.getByRole('status')).toContainText('new turn');
   await expect(peer.draft).toHaveValue(peerDraft);
   await expect(peer.panel.getByRole('log')).not.toContainText(external);
-  await expect(picker).toHaveValue(original);
 
   await sendButton.click();
   await expect(log).toContainText(own);
@@ -632,24 +626,21 @@ test('a newer turn in the same conversation refreshes its window and preserves b
   await expect(peer.draft).toHaveValue(peerDraft);
 });
 
-test('Talk and quick chat distinguish a pasted passage from the learner’s own message', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL + '/#chat');
+test('chat distinguishes a pasted passage from the learner’s own message', async ({ page, fixtureURL }) => {
+  await page.goto(fixtureURL);
   const passage = '昨天再下雨了。';
-  async function check(field) {
-    const sent = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/action')
-      && req.postDataJSON().type === 'chat');
-    await field.fill('  我没看懂。');
-    await field.evaluate((element, pasted) => {
-      element.setRangeText(pasted, 2, 2, 'end');
-      element.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
-    }, passage);
-    await field.press('Enter');
-    const request = await sent;
-    expect(request.postDataJSON()).toMatchObject({ message: passage + '我没看懂。', pasted: [[0, passage.length]] });
-    expect((await request.response()).ok()).toBe(true);
-  }
-  await check(page.locator('#chat-draft'));
-  const quick = await newChat(page);
-  await check(quick.draft);
-  await expect(quick.panel.getByRole('log')).toContainText(passage);
+  const chat = await newChat(page);
+  const field = chat.draft;
+  const sent = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/api/action')
+    && req.postDataJSON().type === 'chat');
+  await field.fill('  我没看懂。');
+  await field.evaluate((element, pasted) => {
+    element.setRangeText(pasted, 2, 2, 'end');
+    element.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+  }, passage);
+  await field.press('Enter');
+  const request = await sent;
+  expect(request.postDataJSON()).toMatchObject({ message: passage + '我没看懂。', pasted: [[0, passage.length]] });
+  expect((await request.response()).ok()).toBe(true);
+  await expect(chat.panel.getByRole('log')).toContainText(passage);
 });

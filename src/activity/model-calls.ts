@@ -62,15 +62,15 @@ const decision = { answers: { selection: {
 
 export const modelCalls = {
   friendTurn: {
-    purpose: 'Continue a casual Mandarin conversation.',
+    purpose: 'Continue a casual chat in Mandarin.',
     input: { source: 'discussion material', topic: 'opening subject', recentChatTurns: turn, message: 'latest remark' },
     photo: { input: { image: 'latest picture and up to one labelled earlier picture from the last 12 thread turns' } },
-    output: { text: 'Talk thread' },
+    output: { text: 'chat reply' },
   },
   ask: {
     purpose: 'Answer a Tutor question and handle an explicit journal request.',
     input: {
-      trigger: 'turn type', surface: 'current room', message: 'request', topic: 'Talk subject',
+      trigger: 'turn type', surface: 'current room', message: 'request', topic: 'chat subject',
       source: {
         $: 'room or passage', exercise: { $: 'exercise prompt', ...cue }, learnerAnswer: 'attempt', correct: 'result',
         expected: 'reference answer', accepted: 'other answers', explanation: 'answer rationale', feedback: 'earlier reply',
@@ -135,15 +135,15 @@ export const modelCalls = {
     output: { admission: { decisions: { form: 'candidate match', admit: 'practice eligibility', reason: 'admission record' } } },
   },
   reflect: {
-    purpose: 'Find teaching points in a stretch of Talk.',
+    purpose: 'Find teaching points in a chat.',
     input: { trigger: 'turn type', surface: 'room', source: 'discussion context', recentTutorTurns: history,
       reflectionTurns: { id: 'anchor takeaway', role: 'speaker', text: 'conversation evidence' },
-      topic: 'Talk subject', message: 'reflection request' },
+      topic: 'chat subject', message: 'reflection request' },
     tools: ['recall'],
     output: { reflection: { overview: 'Tutor observation', takeaways: { messageId: 'turn link', quote: 'annotation anchor', text: 'takeaway display' } } },
   },
   chatNotice: {
-    purpose: 'Find teachable slips and reaches in a quiet stretch of Talk or quick chat.',
+    purpose: 'Find teachable slips and reaches after a pause in a chat.',
     input: { turns: { turn: 'local quotation anchor', partner: 'preceding reply for context', learner: 'eligible lines' } },
     output: { points: { turn: 'source message', evidence: 'verbatim lesson anchor', flawedForm: 'substitution or null for a reach',
       form: 'expression to teach', kind: 'target type', gloss: 'target meaning', note: 'lesson context' } },

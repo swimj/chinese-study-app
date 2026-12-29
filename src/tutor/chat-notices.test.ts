@@ -59,12 +59,11 @@ async function setup(t: TestContext, overrides: Partial<Backend> = {}) {
   };
 }
 
-for (const [room, line, form, existing] of [
-  ['Talk', slip, '又', false], ['Quick chat', slip, '又', true], ['Talk', reach, '分心', false],
+for (const [quick, line, form, existing] of [
+  [false, slip, '又', false], [true, slip, '又', true], [false, reach, '分心', false],
 ] as const) {
-  test(room + ' teaches ' + form + ' from the original line before recall, without reflection', async t => {
+  test(`Chat teaches ${form} from the original line before recall, without reflection (quick=${quick})`, async t => {
     const f = await setup(t);
-    const quick = room === 'Quick chat';
     const threadId = quick ? randomUUID() : 'first';
     if (quick) await f.j.act({ id: threadId, type: 'newThread', quick: true, title: 'New chat' });
     if (existing) upsertTarget(f.db, { form, origin: 'saved', gloss: 'again', at: new Date().toISOString() });
@@ -87,9 +86,9 @@ for (const [room, line, form, existing] of [
     const pool = collectCuration(f.db, f.path, new Date()).input;
     assert.ok(!pool.candidates.some(c => c.observation));
     assert.equal(pool.evidence.find(e => e.kind === 'chat')?.threadId, threadId);
-    assert.ok(priorityReport(f.path).text.includes(room + ' · ' + threadId));
+    assert.ok(priorityReport(f.path).text.includes('Chat · ' + threadId));
     const trace = f.activity.report(24).calls.find(c => c.label === 'chatNotice')!;
-    assert.ok(f.activity.trace(trace.actionId)?.spans.some(s => s.label.endsWith(room + ' · ' + threadId)));
+    assert.ok(f.activity.trace(trace.actionId)?.spans.some(s => s.label.endsWith('Chat · ' + threadId)));
     await f.j.curate();
     const lesson = (await start(f.j)).practice.card;
     assert.equal(lesson?.kind, 'lesson');

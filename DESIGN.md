@@ -116,11 +116,6 @@ its own tools.
   The learner can **Ask** or flag it, attach a developer note and return to
   the current practice view.
 
-- **Conversation** holds chat threads. **Topic** switches threads and
-  **New conversation** starts one with a title. Past reflections open in
-  place. **Discuss reflection** attaches the overview to a Tutor question.
-  [Projects and scenes](#projects-and-scenes) are ideas for later.
-
 ### Lesson sentences
 
 The example itself introduces the expression. As soon as the sentence
@@ -154,10 +149,9 @@ A sentence without a reading has no button or reserved space.
 
 ### The chat bar
 
-**New chat** starts a thread with the conversation partner without
-changing the thread selected in Conversation. Each quick chat has a coloured tab
-and a small window. Open windows take priority on the bar, with recent
-chats filling the available places. **+N** counts the folded chats and
+**New chat** starts a thread with the conversation partner. Each chat
+has a coloured tab and a small window. Open windows take priority on the
+bar, with recent chats filling the available places. **+N** counts the folded chats and
 expands to show their titles and close buttons. Opening one brings it onto
 the bar. Desktop windows can sit side by side. On a phone, one tab opens
 into a full-screen chat and **Back** tucks it away.
@@ -170,11 +164,15 @@ reload. **↺ Reset size** returns that chat to its standard dimensions.
 The **×** on a window, tab or folded chat immediately removes it from the
 bar and clears its draft. A reply in progress finishes in the background.
 The journal retries quietly if it can't save the close. Once saved, the
-chat closes across devices. Closing a thread with no learner messages
-removes it from the journal. A thread with learner messages keeps its
+chat closes across devices. Closing an empty new chat removes it from the journal.
+A chat with messages keeps its
 history and its contributions to practice.
-Continuing in Conversation leaves it off the bar. **Open conversation**
-takes a chat from its window into the room.
+
+**Resume chat** in History opens the window at that exchange. Saved words
+and notes lead to the exact message, with any linked discussion beside it.
+The **chats** link below History lists chats with undated messages. Opening
+a closed chat puts it back on the bar across devices. On a phone, **Back**
+returns to the same row with Stash and History as the learner left them.
 
 On desktop Home a reply appears just below Stash. A preview
 shows the tutor's own words for about eight seconds. Focus or hover pauses it.
@@ -188,7 +186,7 @@ A waiting clarification remains available beside Stash and in the
 question header. The same composer carries an unsent draft across rooms.
 
 The **Ask** tab in other rooms opens a resizable question window alongside
-quick chats. On phones a question fills the screen and **Back** returns to
+chats. On phones a question fills the screen and **Back** returns to
 the room.
 
 ### Questions while reading
@@ -212,7 +210,7 @@ use the space beside the passage first. Shift the column just enough to
 clear a chat without rewrapping the lines. Shorten the reading area only
 when the text, markers and controls cannot fit alongside the window.
 
-Talk and small chats use the same margin interaction on a word. In Tutor,
+Chat messages use the same margin interaction on a word. In Tutor,
 **Ask** attaches the selection and sentence to the next message in the
 conversation already open. See the [reader trial](design/home.md#questions-in-read)
 for the alternatives and follow-ups.
@@ -243,8 +241,8 @@ memory is open.
   Grammar patterns and natural expression belong to the tutor. What the
   partner explains or recasts can count as teaching. See the
   [teaching records](MODEL.md#teaching-and-follow-ups). After five quiet
-  minutes, the Journal privately checks new messages in conversations
-  and quick chats for points worth practising.
+  minutes, the Journal privately checks new chat messages for points
+  worth practising.
 
 ### Phone
 
@@ -272,7 +270,7 @@ grid stacks in narrow spaces, and phone chats open one at a time.
 - **Context for bare pieces:** an anchor in the learner's interests, or a
   synthetic scene labeled as one.
 - **Room entrances** that vary by day or that the learner chooses.
-- **Tutor refinements** include how Talk distinguishes the two characters,
+- **Tutor refinements** include how chats distinguish the two characters,
   the shape of the Tutor window and the tutor's language.
 
 ### Projects and scenes
@@ -317,7 +315,7 @@ These are ordered by how often they decide something.
 7. **Three loops, each with a place in the journal**
    - *companion* through Stash anything and Tutor
    - *gym* through Practice
-   - *journey* through Talk and History, with projects as a later possibility
+   - *journey* through chats and History, with projects as a later possibility
 8. **Voices.** Learner surfaces speak in a companion voice (warm, in the
    moment) or an instrument voice (orientation, such as today’s progress).
    The workshop voice (machinery and queues) belongs only in operator views

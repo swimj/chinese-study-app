@@ -135,6 +135,20 @@ function groupBy(rows: StoredSpan[], keyOf: (row: StoredSpan) => string) {
   return groups;
 }
 
+// Group earlier and current names together without editing stored activity.
+const earlierLabels = new Map([
+  ['Start conversation', 'Start chat'], ['Open conversation', 'Open chat'], ['Close quick chat', 'Close chat'],
+  ['Conversation partner', 'Chat partner'], ['Talk lookup', 'Chat lookup'],
+  ['Talk', 'Chat'], ['Quick chat', 'Chat'],
+  ['Check talk lookup in context', 'Check chat lookup in context'], ['Flag talk lookup', 'Flag chat lookup'],
+]);
+export function reportedLabel(label: string) {
+  // Earlier writer jobs appended private forms or a free-text focus.
+  return earlierLabels.get(label) ?? label
+    .replace(/^(Prepare curated practice · \S+) [\s\S]*$/, '$1')
+    .replace(/^Language notice · (Talk|Quick chat) · /, 'Language notice · Chat · ');
+}
+
 // Keep the reporting rules identical for local and hosted journals. Within
 // equal start times stable sorting preserves the order the steps were taken.
 function activityView(history: StoredSpan[]) {
@@ -150,10 +164,9 @@ function activityView(history: StoredSpan[]) {
     if (!root) throw new Error('Activity step without an action');
     return {
       ...fields, kind: span.kind as Kind, phase: span.phase as Phase, costSource: span.costSource as ActivityRow['costSource'],
-      actionLabel: root.label, callCount: models.length, knownUsd: models.reduce((sum, call) => sum + (call.costUsd ?? 0), 0),
+      actionLabel: reportedLabel(root.label), callCount: models.length, knownUsd: models.reduce((sum, call) => sum + (call.costUsd ?? 0), 0),
       unpriced: models.filter(call => call.costUsd === null).length,
-      // Earlier writer jobs appended private forms or a free-text focus.
-      label: span.label.replace(/^(Prepare curated practice · \S+) [\s\S]*$/, '$1'),
+      label: reportedLabel(span.label),
       dependsOn: JSON.parse(dependencies) as string[],
       ...(includeInput && lookupInput && { lookupCall: JSON.parse(lookupInput) as LookupCallTrace }),
       ...(providerMetadata ? JSON.parse(providerMetadata) as ProviderMetadata : { upstreamProvider: null, providerTiming: {} }),
@@ -269,7 +282,7 @@ export function createActivity<T extends Store>(db: T) {
         knownUsd: callRows.reduce((sum, row) => sum + (row.costUsd ?? 0), 0),
         unpriced: callRows.filter(row => row.costUsd === null).length,
       };
-      const behaviors = Array.from(groupBy(actionRows, row => row.label), ([label, group]) => {
+      const behaviors = Array.from(groupBy(actionRows, row => reportedLabel(row.label)), ([label, group]) => {
         const calls = group.flatMap(row => view.calls.get(row.id) ?? []);
         return {
           label, actions: group.length, calls: calls.length, knownUsd: calls.reduce((sum, row) => sum + (row.costUsd ?? 0), 0),

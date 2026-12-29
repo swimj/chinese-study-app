@@ -348,12 +348,12 @@ test('context and chat overrides are independent of each other and the shared mo
     assert.equal(lookup.request.model, context);
     assert.equal(tutor.TUTOR_MODEL, 'tutor-model');
     const store = fixture(t);
-    await store.action('Talk', key, () => tutor.friendTurn(input));
+    await store.action('Chat', key, () => tutor.friendTurn(input));
     assert.equal(trace(store).find(span => span.kind === 'model').model, chat);
   }
 });
 
-test('Talk and Tutor receive labelled earlier images without putting images or replies in Model activity', async t => {
+test('Chat and Tutor receive labelled earlier images without putting images or replies in Model activity', async t => {
   const store = fixture(t);
   const image = Buffer.from('private current picture');
   const earlierImage = { label: 'Earlier image from turn 1 of 2', bytes: Buffer.from('private earlier picture') };

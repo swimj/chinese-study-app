@@ -4,7 +4,7 @@ import { fixtureTest as test } from './isolated-fixture.mjs';
 test.beforeEach(async ({ page, fixtureURL, isMobile }) => {
   if (!isMobile) await page.setViewportSize({ width: 1280, height: 1024 });
   await page.goto(fixtureURL);
-  await expect(page.locator('#thread-picker')).toBeEnabled();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
 });
 
 async function submit(page, button) {

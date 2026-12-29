@@ -1,7 +1,7 @@
 import type { State } from '../journal.ts';
 
 // The local Tutor sees the whole recorded history, independent of what
-// the board and quick chat bar currently display.
+// the board and chat bar currently display.
 export function conversationContext(
   { tutor, threads, saved }: Pick<State, 'tutor' | 'threads' | 'saved'>,
   chat: State['threads'][number],

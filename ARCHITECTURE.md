@@ -16,7 +16,7 @@ Words, expressions and sentence constructions share one table, `targets`. Each r
 | --- | --- |
 | Why did this card appear? | [Events, admission, curation and Daily mix](design/architecture/practice.md) · [Session and form report](RUNBOOK.md#trace-practice-curation) |
 | What happens when I tap a word? | [Reader lookup, the decision cutoff and catalog growth](design/architecture/reader.md) |
-| Where does my message go? | [Home capture, quick chats, Talk and Tutor](design/architecture/tutor.md#home-talk-and-the-tutor) |
+| Where does my message go? | [Home capture, chats and Tutor](design/architecture/tutor.md#home-chats-and-the-tutor) |
 | Who grades my answer or carries out a tutor request? | [Tutor situations, answer evidence and action delivery](design/architecture/tutor.md#tutor-situations) |
 | What did ChatGPT save? | [The MCP route and External tutor note review](design/architecture/tutor.md#from-chatgpt-to-an-external-tutor-note) |
 | Which calls did an action cause? | [Model activity](#model-activity) |
@@ -54,7 +54,7 @@ erDiagram
     }
 ```
 
-`journal.body` holds saved pieces and the board, word intakes, tutor messages, Talk threads, readings, annotations and settings. **New chat** creates a Talk thread, and **Open conversation** selects that same thread. The focused question on Home and the resizable **Ask** window elsewhere use the same tutor history, separate from the chat threads.
+`journal.body` holds saved pieces and the board, word intakes, tutor messages, chat threads, readings, annotations and settings. **New chat** starts a thread on the bottom bar. History and message links reopen the thread in its window. The focused question on Home and the resizable **Ask** window elsewhere use the same tutor history, separate from the chat threads.
 
 Learning events, judgments, [practice requests](src/practice/practice-requests.ts), curation history, unassigned preparations, teaching events, action receipts and model traces have their own tables in the same database. For example, `receipts` identifies requests that have already committed, and `reading_import_receipts` links an import request to the document it created or reused. A practice answer can commit its attempt, learning evidence and a tutor observation together. A reading bookmark can advance the journal revision independently.
 
@@ -89,7 +89,7 @@ Spans record operation, foreground or background phase, timing and outcome. Each
 
 ## Read-check evidence
 
-A lookup sense can qualify for a read check with lookups in two distinct sources. Each reading, practice card, or Tutor or Talk message with a lookup contributes one source for that sense. Two messages in one conversation can qualify a sense. Re-tapping the same sense in the same message still contributes one source. [Source counts](src/reading/lookup-encounters.ts) · [Read checks in Daily mix](design/architecture/practice.md#read-checks-and-open-work)
+A lookup sense can qualify for a read check with lookups in two distinct sources. Each reading, practice card, or Tutor or chat message with a lookup contributes one source for that sense. Two messages in one conversation can qualify a sense. Re-tapping the same sense in the same message still contributes one source. [Source counts](src/reading/lookup-encounters.ts) · [Read checks in Daily mix](design/architecture/practice.md#read-checks-and-open-work)
 
 ## Open questions
 

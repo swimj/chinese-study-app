@@ -241,10 +241,10 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
 .quick-line strong { color: var(--chat-ink); }
 .quick-line.from-you strong { color: #56524d; }
 .quick-line strong::after { content: " ›"; }
-.quick-talk-link {
-  align-self: flex-start;
-  margin: .15rem .65rem .3rem;
-  font-size: .84rem;
+.quick-line.linked {
+  background: #fff2b7;
+  box-shadow: inset .2rem 0 var(--chat-ink);
+  padding-inline-start: .45rem;
 }
 .quick-error {
   max-height: 35%;
@@ -524,9 +524,6 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
 /* A zero flex basis lets the field join the full-width preview line at zero width. */
 #tutor-draft { flex-basis: 3rem; }
 .quick-composer textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#chat-form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
-#chat-form textarea { flex: 1; min-width: 0; }
-#chat-form .tools { flex-basis: 100%; }
 .draft-image {
   display: flex;
   align-items: center;
@@ -540,7 +537,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
 #tutor-form .draft-image button { width: auto; padding-inline: .45rem; font-size: 1rem; }
 #tutor-form .draft-image { margin-bottom: .3rem; }
 #tutor-form .add-image { margin-right: .4rem; }
-#chat-form .add-image, #tutor #tutor-form .add-image, .quick-composer .add-image {
+#tutor #tutor-form .add-image, .quick-composer .add-image {
   display: grid;
   place-items: center;
   flex: none;
@@ -552,7 +549,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
 }
 .add-image .icon { width: 1.3rem; height: 1.3rem; margin: 0; }
 @media (max-width: 760px) {
-  #chat-form .add-image, #tutor #tutor-form .add-image, .quick-composer .add-image {
+  #tutor #tutor-form .add-image, .quick-composer .add-image {
     min-width: 44px;
     min-height: 44px;
   }

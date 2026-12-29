@@ -171,10 +171,10 @@ test('each message is a distinct source across conversations and Tutor, even whe
 });
 
 for (const [surface, firstMessage] of [
-  ['Talk', { kind: 'chat', threadId: 'thread', messageId: 'first' }],
-  ['Tutor', { kind: 'tutor', messageId: 'first' }],
+  ['chat', { kind: 'chat', threadId: 'thread', messageId: 'first' }],
+  ['Tutor exchange', { kind: 'tutor', messageId: 'first' }],
 ] as const) {
-  test(`two message lookups in one ${surface} conversation qualify for a read check`, t => {
+  test(`two message lookups in one ${surface} qualify for a read check`, t => {
     const { path, ledger } = setup(t);
     const db = new DatabaseSync(':memory:');
     t.after(() => db.close());

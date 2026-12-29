@@ -157,7 +157,7 @@ test('open from the library, look up a word, and restore the bookmark on reload'
   expect(bodies).toHaveLength(2);
 });
 
-fixtureTest('a quick chat leaves space beside the passage and keeps its draft on Home', async ({ page, fixtureURL }) => {
+fixtureTest('a chat leaves space beside the passage and keeps its draft on Home', async ({ page, fixtureURL }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto(fixtureURL + '/#read/library/riverside-kiosk');
   const passage = page.locator('.reader-scroll');

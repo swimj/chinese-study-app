@@ -578,20 +578,41 @@ export function createHomeHistory({ get, node, link, submit, loadReadingPreviews
   }
 
   function renderUndated() {
-    const { tutor, chat } = state.undatedQuestions ?? {};
+    const { tutor } = state.undatedQuestions ?? {};
+    const ids = new Set(state.undatedChatIds);
+    const chats = state.threads.filter(t => ids.has(t.id));
+    const chat = chats.length > 0;
     const saves = Boolean(undatedRows.length);
-    const options = JSON.stringify([tutor, chat, saves, showingUndated]);
+    const options = JSON.stringify([tutor, chats, saves, showingUndated]);
     if (options === sources) return;
     sources = options;
     undated.hidden = !tutor && !chat && !saves;
     undated.replaceChildren();
+    const choices = get('undated-chats');
+    choices.replaceChildren();
+    if (!chat) choices.hidden = true;
     if (saves) undated.append(showingUndated ? link('Dated history', '#home') : link('Undated saves', '#home/undated'));
     if (!tutor && !chat) return;
-    undated.append(' Some earlier questions have no date. Find them in ');
+    undated.append(saves ? ' · Undated ' : 'Undated ');
     if (tutor) undated.append(link('questions', '#home/words'));
-    if (tutor && chat) undated.append(' or ');
-    if (chat) undated.append(link('chats', '#chat'));
-    undated.append('.');
+    if (tutor && chat) undated.append(' and ');
+    if (chat) {
+      const toggle = node('button', 'chats');
+      toggle.ariaLabel = 'Undated chats';
+      toggle.type = 'button';
+      toggle.setAttribute('aria-controls', choices.id);
+      toggle.setAttribute('aria-expanded', String(!choices.hidden));
+      toggle.onclick = () => {
+        choices.hidden = !choices.hidden;
+        toggle.setAttribute('aria-expanded', String(!choices.hidden));
+      };
+      undated.append(toggle);
+      for (const thread of chats) {
+        const item = node('li');
+        item.append(link(thread.title, '#chat/thread/' + encodeURIComponent(thread.id)));
+        choices.append(item);
+      }
+    }
   }
 
   function restore({ kind, id }, plainHome = false) {

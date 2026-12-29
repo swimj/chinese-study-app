@@ -26,11 +26,11 @@ function practiceSnapshot(practice, attempt, screen) {
 
 function visibleTurns() {
   const turns = [];
-  for (const log of document.querySelectorAll('#chat-messages, #tutor-messages, .quick-log')) {
+  for (const log of document.querySelectorAll('#tutor-messages, .quick-log')) {
     if (!log.checkVisibility()) continue;
     const bounds = log.getBoundingClientRect();
     const bottom = Math.min(bounds.bottom, document.getElementById('new-quick-chat').getBoundingClientRect().top);
-    const channel = log.id === 'tutor-messages' ? 'tutor' : log.id ? 'chat' : 'quick chat';
+    const channel = log.id === 'tutor-messages' ? 'tutor' : 'chat';
     const messages = log.querySelectorAll('.message-text, [data-preview]:not(.turn-status), .quick-line > span:not(.turn-status):not(.an-rail)');
     const recent = [];
     for (let i = messages.length - 1; i >= 0 && recent.length < 3; i--) {
@@ -75,8 +75,8 @@ async function drawViewport(width, height, scale) {
     if (field instanceof HTMLTextAreaElement) copy.textContent = field.value;
     else if (field.type !== 'file') copy.setAttribute('value', field.value);
   });
-  const logs = document.querySelectorAll('#tutor-messages, #chat-messages, .quick-log');
-  root.querySelectorAll('#tutor-messages, #chat-messages, .quick-log').forEach((copy, i) => {
+  const logs = document.querySelectorAll('#tutor-messages, .quick-log');
+  root.querySelectorAll('#tutor-messages, .quick-log').forEach((copy, i) => {
     const offset = logs[i].scrollTop;
     if (offset) for (const child of copy.children) child.style.translate = '0 -' + offset + 'px';
   });

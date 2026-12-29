@@ -76,7 +76,7 @@ export function invalidatePractice(db: Store) {
 }
 
 // Practice borrows source material on demand. Reading a time zone or a tutor
-// observation does not deserialize Talk, reading documents, or the board.
+// observation does not deserialize chats, reading documents, or the board.
 function lazyJournal(journal: JournalBody): JournalBody {
   const context = {} as JournalBody;
   for (const key of Object.keys(journal) as (keyof JournalBody)[]) {

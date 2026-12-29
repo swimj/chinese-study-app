@@ -41,7 +41,7 @@ test('a card lookup opens under its session and keeps its context check and flag
   const opener = top.getByRole('button', { name: 'Daily mix session' });
   await expect(opener).toBeVisible();
   await expect(top.filter({ hasText: 'Daily mix session' })).toContainText('1 card answered · 5 lookups');
-  for (const name of ['Tutor lookup', 'Talk lookup', 'Reader lookup', 'Practice lookup'])
+  for (const name of ['Tutor lookup', 'Chat lookup', 'Reader lookup', 'Practice lookup'])
     await expect(top.getByRole('button', { name, exact: true })).toHaveCount(1);
   expect(requests.filter(path => path.includes('/activity/session/'))).toHaveLength(0);
   await opener.press('Enter');

@@ -10,7 +10,6 @@ Limiting the selection to one message protects the learning record. Reusing 透�
 | --- | --- |
 | Ask on a word in Tutor | The selected word and its sentence |
 | Ask on practice feedback | The prompt, answer if given, feedback and attempt ID |
-| Discuss reflection | The overview and reflection ID |
 | Follow up | The capture and completed Tutor reply, including available label and source |
 
 Reopening an exchange from History or reading a completed preview adds no subject. The [preview](../public/tutor-previews.js) highlights the exchange. Opening a waiting question can still select **Reply about …** in an empty composer. Home can also suggest a reply to the latest waiting question.
@@ -23,4 +22,4 @@ Reopening an exchange from History or reading a completed preview adds no subjec
 - The [composer](../public/app.js) checks the destination again after an image uploads. Queuing the message clears About. Retry uses the pending request’s original ID and destination, including after a same-tab reload with session storage.
 - A rejection restores the text ahead of any newer draft, the uploaded image and the subject. A newer target takes precedence. The tab can remember uploaded image IDs across reloads. A newly picked file still lives only in memory.
 
-The [page tests in Node](../src/tutor/tutor-ui.test.mjs) check what Ask and Discuss reflection send on the first question and the next. The [browser tests](../browser-tests/tutor-about.spec.mjs) check selection, drafts and recovery on disposable fixtures. A [live comparison](../docs/evaluation/trials/2026-12-22-tutor-about/README.md) checks what the Tutor explains and chooses for practice after the first send.
+The [page tests in Node](../src/tutor/tutor-ui.test.mjs) check what **Ask** on practice feedback sends on the first question and the next. The [browser tests](../browser-tests/tutor-about.spec.mjs) check selection, drafts and recovery on disposable fixtures. A [live comparison](../docs/evaluation/trials/2026-12-22-tutor-about/README.md) checks what the Tutor explains and chooses for practice after the first send.

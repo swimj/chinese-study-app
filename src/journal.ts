@@ -709,8 +709,11 @@ function publicPractice(s: State, attempts: Attempt[],
 function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: State, mode: Backend['mode'], practice: V,
   historyLookup?: HistoryLookup) {
   const hiddenNotes = new Set(s.board.deletedPieces.filter(p => p.kind === 'annotation').map(p => p.pieceId));
-  const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id));
+  const deleted = new Set(s.board.deletedGroups);
+  const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id) &&
+    !(t.anchor.surface === 'chat' && deleted.has('chat:' + t.anchor.ownerId)));
   const events = messageEvents(db);
+  const threads = s.threads.filter(t => !deleted.has('chat:' + t.id));
   return {
     mode,
     pending: pendingCards(s),
@@ -721,8 +724,8 @@ function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: 
     wordIntakes: s.wordIntakes,
     tutor: s.tutor,
     activeThreadId: s.activeThreadId,
-    threads: s.threads.map(({ id, title, source, turns }) => ({ id, title, source, hasTurns: turns.length > 0 })),
-    quickChats: s.threads.filter((t): t is Thread & { quickChatAt: string } => !!t.quickChatAt && !t.hiddenFromBar).reverse()
+    threads: threads.map(({ id, title, source, turns }) => ({ id, title, source, hasTurns: turns.length > 0 })),
+    quickChats: threads.filter((t): t is Thread & { quickChatAt: string } => !!t.quickChatAt && !t.hiddenFromBar).reverse()
       .sort((a, b) => b.quickChatAt.localeCompare(a.quickChatAt)).map(threadSummary),
     chat: activeThread(s).turns,
     reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
@@ -779,6 +782,16 @@ function reopenImport(board: Board, documentId: string) {
   board.archivedGroups = board.archivedGroups.filter(k => k !== key);
   board.deletedGroups = board.deletedGroups.filter(k => k !== key);
   return true;
+}
+
+function selectedThread(s: State, { messageId, threadId }: Extract<Action, { type: 'selectThread' }>) {
+  const selected = messageId
+    ? s.threads.find(thread => thread.turns.some(turn => turn.id === messageId))
+    : s.threads.find(thread => thread.id === threadId);
+  if (!selected || s.board.deletedGroups.includes('chat:' + selected.id) ||
+      (messageId && deletedPiece(s.board, 'line', messageId)))
+    throw new JournalConflict(messageId ? 'This message could not be found.' : 'This chat is unavailable.');
+  return selected;
 }
 
 function activeThread(s: State): Thread {
@@ -3108,12 +3121,8 @@ async function mutate(
       return;
     }
     case 'selectThread': {
-      const selected = a.messageId
-        ? s.threads.find(thread => thread.turns.some(turn => turn.id === a.messageId))
-        : s.threads.find(thread => thread.id === a.threadId);
-      if (!selected) throw new JournalConflict(a.messageId ? 'This message could not be found.' : 'Conversation unavailable.');
+      const selected = selectedThread(s, a);
       if (a.quick) {
-        if (!selected.source) throw new JournalConflict('This conversation has no reading.');
         selected.quickChatAt = now;
         delete selected.hiddenFromBar;
       } else s.activeThreadId = selected.id;
@@ -3123,7 +3132,8 @@ async function mutate(
       const thread = s.threads.find(t => t.id === a.threadId);
       if (!thread) return; // Another device already closed this empty chat.
       if (!thread.quickChatAt) throw new JournalConflict('This conversation does not belong to the chat bar.');
-      if (thread.turns.some(turn => turn.role === 'user')) {
+      // Older clients still require a default thread, even in an empty journal.
+      if (thread.turns.length || thread.id === 'first' || s.threads.length === 1) {
         thread.hiddenFromBar = true;
       } else {
         s.threads = s.threads.filter(t => t.id !== thread.id);
@@ -3178,18 +3188,18 @@ async function mutate(
         message.source.kind === source.kind && message.source.messageId === source.messageId &&
         (source.kind !== 'chat' || message.source.kind === 'chat' && message.source.threadId === source.threadId) &&
         message.start === start && message.end === end);
-      const room = source.kind === 'chat' ? 'Talk' : 'Tutor';
+      const origin = source.kind === 'chat' ? 'Chat' : 'Tutor';
       if (existing) {
         if (a.note) {
           existing.detail = [existing.detail, a.note].filter(Boolean).join('\n');
-          logActivity(s, 'Added a note to ' + quote, room);
+          logActivity(s, 'Added a note to ' + quote, origin);
         }
         return;
       }
       s.saved.push({ id: a.id, kind: 'Message', title: quote, detail: a.note ?? '', source: sentence, savedAt: now, message: place });
       outbox.events.push({ id: a.id, at: now, kind: 'capture', surface: source.kind, ref: a.id, text: quote,
         context: { sentence, author } });
-      logActivity(s, 'Saved from ' + room + ' · ' + quote, room);
+      logActivity(s, 'Saved from ' + origin + ' · ' + quote, origin);
       return;
     }
     case 'capturePractice': {
@@ -3250,12 +3260,12 @@ async function mutate(
     case 'reflect': {
       const targeted = a.type === 'chat' && a.target === 'thread';
       const thread = targeted ? s.threads.find(t => t.id === a.threadId) : activeThread(s);
-      if (!thread) throw new JournalConflict('This conversation is unavailable.');
+      if (!thread || s.board.deletedGroups.includes('chat:' + thread.id)) throw new JournalConflict('This chat is unavailable.');
       if (!targeted && a.threadId && a.threadId !== thread.id) throw new JournalConflict('The selected conversation changed.');
       if (a.type === 'chat' && a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
         throw new JournalConflict('This conversation has a new turn. Read it before sending.');
       if (a.type === 'chat' && thread.quickChatAt) {
-        if (!thread.turns.length && !thread.source) thread.title = quickChatTitle(a.message) || 'Shared image';
+        if (!thread.turns.length && !thread.source && thread.title === 'New chat') thread.title = quickChatTitle(a.message) || 'Shared image';
         thread.quickChatAt = now;
       }
       const messageSource = thread.quickChatAt ? thread.title : a.source;
@@ -3992,7 +4002,7 @@ type Scope = 'journal' | 'practice';
 type Snapshot = StorageSnapshot & { inputs?: PracticeInputs };
 type PracticeView = ReturnType<typeof publicPractice> & { revision: number };
 type ActionResult<V> = V & {
-  captureResult?: CaptureResult; documentId?: string; recallPaused?: true;
+  captureResult?: CaptureResult; documentId?: string; selectedThreadId?: string; recallPaused?: true;
 };
 
 function practiceReaders(db: Store, path: JournalStorage, practiceReadings?: () => ReadingFor) {
@@ -4515,7 +4525,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       atomic(db, () => recordChatNotice(db, events, turns, [], 'rule:' + CHAT_NOTICE_SOURCE, new Date().toISOString()));
       return;
     }
-    const label = last.context.quick ? 'Quick chat' : 'Talk';
     await background('Language notice', last.id, async () => {
       const ctx = taskContext('chatNotice', 'chat');
       ctx.chatNotice = turns;
@@ -4532,7 +4541,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           activityOutcome('failed' in result ? 'Failed' : 'Applied');
         });
       });
-    }, { jobLabel: 'Language notice · ' + label + ' · ' + last.ref });
+    }, { jobLabel: 'Language notice · Chat · ' + last.ref });
   }
 
   // One worker owns both notice paths and the daily budget. Model calls
@@ -5146,6 +5155,9 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const result = (documentId?: string): ActionResult<V> => {
       const state = render();
       if (documentId) return { ...state, documentId };
+      // Identify a linked message's owner on the original response and receipt replay
+      // without changing another tab's active thread.
+      if (a.type === 'selectThread' && a.quick) return { ...state, selectedThreadId: selectedThread(snapshot.s, a).id };
       if (a.type !== 'capture') return state;
       // Immutable intake IDs also identify the capture result on a receipt replay.
       if (a.captureIntent === 'keep') return { ...state, captureResult: { id: a.id, kind: 'kept' } };
@@ -5256,7 +5268,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         // An unrelated action may have been waiting on the tutor while another
         // connection answered. Reconcile the deck that's actually current.
         practiceSnapshot = read('practice');
-        // A Talk reply can clear an old notice even if practice also cleared
+        // A chat reply can clear an old notice even if practice also cleared
         // it while the friend was thinking. Preserve a newer notice.
         if (s.notice !== snapshot.stored.notice && practiceSnapshot.s.notice === snapshot.stored.notice)
           practiceSnapshot.s.notice = s.notice;

@@ -3,12 +3,18 @@ import test from 'node:test';
 import { initialReading } from './reading.ts';
 import { journalPage, until } from '../../test/journal-page.mjs';
 
-async function journal(t, { onReading, ...options }) {
+async function journal(t, { onReading, chats, ...options }) {
   const lookups = [];
   const flags = [];
   const { window, state, query } = await journalPage(t, {
     ...options,
+    ...(chats && { initial: { ...options.initial, quickChats: Object.keys(chats).map(id => ({ id, title: id })) } }),
     onRequest(path, options) {
+      if (path.startsWith('/api/threads/')) {
+        const id = path.split('/').at(-1);
+        const turns = chats[id];
+        return Response.json({ id, title: id, turns, lastTurnId: turns.at(-1).id, revision: 1 });
+      }
       if (path.startsWith('/api/reading/')) return onReading(path, options.signal);
       if (path === '/api/reader-lookup') {
         const response = Promise.withResolvers();
@@ -115,34 +121,28 @@ test('a tutor lookup survives replacing its message controls and keeps the text 
   assert.equal(document.activeElement, replaced.querySelector('.an-shortcut'));
 });
 
-test('Talk clears an in-flight lookup on thread change even when the new thread shares the message ID', async t => {
-  const initial = {
-    threads: [{ id: 'first', title: 'First' }, { id: 'second', title: 'Second' }],
-    chat: [{ id: 'shared-id', role: 'assistant', text: '银行。' }],
-  };
+test('closing a chat clears an in-flight lookup even when a second chat shares the message ID', async t => {
   const { window, query, lookups, gloss, control } = await journal(t, {
-    page: 'chat', initial,
-    onAction(action, state) {
-      assert.equal(action.type, 'selectThread');
-      assert.equal(action.threadId, 'second');
-      state.activeThreadId = action.threadId;
-      state.chat = [{ id: 'shared-id', role: 'user', text: '我们去学校。' }];
+    page: 'home', initial: { threads: [{ id: 'first' }, { id: 'second' }] },
+    chats: {
+      first: [{ id: 'shared-id', role: 'assistant', text: '银行。' }],
+      second: [{ id: 'shared-id', role: 'user', text: '我们去学校。' }],
     },
   });
-  query('#chat-history .an-shortcut').click();
+  query('[data-quick-tab="first"]').click();
+  (await until(() => query('.quick-log .an-shortcut'), 'first chat')).click();
   assert.deepEqual(lookups[0].body, { source: { kind: 'chat', threadId: 'first', messageId: 'shared-id' },
     text: '银行。', kind: 'tap', start: 0, end: 1 });
 
-  const picker = query('#thread-picker');
-  picker.value = 'second';
-  picker.dispatchEvent(new window.Event('change'));
-  const message = await until(() => query('#chat-history [data-annotation-owner="second"]'), 'second conversation');
+  query('[data-quick-tab="first"]').click();
+  query('[data-quick-tab="second"]').click();
+  const message = await until(() => query('.quick-log [data-annotation-owner="second"]'), 'second chat');
   lookups[0].answer({ id: 'late-answer', start: 0, end: 2, answer: { gloss: 'bank' } });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(query('.an-quote-action').hidden, true);
   assert.notEqual(gloss(), 'bank');
 
-  query('#chat-draft').focus();
+  query('[data-quick-window="second"] textarea').focus();
   const range = document.createRange();
   range.setStart(message.firstChild, 3);
   range.setEnd(message.firstChild, 5);
@@ -309,8 +309,8 @@ test('a lost message save can be retried beside the note without disturbing the 
   const source = { kind: 'chat', threadId: 'first', messageId: 'line' };
   const writes = [];
   const { window, query, lookups, control, state } = await journal(t, {
-    page: 'chat',
-    initial: { chat: [{ id: 'line', role: 'user', text }], revision: 1,
+    page: 'home', chats: { first: [{ id: 'line', role: 'user', text }] },
+    initial: { revision: 1,
       historyExchanges: [{ id: 'line', threadId: 'first', at: '2026-01-01T00:00:00Z', text }] },
     onAction(action, state) {
       writes.push(action);
@@ -322,10 +322,11 @@ test('a lost message save can be retried beside the note without disturbing the 
       throw new Error('Reply lost');
     },
   });
-  const draft = query('#chat-draft');
+  query('[data-quick-tab="first"]').click();
+  const draft = query('.quick-composer textarea');
   draft.value = '在路上';
   draft.dispatchEvent(new window.Event('input'));
-  const lookup = query('#chat-history .an-shortcut');
+  const lookup = await until(() => query('.quick-log .an-shortcut'), 'chat lookup');
   lookup.click();
   control('Save with note').click();
   lookups[0].answer({ id: 'result', start: 0, end: 2, route: 'quick', answer: { gloss: 'station' } });

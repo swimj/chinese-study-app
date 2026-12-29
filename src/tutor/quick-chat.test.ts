@@ -89,7 +89,7 @@ test('a targeted send checks the displayed last turn before calling the partner'
   assert.equal(calls, 1);
 });
 
-test('the bar returns all quick chats by recency and deletes an empty chat even when selected in Talk', async t => {
+test('the bar returns all chats by recency and deletes an empty chat even when selected by an older client', async t => {
   const journal = openJournal(':memory:');
   t.after(() => journal.close());
   const chats = Array.from({ length: 8 }, newChat);
@@ -108,7 +108,7 @@ test('the bar returns all quick chats by recency and deletes an empty chat even 
   await assert.rejects(journal.act(closeChat('first')), /does not belong to the chat bar/);
 });
 
-test('closing after a send keeps its Talk history and practice evidence across reopen and subsequent sends', async t => {
+test('closing after a send keeps its message history and practice evidence across reopen and subsequent sends', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'close-quick-chat-'));
   const path = join(dir, 'journal.sqlite');
   const backend = { mode: 'demo' as const, tutor: async (ctx: TurnContext) => demoTutor(ctx), friend: async () => '你好。' };
@@ -144,7 +144,7 @@ test('closing after a send keeps its Talk history and practice evidence across r
   } finally { db.close(); }
 });
 
-test('images follow just their Talk thread, including image-only receipt replays and follow-ups after reopen', async t => {
+test('images follow just their chat, including image-only receipt replays and follow-ups after reopen', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'quick-images-'));
   const path = join(dir, 'journal.sqlite');
   const jpeg = readFileSync(new URL('../../test/river-postcard.jpg', import.meta.url));
@@ -215,4 +215,18 @@ test('a reading keeps its title, topic and turns when reopened on the bar', asyn
   await reopen();
   assert.deepEqual(journal.get().quickChats, [chat]);
   assert.equal(journal.get().activeThreadId, 'first');
+});
+
+test('empty legacy topics retain their names on first send and closing the default keeps a valid journal', async t => {
+  const j = openJournal(':memory:', { mode: 'demo', tutor: async ctx => demoTutor(ctx), friend: async () => '好的。' });
+  t.after(() => j.close());
+  await j.act({ id: randomUUID(), type: 'selectThread', threadId: 'first', quick: true });
+  const closed = await j.act(closeChat('first'));
+  assert.equal(closed.activeThreadId, 'first');
+  assert.deepEqual(closed.quickChats, []);
+  const threadId = randomUUID();
+  await j.act({ id: threadId, type: 'newThread', title: 'Trains' });
+  await j.act({ id: randomUUID(), type: 'selectThread', threadId, quick: true });
+  await j.act(send(threadId, '在车站。'));
+  assert.equal(j.getThread(threadId)?.title, 'Trains');
 });

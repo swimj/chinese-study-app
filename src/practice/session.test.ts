@@ -62,18 +62,18 @@ function recallCard(): TutorResult {
 }
 const card = (kind: 'choice' | 'open', purpose?: Purpose) => ({ kind, purpose });
 
-test('a Talk reply and a practice answer on separate connections commit while the friend is thinking', async t => {
+test('a chat reply and a practice answer on separate connections commit while the friend is thinking', async t => {
   const box = sandbox();
   let started!: () => void, finish!: (reply: string) => void;
   const thinking = new Promise<void>(resolve => { started = resolve; });
   const reply = new Promise<string>(resolve => { finish = resolve; });
-  const talk = openJournal(box.path, {
+  const chatJournal = openJournal(box.path, {
     ...demo,
     friend: async () => { started(); return reply; },
   });
   const practice = openJournal(box.path, demo);
   const db = new DatabaseSync(box.path);
-  t.after(() => { talk.close(); practice.close(); db.close(); box.done(); });
+  t.after(() => { chatJournal.close(); practice.close(); db.close(); box.done(); });
 
   seedCatalogue(box.path);
   await practice.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
@@ -81,7 +81,7 @@ test('a Talk reply and a practice answer on separate connections commit while th
   const card = practice.get().practice.card!;
   const expected = catalogue.find(seed => seed.id === card.id)!.answer;
   db.exec("UPDATE practice_state SET notice='Skipped for today.',revision=revision+1 WHERE id=1");
-  const chat = talk.act({ type: 'chat', id: randomUUID(), message: '我们聊聊周末吧。', source: '' });
+  const chat = chatJournal.act({ type: 'chat', id: randomUUID(), message: '我们聊聊周末吧。', source: '' });
   await thinking;
   const blob = () => db.prepare('SELECT body,revision FROM journal WHERE id=1').get();
   const before = blob();

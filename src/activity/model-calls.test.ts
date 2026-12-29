@@ -163,7 +163,7 @@ const chat = { text: '等', role: 'user' as const, source: 'Birds' };
 const chatTurn = { ...chat, id: 'chat-id' };
 const reference = { kind: 'reflection', label: 'Birds', quote: '等' } as const;
 const tutor = {
-  ...chat, kind: 'observation', sourceLabel: 'Talk', reference,
+  ...chat, kind: 'observation', sourceLabel: 'Chat', reference,
   captureKind: 'photo', captureIntent: 'custom', captureResolved: true,
 } as const;
 const tutorTurn = {

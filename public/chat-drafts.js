@@ -1,5 +1,5 @@
 // Remember positions only. Never retain clipboard contents separately from
-// the draft. Talk and the quick-chat window edit the same draft.
+// the draft.
 export function editPastes(ui, id, value, event) {
   const ranges = ui.chatPastes?.[id] ?? [];
   const paste = event.inputType === 'insertFromPaste' || event.inputType === 'insertFromDrop';

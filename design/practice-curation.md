@@ -68,7 +68,7 @@ A lookup from feedback on a card can cite that card for context without
 inheriting its grade. A practice save supplies the chosen expression, its
 sentence and any learner note in `practiceSaves`. The sentence comes from the
 displayed card. Only the answer record establishes what the learner wrote.
-A save from Tutor or Talk, including a bottom bar chat, supplies the expression,
+A save from Tutor or a chat supplies the expression,
 sentence, speaker and any note in `messageSaves`. It carries the same interest
 as a reading save. The learner chose the expression and wrote any note. A
 partner or tutor sentence provides context only.
@@ -191,7 +191,7 @@ itself remains selected.
 ### Writing from a reading
 
 When open writing is [enabled](../README.md#the-record-and-priority), material
-from a saved sentence, reading, discussion or Talk can compete for an open card.
+from a saved sentence, reading, discussion or chat can compete for an open card.
 The [writer](../src/tutor/situations/practice.ts) receives `openWriting.readingRole`
 when the selection comes from a reading. For `passage`, the task quotes
 one short line and depends on what the line says. For `savedExpression`,

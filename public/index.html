@@ -124,6 +124,7 @@
                   <button type="button" id="history-earlier" hidden>Earlier entries ↓</button>
                 </section>
                 <p id="history-undated" hidden></p>
+                <ul id="undated-chats" aria-label="Undated chats" hidden></ul>
               </div>
             </div>
             <details class="developer-tools">
@@ -156,32 +157,6 @@
             </div>
           </section>
           <section data-page="read" hidden class="page article"></section>
-          <section data-page="chat" hidden class="page study-page">
-            <h1>Conversation</h1>
-            <div class="conversation-sheet">
-              <div class="thread-tools">
-                <label for="thread-picker">Topic</label>
-                <select id="thread-picker" data-mutation></select>
-                <button id="new-thread" data-mutation type="button" aria-expanded="false" aria-controls="thread-form">New conversation</button>
-              </div>
-              <form id="thread-form" class="thread-form" hidden>
-                <label for="thread-title">New topic</label>
-                <input id="thread-title" maxlength="100" required placeholder="周末的打算" />
-                <button class="primary">Start</button><button type="button" id="cancel-thread">Cancel</button>
-              </form>
-              <div id="chat-messages" class="chat-messages">
-                <div id="chat-history" class="turn-list" role="log" aria-label="Casual conversation"></div>
-                <div id="chat-turn" class="turn-list" hidden></div>
-              </div>
-              <form id="chat-form">
-                <label class="sr" for="chat-draft">Your message to your conversation partner</label>
-                <textarea name="message" id="chat-draft" rows="1" required maxlength="1600" placeholder="写点什么……"></textarea>
-                <div class="tools">
-                  <button class="primary">Send</button>
-                </div>
-              </form>
-            </div>
-          </section>
           <section data-page="practice" hidden class="page study-page">
             <h1>Practice</h1>
             <div id="attempt-detail" class="practice-paper" hidden></div>

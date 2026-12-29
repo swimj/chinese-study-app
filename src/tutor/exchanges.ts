@@ -14,7 +14,7 @@ function excerpt(turn: Message) {
 }
 
 // About is a one-message selection. An ordinary follow-up doesn't clear the
-// exchange's subject. The ambient Talk title and recent turns aren't selections.
+// exchange's subject. The ambient chat title and recent turns aren't selections.
 function subject(turn: Message, event?: MessageEvent) {
   if (turn.reference) return JSON.stringify([turn.reference.kind, turn.reference.id, turn.reference.quote]);
   if (turn.captureKind) return turn.text || 'your photo';
@@ -30,7 +30,8 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
   const tutorParents = new Map<string, string>();
   // A bookmark to an individual chat line can fall inside a longer exchange.
   const chatParents = new Map<string, string>();
-  const undatedQuestions = { tutor: false, chat: false };
+  const undatedChatIds = new Set<string>();
+  let undatedTutor = false;
   const deletedGroups = new Set(s.board.deletedGroups);
   const deletedLines = new Set(s.board.deletedPieces.filter(p => p.kind === 'line').map(p => p.pieceId));
   const savedWords = new Set(s.wordIntakes.filter(i => i.savedIds?.length).map(i => i.id));
@@ -79,7 +80,8 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
         continue;
       }
       if (!id || !at || !Number.isFinite(time)) {
-        undatedQuestions[threadId ? 'chat' : 'tutor'] = true;
+        if (threadId) undatedChatIds.add(threadId);
+        else undatedTutor = true;
         current = undefined;
         continue;
       }
@@ -108,7 +110,14 @@ export function exchangeHistory(s: State, events: ReadonlyMap<string, MessageEve
 
   collect(s.tutor);
   for (const thread of s.threads) {
-    if (!deletedGroups.has('chat:' + thread.id)) collect(thread.turns, thread.id);
+    if (deletedGroups.has('chat:' + thread.id)) continue;
+    collect(thread.turns, thread.id);
+    // A partner-only transcript has no learner message to anchor a History row.
+    if (thread.turns.length && !thread.turns.some(t => t.role === 'user')) undatedChatIds.add(thread.id);
   }
-  return { historyExchanges, undatedQuestions, tutorParents: Object.fromEntries(tutorParents), chatParents: Object.fromEntries(chatParents) };
+  return {
+    historyExchanges, undatedQuestions: { tutor: undatedTutor, chat: undatedChatIds.size > 0 },
+    undatedChatIds: [...undatedChatIds],
+    tutorParents: Object.fromEntries(tutorParents), chatParents: Object.fromEntries(chatParents),
+  };
 }

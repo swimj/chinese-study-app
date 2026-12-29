@@ -2,11 +2,11 @@
 
 # From a lookup gesture to a sense in the word catalog
 
-A learner can tap one character or select an exact expression in a reading, a practice card, a Talk message or a Tutor reply. One request answers “what does this mean here?” A separate job decides whether that answer belongs in the word catalog for future lookups. [Architecture overview](../../ARCHITECTURE.md)
+A learner can tap one character or select an exact expression in a reading, a practice card, a chat message or a Tutor reply. One request answers “what does this mean here?” A separate job decides whether that answer belongs in the word catalog for future lookups. [Architecture overview](../../ARCHITECTURE.md)
 
 ## Match the span and decide whether a card fits
 
-`POST /api/reader-lookup` accepts a location and UTF-16 offsets. For Read, `src/reading/reader-workflow.ts` resolves document and block IDs against the journal. For Practice, Talk and Tutor, it takes the displayed text with a card-part or message reference. That preserves the occurrence even if the learner moves on. [Request shapes and range resolution](../../src/reading/reader-lookup-input.ts) · [Lookup workflow](../../src/reading/reader-workflow.ts)
+`POST /api/reader-lookup` accepts a location and UTF-16 offsets. For Read, `src/reading/reader-workflow.ts` resolves document and block IDs against the journal. For Practice, chats and Tutor, it takes the displayed text with a card-part or message reference. That preserves the occurrence even if the learner moves on. [Request shapes and range resolution](../../src/reading/reader-lookup-input.ts) · [Lookup workflow](../../src/reading/reader-workflow.ts)
 
 ```mermaid
 flowchart TD

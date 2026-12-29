@@ -214,7 +214,7 @@ function lookupGesture({ target, lexMatch, localReason }) {
   function offsets(start, end) {
     if (target.source) {
       const source = target.source;
-      const label = source.kind === 'practice' ? 'Practice · ' + source.part : source.kind === 'chat' ? 'Talk' : 'Tutor';
+      const label = source.kind === 'practice' ? 'Practice · ' + source.part : source.kind === 'chat' ? 'Chat' : 'Tutor';
       return label + ' · UTF-16 [' + start + ', ' + end + ')';
     }
     return target.blockId === target.endBlockId
