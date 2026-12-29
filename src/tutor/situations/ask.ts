@@ -29,7 +29,7 @@ Confirm a saved word as a scrapbook piece. A separate admission judgment decides
       trigger: input.trigger,
       surface: input.surface,
       source: input.source,
-      recentTutorTurns: input.omitRecentTutorTurns ? [] : input.tutorHistory.slice(-tutorTurnLimit).map(tutorTurnView),
+      recentTutorTurns: input.omitRecentTutorTurns ? [] : (input.readingHistory ?? input.tutorHistory).slice(-tutorTurnLimit).map(tutorTurnView),
       recentChatTurns: input.surface.toLowerCase() === 'chat' ? input.chatHistory.slice(-6).map(chatTurn) : undefined,
       topic: input.topic,
       recentReadings: input.recentReadings,

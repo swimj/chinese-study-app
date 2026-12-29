@@ -71,6 +71,7 @@ import { addDays, learnerZone, learningDay, practiceDay, validZone } from './pra
 import { coolingReadForms, isCooling, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './practice/read-checks.ts';
 import { conversationContext, quickChatTitle } from './tutor/conversation-context.ts';
 import { exchangeHistory } from './tutor/exchanges.ts';
+import { readingQuestions, recentReadingTurns } from './reading/questions.ts';
 import { messageEvents } from './storage/evidence-storage.ts';
 import { partnerTurnLimit, tutorTurnLimit } from './tutor/history-view.ts';
 import { friendTurn, RejectedDraft, situationPrompt, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor/tutor.ts';
@@ -425,6 +426,7 @@ type Outbox = PracticeInputs & {
   tutorDelivery?: TutorDelivery;
   practiceRequest?: PracticeRequest;
   lookupPractice: NonNullable<TurnContext['lookupPractice']>;
+  readingHistory: (documentId: string) => State['tutor'];
   readAttachment: (id: string) => Promise<Buffer>;
   attemptChanges: StorageSnapshot['changes'];
   observations: Message[];
@@ -703,11 +705,13 @@ function publicPractice(s: State, attempts: Attempt[],
 function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: State, mode: Backend['mode'], practice: V) {
   const hiddenNotes = new Set(s.board.deletedPieces.filter(p => p.kind === 'annotation').map(p => p.pieceId));
   const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id));
+  const events = messageEvents(db);
   return {
     mode,
     pending: pendingCards(s),
-    ...exchangeHistory(s, messageEvents(db)),
+    ...exchangeHistory(s, events),
     historyWords: historyWords(s, repository.lookupSource(db)),
+    readingQuestions: readingQuestions(s.tutor, annotationThreads, events),
     board: s.board,
     wordIntakes: s.wordIntakes,
     tutor: s.tutor,
@@ -1958,6 +1962,7 @@ async function postAnnotation(
     const selectedChat =
       thread.anchor.surface === 'chat' ? s.threads.find((t) => t.id === thread.anchor.ownerId) : undefined;
     const ctx = context(s, 'ask', message, thread.anchor.surface, source, selectedChat);
+    if (thread.anchor.surface === 'read') ctx.readingHistory = outbox.readingHistory(thread.anchor.ownerId);
     ctx.lookupPractice = outbox.lookupPractice;
     const response = await consult(backend, 'ask', ctx);
     tutorSaid = response.reply;
@@ -3301,9 +3306,12 @@ async function mutate(
         const source = practiceSubject(quote, place.sentence, card);
         anchor = { source, reference: attemptId ? { kind: 'attempt', id: attemptId, label: 'Practice', quote } : undefined };
       }
+      const readingHistory = anchor?.reference?.kind === 'reading'
+        ? outbox.readingHistory(anchor.reference.id.split('/')[0]) : undefined;
       const ctx: TurnContext = {
         ...context(s, 'ask', a.message, a.surface, anchor?.source ?? origin?.source ?? a.source),
-        ...await conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
+        readingHistory,
+        ...await conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : readingHistory ?? s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
         captureFollowUp: clarification, lookupPractice: outbox.lookupPractice,
       };
       const response = await consult(backend, 'ask', ctx, onChatText);
@@ -5110,6 +5118,11 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
+      readingHistory(documentId) {
+        const threads = s.annotationThreads.filter(t => !deletedPiece(s.board, 'annotation', t.id));
+        const questions = readingQuestions(s.tutor, threads, messageEvents(db))[documentId] ?? [];
+        return recentReadingTurns(s, threads, questions);
+      },
       resolveSelection(selection) {
         const { visit, cardId, part } = selection;
         const p = s.practice;

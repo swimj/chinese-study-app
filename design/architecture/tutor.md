@@ -4,7 +4,7 @@ The same sentence can become a Talk turn, a question for the journal tutor, or m
 
 ## Home, Talk and the tutor
 
-**New chat** opens a Talk thread in the bottom bar. Desktop Home opens an exchange in Stash’s place. The **Ask** window in other rooms uses the same tutor conversation and draft. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../src/journal.ts)
+**New chat** opens a Talk thread in the bottom bar. Desktop Home opens an exchange in Stash’s place. The **Ask** window in other rooms shares the tutor draft. In Read it shows the questions for the current reading. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../src/journal.ts)
 
 ```mermaid
 flowchart TD
@@ -13,7 +13,9 @@ flowchart TD
     T -->|reflect on new turns| O["src/journal.ts · reflect<br/>observation in journal.body.tutor"]
 ```
 
-A quick thread has a `quickChatAt` timestamp. The first message titles a new general chat. **Chat about this** uses the reading’s title and source instead. It opens a new quick thread or uses `selectThread` with `quick: true` to return an existing reading conversation to the bar without changing the selected Talk thread. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open conversation** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window keeps conversations with learner messages in Talk. Empty threads are removed. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../src/journal.ts)
+[Reading questions](../../src/reading/questions.ts) joins the reading’s Tutor exchanges and answered margin questions in time order, breaking ties by event sequence. The browser receives positions in the two existing records. Margin links still use the original annotation ID. Standalone notes and deleted annotations stay out of this view. The answering model gets the last four exchanges for that reading, including the quoted words and sentence for earlier word questions. The current selection still includes its own notes and discussion. Explicit recall can still search the journal.
+
+A quick thread has a `quickChatAt` timestamp. The first message titles a new general chat. Older reading chats retain their title and source and can still be opened in Talk. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open conversation** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window keeps conversations with learner messages in Talk. Empty threads are removed. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../src/journal.ts)
 
 ```mermaid
 flowchart TD

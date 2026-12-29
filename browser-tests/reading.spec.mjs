@@ -157,7 +157,7 @@ test('open from the library, look up a word, and restore the bookmark on reload'
   expect(bodies).toHaveLength(2);
 });
 
-fixtureTest('reading tools stay nearby and the article chat follows the reader Home', async ({ page, fixtureURL }) => {
+fixtureTest('a quick chat leaves space beside the passage and keeps its draft on Home', async ({ page, fixtureURL }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto(fixtureURL + '/#read/library/riverside-kiosk');
   const passage = page.locator('.reader-scroll');
@@ -169,22 +169,25 @@ fixtureTest('reading tools stay nearby and the article chat follows the reader H
   await expect(home).toBeInViewport();
   const top = await passage.evaluate(el => el.scrollTop);
   expect(top).toBeGreaterThan(0);
-  const chat = tools.getByRole('button', { name: 'Chat about this' });
+  await expect(tools.getByRole('button')).toHaveCount(2);
+  const chat = page.locator('#new-quick-chat');
   await chat.press('Enter');
   const panel = page.locator('.quick-window:visible');
-  await expect(panel).toContainText('河边的报刊亭');
+  await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/#read\//);
   await expect.poll(async () => {
     const box = await passage.boundingBox();
     return box.y + box.height;
-  }).toBeLessThanOrEqual((await panel.boundingBox()).y + 1);
+  }).toBeGreaterThan((await panel.boundingBox()).y + 100);
+  const prose = await page.locator('.reader-prose').first().boundingBox();
+  expect(prose.x + prose.width).toBeLessThan((await panel.boundingBox()).x);
   expect(await passage.evaluate(el => el.scrollTop)).toBe(top);
   await panel.locator('textarea').fill('报刊亭是什么？');
   await home.press('Enter');
   await expect(home).toHaveAttribute('aria-current', 'page');
   await expect(panel.locator('textarea')).toHaveValue('报刊亭是什么？');
   await page.goBack();
-  await chat.click();
+  await expect(passage).toBeVisible();
   await expect(page.locator('.quick-tab')).toHaveCount(1);
   await expect(panel.locator('textarea')).toHaveValue('报刊亭是什么？');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -207,3 +210,51 @@ fixtureTest('reading tools stay nearby and the article chat follows the reader H
   await expect(panel).toBeHidden();
   await expect(home).toBeInViewport();
 });
+
+fixtureTest('the margin and All questions keep their own drafts and the passage link', { tag: '@chrome-phone' },
+  async ({ page, fixtureURL, isMobile }) => {
+    await page.goto(fixtureURL + '/#read/library/after-the-show');
+    const broad = page.locator('#tutor-draft');
+    const margin = page.locator('.an-input');
+    const close = page.locator('#tutor-back');
+    const ask = page.locator('#tutor-toggle');
+    const log = page.locator('#tutor-history');
+    const marker = page.locator('.reader-passage .an-marker:visible').first();
+    await expect(page.locator('.reader-prose').first()).toBeVisible();
+    await ask.click();
+    await broad.fill('Why is everyone waiting?');
+    await close.click();
+    const shortcut = page.getByRole('button', { name: 'Look up 散场', exact: true });
+    await shortcut.press('Enter');
+    await page.locator('.an-with-note').click();
+    await margin.fill('A note I am still writing');
+    await page.keyboard.press('Escape');
+    await shortcut.press('Enter');
+    await expect(page.locator('.an-gloss')).not.toHaveText('Looking up…');
+    await page.locator('.an-compose').click();
+    await margin.fill('What does 散场 mean here?');
+    await page.locator('.an-form .an-ask').click();
+    await expect(page.locator('.an-entry')).toHaveCount(2);
+    await margin.fill('Could I say it after a play?');
+    const all = page.locator('.an-all-questions');
+    if (isMobile) await all.tap();
+    else await all.press('Enter');
+    await expect(broad).toHaveValue('Why is everyone waiting?');
+    await expect(log).toContainText('What does 散场 mean here?');
+    await broad.press('Enter');
+    await expect(log.locator('.message')).toHaveCount(4);
+    await close.click();
+    await marker.click();
+    await expect(margin).toHaveValue('Could I say it after a play?');
+    await page.keyboard.press('Escape');
+    await ask.click();
+    await expect(log).toContainText('Why is everyone waiting?');
+    await expect(log).not.toContainText('Why 什么人');
+    await log.getByRole('link', { name: /散场/ }).first().click();
+    await expect(margin).toHaveValue('Could I say it after a play?');
+    await expect(page.locator('.an-entry')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await shortcut.press('Enter');
+    await page.locator('.an-with-note').click();
+    await expect(margin).toHaveValue('A note I am still writing');
+  });

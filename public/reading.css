@@ -127,6 +127,7 @@ body[data-view='read'] .layout .article {
 }
 .reader-scroll:focus-visible { outline-offset: -3px; }
 .reader-sheet {
+  position: relative;
   max-width: 45rem;
   margin-inline: auto;
   padding: max(3.75rem, 6vh) clamp(1.5rem, 5vw, 3.5rem) 6rem;

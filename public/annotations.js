@@ -151,7 +151,7 @@ export function afterLookupPaint(started, isVisible, report) {
   });
 }
 
-export function createAnnotations({ submit, getState, practiceVisit, askPractice, askTutor, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup, reportLookupShown }) {
+export function createAnnotations({ submit, getState, practiceVisit, askPractice, askTutor, allQuestions, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup, reportLookupShown }) {
   const toolbar = element('div', 'an-quote-action');
   toolbar.hidden = true;
   toolbar.setAttribute('role', 'group');
@@ -218,6 +218,13 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   const ask = button('an-ask', 'Ask tutor');
   save.type = ask.type = 'submit';
   actions.append(save, ask);
+  const all = button('an-all-questions', 'All questions ↗');
+  all.onclick = () => {
+    const opener = current.trigger;
+    close();
+    allQuestions(opener);
+  };
+  actions.prepend(all);
   form.append(input, actions);
   const savedActions = element('div', 'an-actions');
   const appendNote = button('an-ask', 'Add note');
@@ -504,12 +511,17 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     const compact = current.mode === 'inspect' && !waiting && savedPassage(thread);
     form.hidden = Boolean(compact);
     savedActions.hidden = !compact;
+    const discussing = !capturing && (current.mode === 'ask' || Boolean(thread?.messages.some(m => m.role === 'assistant')));
+    all.hidden = !discussing || current.anchor.surface !== 'read';
+    save.hidden = discussing;
+    form.classList.toggle('an-asking', discussing);
     ask.hidden = capturing;
     panel.classList.toggle('an-saved-passage', Boolean(compact));
-    panel.setAttribute('aria-label', compact ? 'Saved passage' : capturing ? 'Save with a note' : 'Margin note');
-    input.placeholder = capturing ? 'Add a note…' : current.mode === 'ask' ? 'Ask about this passage…'
+    panel.setAttribute('aria-label', compact ? 'Saved passage' : capturing ? 'Save with a note' : discussing ? 'Margin discussion' : 'Margin note');
+    input.placeholder = capturing ? 'Add a note…' : discussing ? 'Ask about this passage…'
       : thread ? 'Reply in the margin…' : 'Add a note or ask your tutor…';
-    input.setAttribute('aria-label', capturing ? 'Note for this save' : thread ? 'Reply to this note' : 'Note about the quoted text');
+    input.setAttribute('aria-label', capturing ? 'Note for this save' : discussing ? 'Ask about the quoted text'
+      : thread ? 'Reply to this note' : 'Note about the quoted text');
     save.textContent = capturing ? 'Save note' : thread ? 'Reply' : 'Save note';
     updateButtons();
   }
@@ -520,8 +532,16 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
     clearTimeout(hoverTimer);
     clearCandidate();
     current = { anchor, id, trigger, preview: mode === 'hover', mode };
-    form.classList.toggle('an-asking', mode === 'ask');
-    setComposerValue(input, drafts.get(keyFor(current)) || '');
+    const key = keyFor(current);
+    if (id && anchor.surface === 'read' && !drafts.has(key)) {
+      // A save can give an unfinished question a thread ID, or vice versa.
+      const beforeSave = keyFor({ anchor, mode });
+      if (drafts.has(beforeSave)) {
+        setDraft(key, drafts.get(beforeSave));
+        setDraft(beforeSave, '');
+      }
+    }
+    setComposerValue(input, drafts.get(key) || '');
     panel.hidden = false;
     displayThread();
     for (const [el, { marker }] of controls) marker.setAttribute('aria-expanded', String(Boolean(id && el === block)));
@@ -1017,7 +1037,7 @@ export function createAnnotations({ submit, getState, practiceVisit, askPractice
   input.onkeydown = e => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229 && !save.disabled) {
       e.preventDefault();
-      form.requestSubmit(current?.mode === 'ask' ? ask : save);
+      form.requestSubmit(save.hidden ? ask : save);
     }
   };
   form.onsubmit = async e => {

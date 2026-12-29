@@ -84,12 +84,11 @@ material in front of them belong near that material. This keeps Home within
 reach halfway through an article and leaves room for each activity to have
 its own tools.
 
-- **Read** keeps Library, Set bookmark, Go to bookmark and Chat about this
+- **Read** keeps Library, Set bookmark and Go to bookmark
   in the left margin. When the margin would crowd the passage, they sit
   above it. The passage scrolls independently. **Library** lets the learner
-  browse readings or import one. **Chat about this** starts beside the
-  passage and opens the reading’s conversation on the bar. The learner can
-  take the chat and its draft back Home.
+  browse readings or import one. [Questions while reading](#questions-while-reading)
+  stay with that reading.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)
   the learner has reached across short visits. Reaching the mark leaves the
@@ -169,8 +168,7 @@ The journal retries quietly if it can't save the close. Once saved, the
 chat closes across devices. Closing a thread with no learner messages
 removes it from the journal. A thread with learner messages keeps its
 history and its contributions to practice.
-Continuing in Conversation leaves it off the bar. **Chat about this** in
-Read brings that reading’s chat back to the bar. **Open conversation**
+Continuing in Conversation leaves it off the bar. **Open conversation**
 takes a chat from its window into the room.
 
 On desktop Home a reply appears just below Stash. A preview
@@ -185,9 +183,34 @@ A waiting clarification remains available beside Stash and in the
 question header. The same composer carries an unsent draft across rooms.
 
 The **Ask** tab in other rooms opens a resizable question window alongside
-quick chats. Read keeps the passage centred at the same width and ends
-its scrollable area above the open chat. On phones a question fills the
-screen and **Back** returns to the room.
+quick chats. On phones a question fills the screen and **Back** returns to
+the room.
+
+### Questions while reading
+
+**Settled, 29 December 2026.** One reading has one conversation with the
+tutor. A margin marker is a way back to a particular exchange. When the
+learner asks about 搁着 and then asks “Why mention the tea?” from the bar,
+the tutor sees the earlier exchange. Changing readings changes the recent
+questions the tutor sees.
+
+| What the learner wants | Where it happens |
+| --- | --- |
+| Keep reading | Leave the passage plain. Library and bookmarks stay within reach. |
+| Check a meaning | Tap a word for its sense here. Select a phrase for **Look up**. |
+| Keep the expression or a thought | **Save** or **Save with note**. Personal notes stay at the selection and out of **All questions**. |
+| Get a translation, ask for more detail or try an interpretation | **Ask** on the selection opens the margin with the words and their sentence. The marker reopens the replies. |
+| Ask without selecting text or connect several answers | **Ask** on the bar and **All questions** in the margin open the same reading history and composer. Follow a quote back to its discussion. |
+
+The margin and the question window keep separate drafts. On desktop,
+use the space beside the passage first. Shift the column just enough to
+clear a chat without rewrapping the lines. Shorten the reading area only
+when the text, markers and controls cannot fit alongside the window.
+
+Talk and small chats use the same margin interaction on a word. In Tutor,
+**Ask** attaches the selection and sentence to the next message in the
+conversation already open. See the [reader trial](design/home.md#questions-in-read)
+for the alternatives and follow-ups.
 
 ### Two characters: where structure lives
 
@@ -386,3 +409,4 @@ supersede the four-room grid and fixed Stash frame.
 | 2026-12-28 | Use one scrolling Home. Stack Practice and Read on phones and keep Talk and Scrapbook beside History. | [Home layout](browser-tests/home-grid.spec.mjs), Journal first implementation brief |
 | 2026-12-29 | Give Stash and History the desktop page together. Keep replies near intake, reopen through History and use resizable question windows in other rooms. Retire the Talk and Scrapbook shortcuts. Defer phone design and daily word grouping. | [Home experiments](design/home.md), discussion with Justin |
 | 2026-12-29 | Keep Home and chats on the bottom bar. Place reading controls in the margin or above the passage so the learner can reach both while reading. | Justin, reading navigation trial |
+| 2026-12-29 | Keep word questions in the margin, share context within a reading and retire Chat about this. | Justin, [reader trial](design/home.md#questions-in-read) |
