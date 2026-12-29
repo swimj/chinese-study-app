@@ -4,11 +4,16 @@ import type { Pool } from 'pg';
 import { connectionTokenPattern, tokenHash } from '../src/server/connection-token.ts';
 import { resolveConnection, type Operation } from './storage/connections.ts';
 import type { browserConfig } from './config.ts';
+import { hasIdentity, openLearner } from './storage/access.ts';
 import { AccessDenied, verifiedRequest, type Identity } from './storage/transaction.ts';
 
 export class InvalidToken extends Error {}
+export class InvitationUnavailable extends Error {}
 
-export async function authenticate(pool: Pool, config: ReturnType<typeof browserConfig>, authorization?: string) {
+type FirstVisit = { accepts(subject: string): Promise<boolean>; zone?: string };
+
+export async function authenticate(pool: Pool, config: ReturnType<typeof browserConfig>, authorization?: string,
+                                   firstVisit?: FirstVisit) {
   const token = authorization?.match(/^Bearer ([^ ]+)$/)?.[1];
   if (!token) throw new InvalidToken();
   const { payload } = await jwtVerify(token, config.key, {
@@ -20,10 +25,20 @@ export async function authenticate(pool: Pool, config: ReturnType<typeof browser
       typeof sub !== 'string' || !/^user_[a-zA-Z0-9]+$/.test(sub) ||
       typeof sid !== 'string' || !/^sess_[a-zA-Z0-9]+$/.test(sid)) throw new InvalidToken();
 
-  const { rows } = await pool.query<Identity>(
+  const resolve = async () => (await pool.query<Identity>(
     'select learner_id as "learnerId", generation from journal.resolve_identity($1, $2)',
-    [config.issuer, sub]);
-  const binding = rows[0];
+    [config.issuer, sub])).rows[0];
+  let binding = await resolve();
+  if (!binding && firstVisit) {
+    if (!await hasIdentity(pool, config.issuer, sub)) {
+      // No connection held while checking Clerk. Only the verified subject
+      // can be provisioned. Concurrent inserts and disablement win unchanged.
+      const invited = await firstVisit.accepts(sub).catch(() => { throw new InvitationUnavailable(); });
+      if (!invited) throw new AccessDenied();
+      await openLearner(pool, config.issuer, sub, firstVisit.zone);
+    }
+    binding = await resolve();
+  }
   if (!binding) throw new AccessDenied();
   const view = createHash('sha256')
     .update(JSON.stringify([config.issuer, sub, sid, binding.learnerId, binding.generation])).digest('base64url');

@@ -228,13 +228,32 @@ function showPhoto() {
 }
 
 async function identity() {
-  const result = await (await request('/api/view', { signal: AbortSignal.timeout(15000) })).json();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const response = await request('/api/view', {
+    method: 'POST', headers: { 'X-Journal-Time-Zone': zone || 'UTC' }, signal: AbortSignal.timeout(15000),
+  });
+  if (response.status === 503) {
+    closeView('Couldn’t check your invitation. Reload to try again.', { keepDrafts: true, canSignOut: true });
+    signal.throwIfAborted();
+  }
+  if (!response.ok) throw new Error('Screen unavailable');
+  const result = await response.json();
   check();
   if (!result.view || result.sid !== clerkSession.id) {
     closeView('Sign-in changed. Reload to continue.');
     signal.throwIfAborted();
   }
   return result;
+}
+
+async function watchAccess() {
+  while (!signal.aborted) {
+    try {
+      const response = await request('/api/access', { signal: AbortSignal.timeout(60_000) });
+      if (response.status === 204) continue;
+    } catch { /* A network interruption should preserve the open journal and drafts. */ }
+    if (!signal.aborted) await new Promise(resolve => setTimeout(resolve, 5000));
+  }
 }
 
 function watchSession() {
@@ -268,7 +287,7 @@ async function boot() {
     return;
   }
   if (invitation) return location.replace('/');
-  const { view, operator } = await identity();
+  const { view, operator, watch } = await identity();
   const current = localStorage.getItem(activeKey);
   if (current === 'closed:' + view) return signOut();
   if (current !== initial && current !== view) return closeView('Sign-in changed. Reload to continue.');
@@ -278,6 +297,7 @@ async function boot() {
   bindSession({ view, operator, signal, request, startup });
   watchSession();
   check();
+  if (watch) void watchAccess();
   const query = new URLSearchParams(location.search);
   if (query.has('photo')) return showPhoto();
   if (operator && query.get('operator') === 'invitations') return showInvitations();

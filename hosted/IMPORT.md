@@ -20,6 +20,11 @@ sidecars, including learner and developer images. Allow room for PostgreSQL
 tables, indexes, write-ahead logs and continued study. If space is tight,
 leave local study running while the owner decides whether to increase capacity.
 
+If the person needs a Clerk account, use a [terminal or Dashboard
+invitation](RUNBOOK.md#terminal-setup-and-recovery). An invitation sent
+or replaced on the Journal page opens a journal on signup, which can
+initialize the destination before the import. Leave **Create journal** alone.
+
 Confirm the [saved time zone](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import),
 source revision and language release. Verify the intended Clerk user in
 the web service's instance. Check the issuer and subject against

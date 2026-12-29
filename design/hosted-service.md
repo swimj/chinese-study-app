@@ -143,19 +143,32 @@ digest and the operation selected by web to one enabled learner. Web cannot
 list the connections. A per-process budget limits failed lookups to a burst
 of 30, replenishing one per second. All connection routes share that limit.
 
-1. For browser requests web verifies a short-lived Clerk token and resolves an
-   existing issuer and subject binding. It checks the session, access
-   generation and browser view. There is no signup path that creates a
-   journal. A transaction sets the learner locally, locks the account and
+1. For browser requests web verifies a short-lived Clerk token and resolves
+   the issuer and subject binding. It checks the session, access
+   generation and browser view. A transaction sets the learner locally, locks the account and
    verifies access. Row security is forced for all journal tables. Offline
    migration and import roles have separate privileges. Database roles are
    trusted service credentials. End users never get a database login.
    [Invitations](../hosted/invitations.ts) are instance-wide. With the
    [optional web key](../hosted/RAILWAY.md#enable-invitations-on-web), any
-   signed-in browser operator can see invited addresses and send or cancel
-   invitations. Web calls Clerk directly after releasing the transaction.
-   Addresses stay out of worker jobs and journal records. A compromised web
-   process could use the key to manage all users in that Clerk instance.
+   signed-in browser operator can manage invitations, create a missing
+   journal for an accepted signup and change ordinary learners' access.
+   Web calls Clerk after releasing the transaction. It rechecks operator
+   access and session under lock before a database change. Addresses stay
+   out of worker jobs and journal records. A compromised web process could
+   use the key to manage all users in that Clerk instance.
+
+   Only the browser's initial `POST /api/view` can automatically open a
+   journal. For an unbound subject, [web checks](../hosted/clerk.ts)
+   the accepted invitation and matching verified address. A fresh random
+   marker with the Journal origin travels from the invitation into the
+   user's [backend-written public metadata](https://clerk.com/docs/guides/users/inviting#with-invitation-metadata).
+   Legacy signups missing that evidence require operator confirmation.
+   The [database function](../hosted/storage/migrations/007_learner_access.sql)
+   chooses a fresh UUID and inserts ordinary learner settings in the same
+   transaction. Conflicts leave the binding untouched. Web resolves the
+   enabled identity again before granting access. Existing accounts,
+   including disabled bindings, bypass this Clerk check.
 2. For journal commands, PostgreSQL commits a request before web waits for the
    result or starts streaming. Request IDs, fields and attachments come
    from the caller. Account selection always comes from the binding.
@@ -217,14 +230,18 @@ of 30, replenishing one per second. All connection routes share that limit.
    view across tabs. Revoking a connection blocks new requests and replies
    through that credential independently. Accepted work still runs for its owner.
    Disabling an account increments its generation, fences old workers and
-   pauses work until re-enabled. Re-enable only after verifying ownership.
+   pauses work until re-enabled. The access change wakes workers and
+   connected learner pages through PostgreSQL notifications. Each page's
+   long poll holds no database connection while waiting. An offline page
+   can retain its display until it reconnects. Re-enable only after verifying ownership.
    The [browser boundary](../public/sign-in.js) uses a fresh document per
    sign-in, per-view tab drafts, authenticated image bytes and private
    operator modules. Developer notes wait for a server receipt. A learner
    cannot read another account's journal records through operator tools, even
    if both accounts have the operator flag.
 
-Provision each account with its IANA time zone. The browser reports changes
+Automatic creation checks the browser's IANA time zone and falls back to
+UTC. Operator recovery starts in UTC. The browser reports changes
 through the shared time zone action. Use the learner's 4 a.m. boundary for
 the learning day. Existing scheduled recalls follow local calendar dates,
 including the separate midnight boundary. UTC timestamps remain instants.

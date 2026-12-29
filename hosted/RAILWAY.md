@@ -240,8 +240,10 @@ from the root of the matching operator checkout.
 ## Enable invitations on web
 
 Optional. Without a key the Journal works and **Developer tools → Invitations**
-shows setup guidance. Adding one lets an operator list, send and cancel
-invitations across the Clerk instance. A compromised web process could use
+shows setup guidance. Adding one enables automatic opening for new Journal
+invitations and lets the operator manage invitations and learner access.
+Use a [live worker](RUNBOOK.md#operate-the-worker) before sending a web invitation.
+A compromised web process could use
 that key to manage **every user**. Sealing hides the value in Railway but
 the running process can still read it.
 

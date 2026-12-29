@@ -7,6 +7,7 @@ import { unavailable } from '../../scenarios/setup/models.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
 import { send } from '../../scenarios/conversation.mjs';
 import { image } from './fixture.ts';
+import { clerkFixture, directory, email } from './clerk.mjs';
 import { runImport } from '../import/run.ts';
 import { sealedJournal } from './sealed.ts';
 import { createConnection } from '../storage/connections.ts';
@@ -63,6 +64,8 @@ test('only an invited account and the pinned session can open a view, including 
     assert.equal(denied.status, 403);
   }
   assert.match((await a.json('/api/operator/invitations')).unavailable, /aren’t set up/);
+  assert.equal((await visit(a, 'Unknown')).status, 403);
+  assert.equal((await visit(a, 'B')).status, 200);
   for (const path of ['/operator/invitations','/operator/invitations.css','/operator/invitations.js','/api/operator/invitations',
     '/operator/activity','/operator/dictionary','/api/operator/activity',
     '/dev-notes.js','/dev-notes-queue.js','/dev-notes.css','/html2canvas.js','/model-activity.js',
@@ -518,7 +521,8 @@ test('invitations require the operator browser and never queue mail or wait on C
     const { token } = await createConnection(app.pools.migrator, app.ids.A, op);
     denied.push({ authorization: 'Bearer ' + token });
   }
-  for (const data of [undefined, send, { action: 'resend', id: 'inv_A', status: 'pending' }, { action: 'cancel', id: 'inv_A' }]) {
+  for (const data of [undefined, send, { action: 'resend', id: 'inv_A', status: 'pending' }, { action: 'cancel', id: 'inv_A' },
+    ...['open','enable','disable'].map(action => ({ action, person: 'fixture' }))]) {
     const init = data ? { method: 'POST', body: JSON.stringify(data) } : {};
     assert.equal((await learner.request(path, init)).status, 404);
     for (const headers of denied) assert.equal((await app.request(path, { ...init, headers })).status, 401);
@@ -530,7 +534,11 @@ test('invitations require the operator browser and never queue mail or wait on C
   assert.equal(reads, 0);
   const sending = app.json(path, send);
   await eventually('Clerk request', () => posts.length);
-  assert.deepEqual(posts, [{ email_address: send.email, redirect_url: app.origin, notify: true }]);
+  assert.equal(posts.length, 1);
+  const { public_metadata, ...mail } = posts[0];
+  assert.deepEqual(mail, { email_address: send.email, redirect_url: app.origin, notify: true });
+  assert.equal(public_metadata.journalInvitation.origin, app.origin);
+  assert.ok(public_metadata.journalInvitation.id);
   await app.json(path, send, 409);
   assert.equal((await learner.json('/api/view')).operator, false);
   const { rows: [activity] } = await app.pools.admin.query(`select
@@ -542,4 +550,193 @@ test('invitations require the operator browser and never queue mail or wait on C
   assert.deepEqual(await sending, { sent: true });
   assert.equal(posts.length, 1);
   assert.ok(!JSON.stringify(await app.json('/api/operator/activity')).includes(send.email));
+});
+
+async function visit(app, who, zone = 'UTC', options = {}) {
+  return app.request('/api/view', {
+    method: 'POST', ...options, headers: {
+      authorization: 'Bearer ' + await app.token(who), 'x-journal-time-zone': zone, ...options.headers,
+    },
+  });
+}
+
+test('concurrent invitation signups open isolated empty journals once, with no paid work and no Clerk dependency on return', async t => {
+  const clerk = clerkFixture();
+  const app = await hostedJournal(t, {}, undefined, { invitations: clerk.invitations });
+  const { user } = await clerk.signup(app, 'Coral');
+  user.email_addresses[0].email_address = email('Coral').toUpperCase();
+  user.email_addresses.unshift({ id: 'other', email_address: email('Else'), verification: { status: 'verified' } });
+  user.primary_email_address_id = 'other';
+  await clerk.signup(app, 'Green');
+  const [one, two, three] = await Promise.all([
+    visit(app, 'Coral', 'Asia/Taipei'), visit(app, 'Coral', 'Asia/Taipei'), visit(app, 'Green', '+04:00'),
+  ]);
+  for (const result of [one, two, three]) assert.equal(result.status, 200);
+  assert.deepEqual(await one.json(), await two.json());
+  await three.body.cancel(); // The committed response is lost.
+  const reads = clerk.requests.length;
+  await app.restart('web');
+  assert.equal((await visit(app, 'Green')).status, 200);
+  const [a, b] = await Promise.all([app.account('Coral'), app.account('Green')]);
+  assert.ok(!a.operator && !b.operator && a.view !== b.view);
+  const accounts = await app.pools.admin.query(`select subject,enabled,generation,time_zone,operator,synthetic
+    from control.learners join journal.settings using (learner_id) where subject not in ('user_A','user_B') order by subject`);
+  assert.deepEqual(accounts.rows, ['Coral','Green'].map((name, i) => ({
+    subject: 'user_' + name, enabled: true, generation: 1, time_zone: i ? 'UTC' : 'Asia/Taipei', operator: false, synthetic: false,
+  })));
+  const homes = await Promise.all([a.state(), b.state()]);
+  for (const home of homes) assert.deepEqual(home.saved, []);
+  await eventually('both unused journals parked by the live worker', async () =>
+    (await app.pools.admin.query(`select from journal.settings where initialized and claim is null
+      and learner_id not in ($1,$2)`, [app.ids.A, app.ids.B])).rowCount === 2);
+  assert.deepEqual(app.calls(), []);
+  const sameId = randomUUID();
+  await Promise.all([a.act({ ...keep('CORAL'), id: sameId }), b.act({ ...keep('GREEN'), id: sameId })]);
+  assert.deepEqual((await a.state()).saved.map(p => p.title), ['CORAL']);
+  assert.deepEqual((await b.state()).saved.map(p => p.title), ['GREEN']);
+  assert.equal(clerk.requests.length, reads);
+  assert.doesNotMatch(JSON.stringify(await app.json('/api/operator/activity')), /user_Coral|user_Green|@example.test/);
+});
+
+test('only first-visit POST with the verified Clerk identity, accepted Journal tag and verified address can create a journal', async t => {
+  const clerk = clerkFixture();
+  const app = await hostedJournal(t, {}, undefined, { invitations: clerk.invitations });
+  const { user, invite } = await clerk.signup(app, 'New');
+  const count = async () => (await app.pools.admin.query('select from control.learners')).rowCount;
+  const before = clerk.requests.length;
+  const headers = { authorization: 'Bearer ' + await app.token('New') };
+  for (const path of ['/api/view', '/api/state', directory])
+    assert.equal((await app.request(path, { headers })).status, 403);
+  assert.equal((await visit(app, 'New', 'UTC', { body: JSON.stringify({ operator: true, subject: 'user_Else' }) })).status, 400);
+  assert.equal((await visit(app, 'New', 'UTC', { headers: { 'x-learner-id': app.ids.A } })).status, 400);
+  assert.equal((await visit(app, 'New', 'UTC', { headers: { origin: 'https://wrong.invalid' } })).status, 403);
+  assert.equal(clerk.requests.length, before);
+  assert.equal((await visit(app, 'Unknown')).status, 403);
+  const proof = structuredClone(user.public_metadata);
+  const address = user.email_addresses[0];
+  for (const [object, field, invalid] of [
+    [invite, 'status', 'pending'], [invite, 'status', 'revoked'], [invite, 'status', 'expired'],
+    [invite, 'revoked', true], [invite, 'expires_at', 1], [invite, 'email_address', email('Other')],
+    [address.verification, 'status', 'unverified'], [address, 'verification', null],
+    [user.public_metadata.journalInvitation, 'id', randomUUID()], [invite, 'public_metadata', null],
+    [invite.public_metadata.journalInvitation, 'origin', 'https://wrong.invalid'],
+  ]) {
+    const value = object[field];
+    object[field] = invalid;
+    assert.equal((await visit(app, 'New')).status, 403, field);
+    object[field] = value;
+  }
+  user.unsafe_metadata = proof;
+  delete user.public_metadata;
+  const forged = await app.token('New', 1, { public_metadata: proof, email: email('New'), operator: true });
+  assert.equal((await visit(app, 'New', 'UTC', { headers: { authorization: 'Bearer ' + forged } })).status, 403);
+  assert.equal(await count(), 2);
+  const { people } = await app.json(directory);
+  assert.equal(people[0].status, 'ready');
+  await app.json(directory, { action: 'open', person: people[0].id });
+  assert.equal((await app.account('New')).operator, false);
+});
+
+test('operator recovery and access changes use current verified people and never reactivate a disabled binding on sign-in', async t => {
+  const clerk = clerkFixture();
+  const app = await hostedJournal(t, {}, undefined, { invitations: clerk.invitations });
+  await clerk.signup(app, 'A');
+  const { invite, user } = await clerk.signup(app, 'Old');
+  delete invite.public_metadata;
+  delete user.public_metadata;
+  assert.equal((await visit(app, 'Old')).status, 403);
+  const list = async status => {
+    const result = await app.json(directory);
+    assert.doesNotMatch(JSON.stringify(result), /user_|private-ticket|journalInvitation|secret|PRIVATE/);
+    const { people } = result;
+    assert.equal(people.length, 1);
+    assert.equal(people[0].status, status);
+    assert.equal(people[0].email, email('Old'));
+    assert.deepEqual(Object.keys(people[0]).sort(), ['email', 'id', 'status']);
+    return people[0].id;
+  };
+  const open = { action: 'open', person: await list('ready') };
+  await app.json(directory, { action: 'disable', person: 'user_A' }, 409);
+  await app.json(directory, { ...open, subject: 'user_A' }, 400);
+  user.email_addresses[0].verification.status = 'unverified';
+  await app.json(directory, open, 409);
+  user.email_addresses[0].verification.status = 'verified';
+  await app.json(directory, open);
+  await app.json(directory, open, 409);
+  const learner = await app.account('Old');
+  await learner.act(keep('PRIVATE'));
+  const off = { action: 'disable', person: await list('joined') };
+  const watching = learner.request('/api/access');
+  await app.json(directory, off);
+  assert.equal((await watching).status, 403);
+  const on = { action: 'enable', person: await list('off') };
+  await app.json(directory, open, 409);
+  // Even valid evidence from another acceptance cannot lift a suspension.
+  const public_metadata = { journalInvitation: { origin: app.origin, id: randomUUID() } };
+  user.public_metadata = public_metadata;
+  clerk.invites.push({ ...invite, id: 'inv_another', public_metadata });
+  const calls = clerk.requests.length;
+  assert.equal((await learner.request('/api/state')).status, 403);
+  assert.equal((await visit(app, 'Old')).status, 403);
+  assert.equal((await learner.request('/api/view', { method: 'POST', headers: {
+    authorization: 'Bearer ' + await app.token('Old', 2),
+  } })).status, 403);
+  assert.equal(clerk.requests.length, calls);
+  await app.json(directory, on);
+  await app.json(directory, off, 409);
+  assert.equal((await learner.request('/api/state')).status, 403);
+  const reopened = await app.account('Old', 2);
+  assert.deepEqual((await reopened.state()).saved.map(p => p.title), ['PRIVATE']);
+});
+
+test('an interrupted Clerk check leaves no binding or transaction and existing accounts can still open', async t => {
+  const gate = Promise.withResolvers();
+  const checking = Promise.withResolvers();
+  const clerk = clerkFixture();
+  let down = false;
+  const app = await hostedJournal(t, {}, undefined, { invitations: async request => {
+    if (!down) return clerk.invitations(request);
+    checking.resolve();
+    await gate.promise;
+    return { status: 503, data: { errors: [{ code: 'down', message: 'private-ticket' }] } };
+  } });
+  await clerk.signup(app, 'Waiting');
+  down = true;
+  const opening = visit(app, 'Waiting');
+  await checking.promise;
+  assert.equal((await visit(app, 'A')).status, 200);
+  assert.equal((await visit(app, 'B')).status, 200);
+  const db = app.pools.admin;
+  assert.equal((await db.query(`select from pg_stat_activity where datname=current_database()
+    and usename='journal_web' and state='idle in transaction'`)).rowCount, 0);
+  gate.resolve();
+  const failed = await opening;
+  assert.equal(failed.status, 503);
+  assert.equal(await failed.text(), '');
+  assert.equal((await db.query('select from control.learners')).rowCount, 2);
+  down = false;
+  assert.equal((await visit(app, 'Waiting')).status, 200);
+});
+
+test('an operator who signs out during the Clerk check cannot complete the access change', async t => {
+  const clerk = clerkFixture();
+  const gate = Promise.withResolvers(), checking = Promise.withResolvers();
+  let paused = false;
+  const app = await hostedJournal(t, {}, undefined, { invitations: async request => {
+    if (paused) {
+      checking.resolve();
+      await gate.promise;
+    }
+    return clerk.invitations(request);
+  } });
+  await clerk.signup(app, 'B');
+  const { people: [learner] } = await app.json(directory);
+  paused = true;
+  const pending = app.request(directory, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'disable', person: learner.id }) });
+  await checking.promise;
+  assert.equal((await app.signOut()).status, 204);
+  gate.resolve();
+  assert.equal((await pending).status, 403);
+  assert.equal((await visit(app, 'B')).status, 200);
 });

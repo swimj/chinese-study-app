@@ -167,6 +167,10 @@ test('an invitation opens signup in the Journal and access still requires an ena
   await expect(page.locator('.journal')).toHaveCount(0);
 
   await page.unroute('**/api/view');
+  await page.route('**/api/view', route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.locator('#reload').click();
+  await expect(page.locator('#gate')).toContainText('Couldn’t check your invitation');
+  await expect(page.locator('#exit')).toBeVisible();
   await page.locator('#reload').click();
   await expect(page.locator('#new-quick-chat')).toBeEnabled();
   await page.goto(invite);
@@ -380,6 +384,11 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
     { id: 'inv_3', email: 'sam@example.test', status: 'cancelled', sent: Date.UTC(2026, 7, 10, 9) },
     { id: 'inv_4', email: 'kai@example.test', status: 'expired', sent: Date.UTC(2026, 5, 14, 6) },
   ];
+  const people = [
+    { id: 'person_1', email: 'lin@example.test', status: 'joined' },
+    { id: 'person_2', email: 'tay@example.test', status: 'off' },
+    { id: 'person_3', email: 'ava@example.test', status: 'ready' },
+  ];
   const changes = [];
   let unavailable, reads = 0;
   await page.route('**/api/operator/invitations', async route => {
@@ -389,7 +398,7 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
     expect(headers['x-journal-view']).toBe('view-Ada');
     if (request.method() === 'GET') {
       reads++;
-      return route.fulfill({ json: { invitations: rows, unavailable } });
+      return route.fulfill({ json: { invitations: rows, people, unavailable } });
     }
     const data = request.postDataJSON();
     changes.push(data);
@@ -397,6 +406,10 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
     if (data.action === 'send') rows.unshift({ ...data, id: 'inv_5', status: 'pending', sent: Date.now() });
     if (data.action === 'cancel') rows.find(row => row.id === data.id).status = 'cancelled';
     if (data.action === 'resend') return route.fulfill({ status: 502, json: { error: 'The old link was cancelled. No replacement was sent.', refresh: true } });
+    if (data.action === 'open') {
+      people.find(row => row.id === data.person).status = 'joined';
+      return route.fulfill({ json: { changed: true } });
+    }
     return route.fulfill({ json: { sent: true, cancelled: true } });
   });
   await page.getByText('Developer tools', { exact: true }).press('Enter');
@@ -407,6 +420,12 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
   const input = page.getByLabel('Email address');
   await expect(page.getByText('Pending', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('invitations.png'), fullPage: true, scale: 'css' });
+  if (!info.project.name.endsWith('-phone')) {
+    await page.setViewportSize({ width: 620, height: 800 });
+    await page.addStyleTag({ content: 'html:root { font-size: 125%; }' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(620);
+    await page.screenshot({ path: info.outputPath('invitations-narrow.png'), fullPage: true, scale: 'css' });
+  }
   await input.fill('invalid');
   await input.press('Enter');
   await expect(page.getByText('Enter a valid email address.')).toBeVisible();
@@ -430,6 +449,7 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
   expect(changes.slice(2)).toEqual([{ action: 'cancel', id: 'inv_5' }, { action: 'resend', id: 'inv_1', status: 'pending' }]);
   rows[1].status = 'accepted';
   rows[1].email = 'a-very-long-made-up-address-for-testing-wrapping@example.test';
+  people[0].email = rows[1].email;
   await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
   await page.setViewportSize({ width: 340, height: 700 });
   await expect(page.locator('#refresh')).toHaveAttribute('aria-disabled', 'false');
@@ -437,9 +457,15 @@ test('operator invitations use the session, preserve failures and refresh Clerk 
   await expect(page.getByText('Accepted', { exact: true })).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(340);
   await page.screenshot({ path: info.outputPath('invitations-large-text.png'), fullPage: true, scale: 'css' });
+  await page.getByRole('button', { name: 'Create journal for ava@example.test' }).press('Enter');
+  await expect(page.getByText('Journal created for ava@example.test.')).toBeFocused();
+  expect(changes.at(-1)).toEqual({ action: 'open', person: 'person_3' });
+  await expect(page.getByRole('button', { name: 'Turn access off for ava@example.test' })).toBeVisible();
+  people.length = 0;
   rows.length = 0;
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByText('No invitations yet.')).toBeVisible();
+  await expect(page.getByText('No learners have signed up yet.')).toBeVisible();
   await nav.getByText('Dictionary').press('Enter');
   await expect(page.getByRole('searchbox')).toBeVisible();
   unavailable = 'Invitations aren’t set up.';

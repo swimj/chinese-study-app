@@ -10,19 +10,27 @@ const pending = { id: 'inv_A', email_address: email, created_at: 4, status: 'pen
 const resend = { action: 'resend', id: pending.id, status: 'pending' };
 const cancel = { action: 'cancel', id: pending.id };
 
+function service(instance: string, key: string) {
+  const { handle } = invitationService(origin, instance, key);
+  return (input?: unknown) => handle(input, {
+    list: async () => new Map(), open: async () => assert.fail(), setAccess: async () => assert.fail(),
+  });
+}
+
 function fixture(t: TestContext) {
   const rows = [{ ...pending }];
   const posts: string[] = [];
   let failure: [number, string] | undefined;
   let lost: 'revoke' | 'create' | undefined;
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-    const { origin, pathname, searchParams } = new URL(url);
-    assert.equal(origin, 'https://api.clerk.com');
+    const { origin: provider, pathname, searchParams } = new URL(url);
+    assert.equal(provider, 'https://api.clerk.com');
     assert.equal(init.redirect, 'error');
     assert.ok(init.signal);
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer ' + secret);
     assert.ok(!decodeURIComponent(url).includes(email));
     if (init.method === 'GET') {
+      if (pathname === '/v1/users') return Response.json([]);
       const status = searchParams.get('status');
       const matches = rows.filter(row => status ? row.status === status : row.status !== 'revoked');
       const offset = Number(searchParams.get('offset'));
@@ -35,14 +43,17 @@ function fixture(t: TestContext) {
       return Response.json(rows[0]);
     }
     assert.equal(pathname, '/v1/invitations');
-    assert.deepEqual(JSON.parse(String(init.body)), { email_address: email, notify: true, redirect_url: 'https://study.example.test' });
+    const { public_metadata, ...input } = JSON.parse(String(init.body));
+    assert.equal(public_metadata.journalInvitation.origin, origin);
+    assert.match(public_metadata.journalInvitation.id, /^[a-f0-9-]{36}$/);
+    assert.deepEqual(input, { email_address: email, notify: true, redirect_url: 'https://study.example.test' });
     if (failure) return Response.json({ errors: [{ code: failure[1], message: secret + email }] }, { status: failure[0] });
     const created = { ...pending, id: 'inv_new', created_at: 5 };
     rows.unshift(created);
     if (lost === 'create') throw new Error(secret + email);
     return Response.json(created);
   });
-  return { handle: invitationService(origin, 'development', secret), rows, posts,
+  return { handle: service('development', secret), rows, posts,
     loseReply: (step: 'create' | 'revoke') => { lost = step; },
     reject: (status: number, code: string) => { failure = [status, code]; } };
 }
@@ -51,7 +62,7 @@ test('missing or mismatched web keys cannot make requests', async t => {
   const calls = t.mock.method(globalThis, 'fetch', () => { throw new Error(); });
   for (const [instance, key, reason] of [['development', '', /set up/], ['production', secret, /production/],
     ['development', 'sk_live_fixture', /development/]] as const) {
-    const handle = invitationService(origin, instance, key);
+    const handle = service(instance, key);
     for (const input of [undefined, send, resend, cancel]) {
       const result = JSON.stringify((await handle(input)).body);
       assert.match(result, reason);
@@ -64,13 +75,13 @@ test('missing or mismatched web keys cannot make requests', async t => {
 test('paged Clerk history uses only display fields, including dashboard changes and expiry', async t => {
   const { handle, rows } = fixture(t);
   rows.push({ ...pending, id: 'inv_B', created_at: 3 }, { ...pending, id: 'inv_C', status: 'expired', created_at: 2 });
-  assert.deepEqual((await handle()).body, { invitations: [
+  assert.deepEqual((await handle()).body, { people: [], invitations: [
     { id: 'inv_A', status: 'pending', email, sent: 4 }, { id: 'inv_B', status: 'pending', email, sent: 3 },
     { id: 'inv_C', status: 'expired', email, sent: 2 },
   ] });
   rows[0].status = 'accepted';
   rows[1].status = 'revoked';
-  assert.deepEqual((await handle()).body, { invitations: [
+  assert.deepEqual((await handle()).body, { people: [], invitations: [
     { id: 'inv_A', status: 'accepted', email, sent: 4 }, { id: 'inv_B', status: 'cancelled', email, sent: 3 },
     { id: 'inv_C', status: 'expired', email, sent: 2 },
   ] });
@@ -82,7 +93,7 @@ test('send and replacement retries after lost replies cannot send a second email
   rows.length = 0;
   assert.equal((await handle({ ...send, email: 'invalid' })).status, 400);
   assert.equal((await handle(send)).status, 200);
-  const restarted = invitationService(origin, 'development', secret);
+  const restarted = service('development', secret);
   assert.equal((await restarted({ ...send, email: email.toUpperCase() })).status, 409);
   rows[0] = { ...pending };
   assert.equal((await restarted(resend)).status, 200);

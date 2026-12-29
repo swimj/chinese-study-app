@@ -32,7 +32,7 @@
 }
 .invitations form p, .invitations time { margin: 0; color: var(--quiet); font-size: .92rem; }
 .invitations #result { margin: .8rem 0 0; color: var(--solid); font-weight: 600; }
-.invitations #result.error, .invitations .cancel { color: var(--clay); }
+.invitations #result.error, .invitations .cancel, .invitations .disable { color: var(--clay); }
 .invitations header { margin-top: 2.4rem; justify-content: space-between; padding-bottom: .65rem; border-bottom: 1px solid var(--ink); }
 .invitations button { min-height: 2.75rem; color: var(--solid); font-weight: 600; }
 .invitations button[aria-disabled=true] { opacity: .6; cursor: wait; }
@@ -56,11 +56,16 @@
   font-size: .875rem;
   font-weight: 600;
 }
-.invitations .pending { background: #faebcf; color: #814612; }
-.invitations .accepted { background: var(--tint); color: var(--solid); }
+.invitations .pending, .invitations .ready { background: #faebcf; color: #814612; }
+.invitations .accepted, .invitations .joined { background: var(--tint); color: var(--solid); }
+.invitations .off { background: #f7e6de; color: var(--clay); }
+.invitations .actions:empty { display: none; }
 .invitations .actions { justify-content: end; column-gap: 1.25rem; }
 @media (max-width: 42rem) {
   .invitations li { grid-template-columns: 1fr auto; align-items: start; gap: .25rem .55rem; }
   .invitations .actions { grid-column: 1 / -1; justify-content: start; }
-  .invitations li:has(.actions) { padding-bottom: .5rem; }
+  .invitations li:has(button) { padding-bottom: .5rem; }
+}
+@media (max-width: 28rem) {
+  .invitations li { grid-template-columns: 1fr; gap: .55rem; }
 }

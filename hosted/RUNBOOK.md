@@ -80,8 +80,8 @@ Use standard [v2 session tokens](https://clerk.com/docs/guides/sessions/session-
 with their short default lifetime. The server requires a matching Frontend
 API issuer and authorized party, session ID, subject and time claims, a
 token age of at most 90 seconds and an active session when status is present.
-Impersonation tokens are denied. Sign-in uses only the public key and
-works with invitations turned off. Get the active [public signing key](https://clerk.com/docs/guides/sessions/manual-jwt-verification)
+Impersonation tokens are denied. Existing accounts need only the public
+key for sign-in. Get the active [public signing key](https://clerk.com/docs/guides/sessions/manual-jwt-verification)
 in PEM format. In a private terminal convert it to base64 DER and verify
 the SHA-256 fingerprint against an independently trusted copy. Repeat and
 restart web on key rotation.
@@ -103,13 +103,39 @@ openssl pkey -pubin -in clerk.pem -outform DER | openssl dgst -sha256
 
 ## Create or suspend an account
 
-Before inviting beta learners, verify a successful [hosted save](RECOVERY.md)
-and tell them this is a beta and their data could be lost.
+**Save before updating.** [007_learner_access](storage/migrations/007_learner_access.sql)
+is an additive migration. Follow the [update procedure](UPDATE.md) with
+a fresh [hosted save](RECOVERY.md). Existing accounts keep their owners,
+roles and access. Restoring an older backup requires running the migrations
+again before starting this release.
+
+Before inviting beta learners, check that the [worker](#operate-the-worker)
+is running in live mode. Tell them this is a beta and their data could be
+lost. For an import, operator or synthetic account, start with the
+[terminal instructions](#terminal-setup-and-recovery) instead.
 
 On Home open **Developer tools → Invitations**, enter one address and
-choose **Send invitation**. The page lists the entire Clerk instance.
-**Refresh** checks Clerk for changes, including those made in its dashboard.
-**Accepted** means signup finished. You still need to enable their journal.
+choose **Send invitation**. The learner follows the link, signs up and
+lands on their own empty Home. Web checks the accepted invitation against
+their verified Clerk email and the Journal marker on their account.
+The browser supplies their time zone. Web uses UTC until it gets a valid
+zone. If Clerk is slow or unavailable, ask them to choose **Reload**.
+
+**Refresh** checks people and invitation history, including changes in
+Clerk's dashboard. **Accepted** records signup. Check **People** for access.
+
+| Status | What to do |
+| --- | --- |
+| Joined | Their journal is open. **Turn access off** blocks requests immediately, closes connected pages and pauses background work. Saved material stays in place. |
+| Access off | Verify the person, then **Turn access on** to resume the same journal. Ask them to reload. Another link or sign-in cannot turn access back on. |
+| Signed up | For an older invitation or interrupted setup, verify the address, then choose **Create journal** and have the learner reload. This creates an ordinary empty journal. |
+| Reserved | A terminal-created account awaits first activation. Complete setup or [import](IMPORT.md) in the terminal. |
+
+If an accepted invitation has no matching person, check the account and
+verified address privately in Clerk. Use terminal recovery for a changed
+address or conflicting invitation details. Never give a second account
+someone else's journal. Operators and synthetic accounts stay out of this
+list. If a reply is lost, refresh before trying the action again.
 
 **Cancel** invalidates a pending link. **Send again** cancels a pending
 link first, then sends a new one. If sending fails after cancellation, the
@@ -124,7 +150,14 @@ or use the terminal fallback below. The web key can manage every Clerk user.
 Use a dedicated key, rotate it in the web settings and remove it when no
 longer needed. Never give it to the worker.
 
-**Terminal fallback.**
+### Terminal setup and recovery
+
+For the operator's own account, synthetic tests and imports, use a
+Dashboard or terminal invitation from the start. These links leave journal
+creation to the operator. Do not choose **Create journal** or **Send again**
+on the page for these accounts. A replacement sent from the page opens
+an ordinary journal automatically.
+
 [Clerk Dashboard invitations](https://clerk.com/docs/guides/users/inviting)
 open Clerk's Account Portal by default. Both the page and the
 [invitation command](invite-hosted-learner.ts) set the destination on each new
@@ -147,10 +180,10 @@ is pending, revoke it in Clerk before sending a replacement. If the recipient
 already signed up, skip the email step and have them sign in at the Journal
 origin after you enable access.
 
-**After acceptance**, verify the Clerk user ID and the learner's IANA time zone.
-The Journal asks the learner to contact you until you bind and enable the
-account. They can then reload. Keep the resulting Journal UUID and its
-mapping private.
+For manual setup, verify the Clerk user ID and the learner's IANA time zone
+after acceptance. Keep the resulting Journal UUID and its mapping private.
+For recovery, look up the existing binding first. If it exists, skip
+creation and use that UUID for access changes.
 
 Use the [private operator tunnel](RAILWAY.md#owner-checklist-for-a-new-project)
 and a mode 0600 `/etc/journal/migrator.env` outside Git. Include the same
@@ -176,10 +209,10 @@ scripted demo answers and grades. Use distinct Clerk subjects for each
 test. To make the operator's test journal replace `invite` with `operator`.
 That role can open Model activity, dictionary tools and developer notes
 only for that account. With the optional key, **every operator** can
-also see invitation addresses and change invitations across the instance.
+also see invitation addresses and manage ordinary learner access across the instance.
 Find these pages under **Developer tools** at the bottom of Home.
 
-For an actual learner create a disabled account first, without the
+For manual setup create a disabled account first, without the
 synthetic flag. For existing material follow [Import](IMPORT.md) **instead**
 so the account stays empty until comparison. For a fresh learner run the
 following once. Use `operator` in place of `invite` only for the service
