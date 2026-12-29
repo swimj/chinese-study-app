@@ -359,6 +359,8 @@ test('the operator can save a developer note and open both private reports', { t
   await page.locator('#word-text').fill('我们改天再去吧。');
   await page.locator('#stash-keep').click();
   await page.locator('#stash-receipt a').click();
+  await expect(page.locator('.history-entry:focus')).toContainText('我们改天再去吧。');
+  await page.goto(fixtureURL + '/#scrapbook');
   await page.getByText('Developer tools', { exact: true }).click();
   await page.getByRole('link', { name: 'Model activity' }).click();
   await page.getByRole('link', { name: 'Reader dictionary' }).click();

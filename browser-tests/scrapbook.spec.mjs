@@ -37,7 +37,11 @@ test('piece links survive reload and a missing piece keeps the learner in the Sc
   const standalone = words.filter({ hasText: '分心' });
   await expect(standalone).toContainText('fēnxīn');
   await expect(standalone.locator('a')).toHaveCount(0);
-  await words.filter({ hasText: '屠龙之技' }).getByRole('link', { name: 'Open saved item' }).click();
+  const contextual = words.filter({ hasText: '屠龙之技' });
+  await expect(contextual).toContainText('他自嘲学了一身屠龙之技');
+  await expect(contextual.locator('a')).toHaveCount(0);
+  const saved = state.saved.find(item => item.title === '屠龙之技');
+  await page.goto(fixtureURL + '/#scrapbook/piece/saved%3A' + saved.id);
   const word = page.locator('.scrap-word').filter({ hasText: '屠龙之技' });
   await expect(word).toBeFocused();
   await expect(word).toBeInViewport();

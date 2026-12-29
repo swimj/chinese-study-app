@@ -48,7 +48,7 @@ test('five equal choices, a resumable word draft and an explicit save', async ({
   await expect(page.locator('#tutor-history .selected-exchange')).toContainText('透透气');
 });
 
-test('point at a photo and reopen the original from the Scrapbook', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
+test('point at a photo and reopen the original from History and the legacy address', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#stash-photo').press('Enter');
   await (await chooser).setFiles('test/river-postcard.jpg');
@@ -67,10 +67,10 @@ test('point at a photo and reopen the original from the Scrapbook', { tag: '@chr
   await page.addStyleTag({ content: ':root { font-size: 125% }' });
   await page.locator('#stash-receipt a').click();
   const path = '/api/attachments/' + saved.action.attachmentId;
-  const photo = page.locator('#saved-items .saved-photo');
+  const photo = page.locator('.history-photo');
+  const row = page.locator('.history-entry[aria-expanded="true"]');
   await expect(photo.locator('.photo-mark')).toBeVisible();
-  await expect(photo).toHaveAttribute('href', path);
-  await expect(photo.locator('..')).toBeFocused();
+  await expect(row).toBeFocused();
   await expect(photo).toBeInViewport();
 
   // Reopen the link with the thumbnail still in flight.
@@ -80,13 +80,17 @@ test('point at a photo and reopen the original from the Scrapbook', { tag: '@chr
     await route.continue();
   }, { times: 1 });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(photo.locator('..')).toBeFocused();
+  await expect(row).toBeFocused();
   image.resolve();
   await photo.locator('img').evaluate(img => img.decode());
-  await expect(photo.locator('..')).toBeFocused();
+  await expect(row).toBeFocused();
   await expect(photo.locator('img')).toBeInViewport();
+  await page.goto(fixtureURL + '/#scrapbook/piece/saved%3A' + saved.action.id);
+  const legacy = page.locator('#saved-items .saved-photo');
+  await expect(legacy).toHaveAttribute('href', path);
+  await expect(legacy.locator('..')).toBeFocused();
   const opened = page.waitForEvent('popup');
-  await photo.click();
+  await legacy.click();
   const original = await opened;
   await expect(original).toHaveURL(fixtureURL + path);
   await original.close();

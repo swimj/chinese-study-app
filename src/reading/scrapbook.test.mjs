@@ -107,7 +107,7 @@ test('an unreflected conversation restored while another thread is open has a bo
 function offers(state) {
   state.reading.recentIds = recentReadingIds(state.reading);
   return { ...scrapbook.practiceOffer(state.practice), reading: scrapbook.readingOffer(publicView(state)),
-    entries: scrapbook.homeEntries(state, buildScrapbook(state)) };
+    ...scrapbook.homeEntries(state, buildScrapbook(state)) };
 }
 
 test('Home offers the current session and exact paragraph and dates only recorded visits and saves', () => {
@@ -130,7 +130,7 @@ test('Home offers the current session and exact paragraph and dates only recorde
   ];
   assert.deepEqual(offers(state).entries.map(({ label, text, href, more }) => [label, text, href, more]), [
     ['Asked', 'How do I suggest another day?', '#home/exchange/question%2F2', 2],
-    ['Saved', '等', '#scrapbook/piece/saved%3Aw3', 0],
+    ['Saved', '等', '#home/save/saved%3Aw3', 0],
     ['Read', kiosk.title, '#read/source/kiosk', 0],
     ['Chatted', '今天好冷。', '#chat/line/line', 0],
   ]);
@@ -301,7 +301,7 @@ test('wall skips hidden pieces and invalid bookmarks and can open on a fresh jou
   const wall = offers(state);
   assert.equal(wall.reading, undefined);
   for (const piece of state.saved) piece.savedAt = '2026-11-25T01:00:00Z';
-  assert.deepEqual(offers(state).entries.map(e => e.href), ['#scrapbook/piece/saved%3Aw2']);
+  assert.deepEqual(offers(state).entries.map(e => e.href), ['#home/save/saved%3Aw2']);
   const fresh = offers(journal({ threads: [], chat: [], reflections: [], annotationThreads: [], saved: [],
     practice: { card: null, done: false }, reading: { ...initialReading(), documents: [] } }));
   assert.equal(fresh.practice, 'Start a session');
@@ -329,7 +329,7 @@ test('25 words occupy the latest save slot and keep their day key, across visits
   const single = rows().at(-1);
   assert.equal(single.text, '等什么人');
   assert.equal(single.words[0].href, '#read/annotation/n1');
-  assert.equal(single.words[0].note, 'A person they know');
+  assert.equal(single.words[0].messages.at(-1).text, 'A person they know');
   for (let i = 0; i < 24; i++) state.saved.push({ id: 'word-' + i, title: '词' + i, kind: 'Word',
     savedAt: at(i + 2), word: { pinyin: 'cí', meaning: 'word' } });
   const result = rows();
@@ -361,10 +361,53 @@ test('a word clustered by matching text keeps its History link and saved destina
   const state = journal({ saved: [{ id: 'tea', kind: 'Word', title: '半杯', word: { meaning: 'half a cup' },
     savedAt: '2026-01-01T00:00:00Z', source: '半杯茶' }] });
   const original = offers(state).entries;
-  assert.equal(original[0].word.href, '#scrapbook/piece/saved%3Atea');
+  assert.equal(original[0].href, '#home/save/saved%3Atea');
   for (const mark of ['archivedGroups', 'deletedGroups']) {
     state.board = { [mark]: ['read:kiosk'] };
     assert.deepEqual(offers(state).entries, original);
     assert.equal(byKey(buildScrapbook(state)).loose.scraps.find(s => s.id === 'tea').title, '半杯');
   }
+});
+
+test('reading saves use recorded anchors even without a visit, keep discussions, and ignore text matches and deletions', () => {
+  const at = '2026-03-01T10:00:00Z';
+  const state = journal({ saved: [
+    { kind: 'Word', id: 'stash', savedAt: at, title: '等', detail: 'wait', source: '等一下' },
+    { kind: 'Word', id: 'from-tutor', savedAt: at, title: '报刊亭', detail: 'newsstand',
+      reference: { kind: 'annotation', id: 'n1' } },
+  ], historyWords: { 'annotation:n1': { meaning: 'waiting for whom' } } });
+  state.reading.positions = {};
+  state.annotationThreads[1].capturedAt = at;
+  state.annotationThreads.push({ id: 'long', anchor: { surface: 'read', ownerId: 'kiosk', quote: kiosk.paragraphs[0].text },
+    messages: [{ role: 'user', at, text: 'The whole sentence' }] });
+  for (const archivedGroups of [[], ['read:kiosk']]) {
+    state.board = { archivedGroups };
+    const { entries, undated } = offers(state);
+    assert.deepEqual(undated, []);
+    const reading = entries.find(e => e.label === 'Read');
+    assert.equal(reading.time, Date.parse(at));
+    assert.deepEqual(reading.saves.map(s => s.key), ['annotation:n1', 'annotation:long', 'saved:from-tutor']);
+    assert.equal(reading.saves[0].messages[1].text, 'It stays open.');
+    assert.equal(reading.saves[1].href, '#read/annotation/long');
+    assert.equal(reading.saves[2].href, '#read/annotation/n1');
+    const day = dailyEntries(entries).find(e => e.words);
+    assert.equal(day.words.find(w => w.key === 'annotation:n1').meaning, reading.saves[0].meaning);
+    assert.equal(day.words.find(w => w.key === 'saved:stash').article, undefined);
+  }
+  state.board = { deletedPieces: [{ kind: 'annotation', pieceId: 'n1' }, { kind: 'saved', pieceId: 'stash' }] };
+  const { entries } = offers(state);
+  assert.deepEqual(entries.find(e => e.saves).saves.map(s => s.key), ['annotation:long']);
+  assert.equal(entries.find(e => e.word).word.href, undefined);
+  assert.equal(entries.length, 2);
+  state.board.deletedGroups = ['read:kiosk'];
+  assert.deepEqual(offers(state).entries.map(e => e.key), ['annotation:long', 'saved:from-tutor']);
+});
+
+test('undated pieces keep their own identities and never acquire a neighboring date', () => {
+  const state = journal({ board: { deletedPieces: [{ kind: 'saved', pieceId: 'w1' }] } });
+  state.reading.bookmarkedAt.kiosk = '2026-01-03T00:00Z';
+  const { entries, undated } = offers(state);
+  assert.deepEqual(entries.map(row => row.label), ['Read']);
+  assert.deepEqual(undated.map(row => row.key).sort(), ['annotation:n1', 'saved:w2', 'saved:w3']);
+  assert.equal(undated.find(row => row.key === 'annotation:n1').save.messages.length, 2);
 });

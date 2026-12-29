@@ -9,7 +9,7 @@ and how this round builds on the [arrival study](https://github.com/swimj/chines
 **First visit.** “What’s come up in your Chinese lately?” sits above
 **Stash anything**. Someone on the train can photograph a notice, point to
 one character and keep the whole picture. A reader can bring an article.
-History appears with the first dated entry.
+History appears with the first entry.
 
 **Bringing something in.** A learner saves 透透气 and starts typing another
 word. The tutor’s reply appears under Stash. They can keep typing or open
@@ -99,7 +99,7 @@ stuck there. Collecting whole passages for enjoyment is a separate idea.
 | Read | Show the title, place and **Continue reading**. Keep Library and importing within reach. |
 | Chats | **New chat** and conversation tabs stay along the bottom. **Open conversation** and links from History reach existing threads. |
 | Questions | Open a reply in place. Resume a draft or find a waiting clarification beside Stash. |
-| Saved items | Use the link on a contextual save to reach the piece, its group, archives and Journal activity. |
+| Saves | Open the original and see what happened to it in History. |
 
 ## History
 
@@ -107,8 +107,13 @@ Read from the newest day down. **Earlier entries** adds another 15 rows.
 Calendar days follow the device time zone, including when the learner travels.
 
 - **Read** shows each visited reading once, at its last recorded visit.
-  Preview the passage and choose **Continue reading**. Lookups and questions in
-  the reader stay with the reading. Archive removes a reading from the
+  Without a recorded visit, use its latest dated save or list the reading
+  under **Undated saves**. Keep **Continue reading** above **Saved here**.
+  Show three saves, then a disclosure for the rest. Include whole passages
+  and margin discussions. **Open passage** follows the original selection.
+  Use the recorded anchor or reference to place a save here. A matching
+  word elsewhere in the article tells us nothing about where it was saved.
+  Archive removes a reading from the
   Home offer and active Library, keeping its History row. Delete also
   hides that row. Both keep the day’s saved words and notes, working
   passage links, bookmarks and practice. Reimporting the same reading
@@ -116,8 +121,10 @@ Calendar days follow the device time zone, including when the learner travels.
 - **Saved** gathers the day’s words at the most recent word save, across
   visits. One word keeps its own title. For several, the row names up to
   three and gives the total. Open it to read the words, pronunciations,
-  meanings and learner notes without leaving Stash. A source link can
-  reopen a message, practice answer, passage or saved item.
+  meanings, examples, translations and learner notes without leaving Stash.
+  Name the reading beside its words. A source link can reopen a message,
+  practice answer, passage or original ChatGPT note. Back returns to the
+  link in the row the learner used, even for words that appear twice.
 - Stash words replace their intake requests. For popup selections and
   plain text kept without analysis, History treats up to eight letters,
   digits or middle dots containing Mandarin characters as a short expression.
@@ -130,7 +137,12 @@ Calendar days follow the device time zone, including when the learner travels.
   matches the saved selection. History uses the original wording while the
   decision is pending, when the meaning belongs only to the passage or when
   the sense is no longer available. The recorded answer stays unchanged.
-- Photos, lines and ChatGPT notes keep individual rows. Hidden conversations
+- Photos, lines and ChatGPT notes keep individual rows. Show the source
+  and full text, folding long text behind **Read in full**. Leave a review
+  open as it changes. Show the tutor’s reason, words, corrections and
+  practice material. Let the learner retry the review or an individual
+  word and open a waiting question. History has no delete action.
+  Hidden conversations
   and individually deleted pieces follow [Scrapbook visibility](../public/scrapbook.js).
 - **Asked** reopens an exchange and **Chatted** resumes a conversation, including a chat
   closed from the bar. The first learner message supplies the date and
@@ -143,13 +155,13 @@ note or chosen action when available. For a photo alone, show the time.
 A later attachment stays in its conversation.
 
 Open the row to see the whole photo with the [marked detail](stash-anything.md#a-photograph-can-come-first)
-and the usual preview and link. **View full size** opens it over Home.
+and its caption. **View full size** opens it over Home.
 **Actual size** lets the learner pan across a large picture. **Close** or
 Escape returns to the open row, keeping the learner’s place and Stash draft.
 
 Only visible rows request thumbnails. The Journal makes each one from the
 learner’s original on demand, including older photos. Opening a row requests
-the original. If a picture is unavailable, the text and link still work.
+the original. If a picture is unavailable, keep its text and any conversation link.
 
 [Exchange grouping](../src/tutor/exchanges.ts) runs separately for Tutor
 and each conversation. Stash starts a new exchange, as does choosing a
@@ -159,7 +171,13 @@ Later replies leave the original date in place.
 
 The Journal uses the message’s own timestamp or an event with the same
 ID. Undated questions stay in their conversations, linked below the record.
-Undated saves stay in Saved items. No dates come from nearby entries.
+**Undated saves** appears there only when needed. It opens a plain list
+with the same details. No dates come from nearby entries.
+
+Stash receipts and **Original tutor note** links use `#home/save/` followed
+by the URL-encoded piece key. Resolve the key against visible saves before
+paging, including the undated list. Open and focus the row, or the exact
+word in a group. Unknown and deleted saves lead to plain Home.
 
 ## Still open
 

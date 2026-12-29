@@ -54,8 +54,8 @@ test('History sits beside Stash and follows the compact offers as Home narrows',
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await home.locator('.history-entry[data-history-key^="#read/"]').first().click();
-  await expect(home.locator('.history-preview p')).not.toBeEmpty();
-  await home.locator('.history-preview a').click();
+  await expect(home.locator('.history-preview [data-reading-preview]')).not.toBeEmpty();
+  await home.locator('.history-preview').getByRole('link', { name: 'Continue reading' }).click();
   await expect(page.locator('.reader-scroll')).toBeVisible();
 });
 
@@ -154,7 +154,7 @@ test('Stash holds its place through keyboard choices, guided replies and a recei
   await expect(page.locator('#stash-phrase')).toBeFocused();
   await expectHomeFits(page, frame);
   await receipt.click();
-  await expect(page.locator('.scrap:focus')).toContainText('我昨天有去超市');
+  await expect(page.locator('.history-entry:focus, .history-words li:focus')).toContainText('我昨天有去超市');
 });
 
 test('a tall photo and actions stay in the page flow with enlarged text', async ({ page, fixtureURL }, info) => {
@@ -206,10 +206,9 @@ test.describe('first visit', () => {
     await expect(page.locator('#home-welcome')).toBeHidden();
     await input.fill('明天怎么样？');
     await saved.press('Enter');
-    await page.locator('.history-preview a').press('Enter');
-    await expect(page.locator('.scrap:focus')).toContainText('我们改天再去吧。');
-    await page.goBack();
     await expect(saved).toBeFocused();
+    await expect(saved).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.history-preview a')).toHaveCount(0);
     await expect(input).toHaveValue('明天怎么样？');
   });
 });
@@ -222,7 +221,8 @@ test('expanded History keeps focus and place across updates and navigation', asy
   state.reading.documents.find(doc => doc.id === 'riverside-kiosk').title = title;
   for (let i = 0; i < 24; i++) {
     state.saved.push({ kind: 'Note', id: 'saved-' + i, title: 'A line from a friend ' + i,
-      detail: '我们改天再去吧。', savedAt: old.toISOString() });
+      detail: '我们改天再去吧。', savedAt: old.toISOString(),
+      reference: { kind: 'reading', id: 'riverside-kiosk/opening' } });
   }
   state.undatedQuestions = { tutor: true, chat: true };
   const update = Promise.withResolvers();
@@ -254,12 +254,16 @@ test('expanded History keeps focus and place across updates and navigation', asy
   update.resolve();
   await expect(page.locator('#history-entries')).toContainText('Background update');
   await expect(entry).toBeFocused();
-  const top = await page.evaluate(() => scrollY);
   await entry.press('Enter');
-  await page.locator('.history-preview a').press('Enter');
-  await expect(page.locator('.scrap:focus')).toBeVisible();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await expect(entry).toBeFocused();
+  await expect(page.locator('.history-preview')).toContainText('我们改天再去吧。');
+  const source = page.locator('.history-preview a');
+  await source.focus();
+  const top = await page.evaluate(() => scrollY);
+  await source.press('Enter');
+  await expect(page.locator('.reader-scroll')).toBeVisible();
+  await page.goBack();
+  await expect(entry).toHaveAttribute('aria-expanded', 'true');
+  await expect(source).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
 });
 

@@ -27,14 +27,13 @@ test('open a Home reply, follow up in Tutor and find the note through History be
   await expect(page.locator('#tutor-history')).toContainText(confirmation);
   await page.locator('#tutor-back').click();
   await page.locator('.history-entry').filter({ hasText: 'Saved' }).filter({ hasText: note.title }).click();
-  await page.getByRole('link', { name: 'Open saved item' }).click();
-  await expect(page).toHaveURL(/#scrapbook\/piece\//);
-  const list = page.locator('#saved-items');
+  const list = page.locator('.history-preview');
   await expect(list).toBeVisible();
-  await expect(list.getByText(note.title, { exact: true })).toBeVisible();
   await expect(list.getByText(note.detail, { exact: true })).toBeVisible();
+  const saved = (await app.state()).saved.find(item => item.title === note.title);
+  await page.goto(new URL('/#home/save/saved%3A' + saved.id, page.url()).href);
   await page.reload();
-  await expect(list.getByText(note.title, { exact: true })).toBeVisible();
+  await expect(page.locator('.history-entry:focus')).toContainText(note.title);
   await expect(list.getByText(note.detail, { exact: true })).toBeVisible();
 });
 

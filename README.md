@@ -46,15 +46,17 @@ For hosted study, [connect the Mini to the hosted Journal](hosted/RUNBOOK.md#con
 
 Select the Mandarin Journal plugin once in a ChatGPT tutoring chat. If a point matters, ask “please record this in my Mandarin journal.” ChatGPT can also save a moment when your own words show a specific difficulty. Each captured moment becomes a saved note labelled **External tutor · ChatGPT**, with your wording, what was difficult, and any explanation ChatGPT already gave.
 
-Open the note to see where the journal tutor sent each learning point and why. A word or expression goes through word intake and admission. A slip such as 昨天再下雨了 can lead to a correction lesson on 又 and a later typed recall. A broader difficulty can stay in the note as evidence for the tutor. One note can take several routes, and a personal memory can stay in Saved items on its own. In Practice, **Original tutor note** opens the saved note over the card or earlier answer. Press **Escape** or choose **Close** to resume. The link in Tutor opens the note in Saved items.
+Open the note in Home’s History to see where the journal tutor sent each learning point and why. A word or expression goes through word intake and admission. A slip such as 昨天再下雨了 can lead to a correction lesson on 又 and a later typed recall. A broader difficulty can stay in the note as evidence for the tutor. One note can take several routes, and a personal memory can stay in History on its own. In Practice, **Original tutor note** opens the saved note over the card or earlier answer. Press **Escape** or choose **Close** to resume. The same link in Tutor or beside a saved word opens the original in History.
 
-The capture receipt confirms that the note is saved. Review runs in the background and resumes when the journal reopens. If it fails, choose **Retry note review** on the note. Repeated calls for the same moment within ten minutes keep one note. The [tutor MCP setup](RUNBOOK.md#bring-a-learning-moment-from-chatgpt) includes examples to try on the fixture.
+The capture receipt confirms that the note is saved. Review runs in the background and resumes when the journal reopens. If it fails, choose **Retry note review** on the note. For an individual word, use **Retry word intake** or **Reply to tutor** if a question is waiting. Repeated calls for the same moment within ten minutes keep one note. The [tutor MCP setup](RUNBOOK.md#bring-a-learning-moment-from-chatgpt) includes examples to try on the fixture.
 
 ## Home
 
 Start with **Stash anything**. Below it, **Practice** lets you start or resume Daily mix and **Read** offers a reading or a way to import one.
 
-[**History**](design/home.md#history) appears beside Stash with your first dated entry. On a phone it follows Read. Open a row to see a short preview. A word may have everything you need right there. You can also resume a reading, open a saved item or return to a conversation. Choose **Earlier entries** for more.
+[**History**](design/home.md#history) appears beside Stash. On a phone it follows Read. Open a reading to see what you saved there. **Continue reading** resumes at your bookmark. **Open passage** takes you to the selection and Back returns to the same place in History. Short expressions also appear with the day’s words, alongside their sources, examples and translations.
+
+Open a line, photo or ChatGPT note to see the original. Choose **Read in full** for long text. **Earlier entries** shows another 15 rows. If any saves have no date, **Undated saves** opens a separate list below the same History heading.
 
 **Stash anything** offers five choices. Back or Escape returns a step. Switch to **Actually anything** to keep writing freely. Text stays available when you return, and **Use draft** restores a displaced draft.
 
@@ -64,7 +66,7 @@ Start with **Stash anything**. Below it, **Practice** lets you start or resume D
 - **Photo or screenshot** opens the picker. You can also paste or drop an image, replace it or remove it. Add a note if you like. Tap or drag to point at a detail. With the image focused, use arrows to move, Shift and arrows to resize, and Delete to clear.
 - **Actually anything** accepts text, a link or a screenshot. Enter on Chinese text offers a place for context. Enter again sends it. A standalone web link opens reading import.
 
-For a line or photo, **Just keep it** saves the original to Saved items and gives you a link. **Tutor options** sends the line or picture to the guide for suggestions. Pick a question or choose **Something else…** to write your own. Try 你可真行 and 我昨天有去超市 on the offline fixture.
+For a line or photo, **Just keep it** saves the original and gives you a link to its row in History. **Tutor options** sends the line or picture to the guide for suggestions. Pick a question or choose **Something else…** to write your own. Try 你可真行 and 我昨天有去超市 on the offline fixture.
 
 The **Read** row on Home shows a percentage and a slim progress bar for the most recently visited unfinished reading. Choose **Continue reading** to resume at the bookmarked paragraph. With no unfinished bookmark, the row offers the most recent visible import. If neither is available, **Bring a reading** opens reading import. A bare `#read` link makes the same choice. Each tab keeps its reading’s ID in the URL. The tutor can see the titles and opening excerpts of the three readings you visited most recently. Practice can draw on these excerpts as well as the passages you bookmarked.
 
@@ -98,7 +100,7 @@ When you open a reading from Home or Library, reloading takes you to your latest
 
 You can answer a practice card as soon as you return from Read. The journal saves your place in the background and retries after a connection failure, even if you reload the same tab with session storage enabled. When you choose **Set bookmark**, look for **Bookmark set** or use **Retry** if the connection fails.
 
-Follow **Open saved item** from History or visit `#scrapbook` to browse your pieces from top to bottom. Each conversation and reading has its own group. A check by a reading means you’ve reached its end. Whole readings saved in older journals still appear among your pieces. Words without a source collect under **Loose ends**. To ask about a piece, choose **Ask**, select **Point to something** and select the piece. Press **Escape** to cancel.
+Visit the older Saved items page at `#scrapbook` to browse your pieces from top to bottom. Each conversation and reading has its own group. A check by a reading means you’ve reached its end. Whole readings saved in older journals still appear among your pieces. Words without a source collect under **Loose ends**. To ask about a piece, choose **Ask**, select **Point to something** and select the piece. Press **Escape** to cancel.
 
 Use the **•••** button to archive or delete a group. For readings this also changes the Library. Their saved pieces remain under Loose ends. Open **Archived items** below the groups to restore one. Each piece also has a delete action, including pieces under Loose ends. Deleting a margin note also removes it from the source margin. Learning history and practice targets are preserved.
 
@@ -147,7 +149,7 @@ A link from Tutor opens the specific answer and its feedback. You can ask about 
 
 In a lesson, look for the bold highlight in the Chinese sentence. You can look up the highlighted words right away. Hover over a word to see its pinyin. If the saved reading couldn’t be matched word by word, hovering shows the whole reading. To see the whole reading on a phone, tap **Pinyin** beside the sentence. With a keyboard, tab to **Pinyin** and press **Space** or **Enter**. Activate it again or press **Escape** to hide the reading.
 
-On a practice card or an earlier answer, tap a Han character to look up a word. You can also select a phrase and choose **Save**, **Save with note** or **Ask** without looking it up first. **Ask** opens Tutor with the selection and its sentence. Your draft stays on the card. Saving keeps the sentence and any note in Saved items, with a link to the answer once there is one. The item stays there even if you skip the card. A save shows interest for future practice without requesting an exercise or changing your score.
+On a practice card or an earlier answer, tap a Han character to look up a word. You can also select a phrase and choose **Save**, **Save with note** or **Ask** without looking it up first. **Ask** opens Tutor with the selection and its sentence. Your draft stays on the card. Saving keeps the sentence and any note in History, with a link to the answer once there is one. The item stays there even if you skip the card. A save shows interest for future practice without requesting an exercise or changing your score.
 
 On a refresh, you can look up the words around the highlight while deciding. **Ask** leaves a blank for the highlighted expression until you choose a reveal. You can then look up that expression too. On other cards, cues and teaching text are eligible before you answer when they contain none of the expected or accepted answers. On a choice card that asks for the English meaning, the Chinese cue opens for lookup after you answer or reveal. You can then look up the displayed answer and feedback too. A lookup records an encounter and leaves your practice attempt untouched.
 
