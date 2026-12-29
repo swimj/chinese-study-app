@@ -229,6 +229,10 @@ test('expanded History keeps focus and place across updates and navigation', asy
   const waiting = state.saved.at(-1);
   waiting.triage = { status: 'pending' };
   let first = true;
+  // A reader visit saves a position. Keep the synthetic long title in that
+  // response too, so the rows above the return link stay the same height.
+  await page.route('**/api/action', route => route.request().postDataJSON().type === 'readingPosition'
+    ? route.fulfill({ json: state }) : route.continue());
   await page.route('**/api/state', async route => {
     if (!first) await update.promise;
     first = false;
@@ -259,12 +263,14 @@ test('expanded History keeps focus and place across updates and navigation', asy
   const source = page.locator('.history-preview a');
   await source.focus();
   const top = await page.evaluate(() => scrollY);
+  const offset = (await source.boundingBox()).y;
   await source.press('Enter');
   await expect(page.locator('.reader-scroll')).toBeVisible();
   await page.goBack();
   await expect(entry).toHaveAttribute('aria-expanded', 'true');
   await expect(source).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(top, 0);
+  expect((await source.boundingBox()).y).toBeCloseTo(offset, 0);
 });
 
 test('daily words keep the exact link, place and draft through a new save and a passage visit',
