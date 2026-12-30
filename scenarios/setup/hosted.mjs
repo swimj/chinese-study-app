@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { once } from 'node:events';
 import { resolve } from 'node:path';
 import { SignJWT } from 'jose';
 import { provision, setEnabled } from '../../hosted/storage/admin.ts';
 import { database } from '../../hosted/test/database.ts';
-import { availablePort, prepared } from './journal.mjs';
+import { prepared } from './journal.mjs';
+import { launchServer, signal } from './server.mjs';
 import { providers } from './models.mjs';
 
 const issuer = 'https://clerk.fixture.invalid';
@@ -46,23 +46,14 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
       assert.equal(signal, 'SIGKILL', 'Unexpected server exit ' + code);
     }
   }
-  async function signal(child, type) {
-    const controller = new AbortController();
-    try {
-      const received = new Promise(resolve => {
-        function onMessage(message) { if (message.type === type) resolve(); }
-        child.on('message', onMessage);
-        controller.signal.onabort = () => child.off('message', onMessage);
-      });
-      await Promise.race([received, child.closed.then(() => assert.fail('Server exited before ' + type)),
-        new Promise((_, reject) => {
-          const timer = setTimeout(() => reject(new Error('No ' + type + ' signal')), 15000);
-          controller.signal.addEventListener('abort', () => clearTimeout(timer));
-        })]);
-    } finally { controller.abort(); }
-  }
   async function launch(name) {
-    const port = await availablePort();
+    const child = await launchServer(port => startServer(name, port), {
+      needsPort: name === 'web', choosePort: options.choosePort,
+    });
+    servers.add(child);
+    return child;
+  }
+  function startServer(name, port) {
     const service = name === 'web';
     if (service) origin = 'http://127.0.0.1:' + port;
     const cwd = resolve(process.env.JOURNAL_PACKAGE ?? '.');
@@ -70,20 +61,18 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
       cwd, execPath: process.env.JOURNAL_PACKAGE ? resolve(cwd, 'node') : process.execPath,
       execArgv: ['--no-experimental-sqlite', '--import', new URL('./preload.mjs', import.meta.url).href],
       env: {
-        PATH: process.env.PATH, TZ: 'UTC', PORT: String(port), SCENARIO_TIME: String(now),
+        PATH: process.env.PATH, TZ: 'UTC', SCENARIO_TIME: String(now),
         JOURNAL_SOCKET: process.env.JOURNAL_TEST_SOCKET, JOURNAL_DATABASE: pools.name,
         JOURNAL_DB_PASSWORD: 'unused', JOURNAL_LANGUAGE_RELEASE: options.release ?? 'seed',
         ...(service ? {
           ...(options.invitations && { CLERK_SECRET_KEY: 'sk_test_fixture' }),
-          CLERK_INSTANCE: 'development', CLERK_ISSUER: issuer, JOURNAL_ORIGIN: origin,
+          PORT: String(port), CLERK_INSTANCE: 'development', CLERK_ISSUER: issuer, JOURNAL_ORIGIN: origin,
           CLERK_PUBLIC_DER: der.toString('base64'), CLERK_KEY_SHA256: createHash('sha256').update(der).digest('hex'),
           CLERK_PUBLISHABLE_KEY: 'pk_test_' + Buffer.from(new URL(issuer).host + '$').toString('base64url'),
         } : { JOURNAL_MODELS: options.models ?? 'live', OPENAI_API_KEY: 'offline-openai', OPENROUTER_API_KEY: 'offline-router' }),
       },
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     });
-    child.closed = once(child, 'close');
-    servers.add(child);
     child.on('message', async message => {
       if (message.type === 'violation') failures.push(new Error(message.error));
       if (message.type !== 'request') return;
@@ -94,7 +83,6 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
       catch (error) { failures.push(error); reply = { status: 400, data: { error: { message: 'Unexpected request' } } }; }
       if (child.connected && !child.killed) child.send({ type: 'response', id: message.id, reply });
     });
-    await signal(child, 'listening');
     return child;
   }
 

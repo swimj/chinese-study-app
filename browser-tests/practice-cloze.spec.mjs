@@ -43,7 +43,8 @@ fixtureTest('translation is optional, preserves the draft and follows the attemp
   await expect(practice.getByText(translation)).toBeHidden();
   await toggle.press('t');
   await expect(practice.getByText(translation)).toBeVisible();
-  await toggle.press('Space');
+  // Submit with the translation closed. The attempt must still record that it was opened.
+  await toggle.press('t');
   await expect(practice.getByText(translation)).toBeHidden();
   expect(writes).toEqual([]);
   await answer.fill('让人觉得');

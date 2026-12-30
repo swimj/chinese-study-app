@@ -266,7 +266,9 @@ test('expanded History keeps focus and place across updates and navigation', asy
   expect((await source.boundingBox()).y).toBeCloseTo(offset, 0);
 });
 
-test('daily words keep the exact link, place and draft through a new save and a passage visit',
+const middayTest = test.extend({ fixtureDeck: 'midday', timezoneId: 'UTC' });
+for (const order of ['above', 'below']) {
+  middayTest(`daily words keep the exact link, place and draft through a new save and a passage visit (words ${order} chats)`,
   { tag: '@chrome-phone' }, async ({ page, fixtureSnapshot, fixtureURL, isMobile }, info) => {
     const response = await page.request.post(fixtureURL + '/api/action', { data: {
       type: 'captureReading', id: crypto.randomUUID(), note: 'When the audience leaves',
@@ -276,8 +278,9 @@ test('daily words keep the exact link, place and draft through a new save and a 
     await expect(response).toBeOK();
     const state = await fixtureSnapshot();
     const passage = state.annotationThreads.at(-1);
-    // Keep the synthetic spread within one local day even at midnight.
-    const when = new Date(passage.capturedAt).setHours(12, 0, 0, 0);
+    const noon = new Date(passage.capturedAt);
+    await page.clock.setFixedTime(noon);
+    const when = noon.getTime() + (order === 'above' ? 1 : -1) * 3_600_000;
     const words = [
       ['改天', 'gǎitiān', 'another day'], ['顺便', 'shùnbiàn', 'while you’re at it'],
       ['凑巧', 'còuqiǎo', 'by coincidence'], ['来得及', 'láidejí', 'have time to spare'],
@@ -309,6 +312,8 @@ test('daily words keep the exact link, place and draft through a new save and a 
     await page.goto(fixtureURL);
     const row = page.getByRole('button', { name: /Saved.*改天.*25 words/ });
     await expect(row).toBeVisible();
+    const first = page.locator('.history-entry').filter({ hasText: /Chatted|25 words/ }).first();
+    await expect(first).toContainText(order === 'above' ? '25 words' : 'Chatted');
     await expect(row).toHaveAttribute('aria-expanded', 'false');
     if (!isMobile) await page.screenshot({ path: info.outputPath('words-closed.png') });
     if (isMobile) await row.tap();
@@ -362,3 +367,4 @@ test('daily words keep the exact link, place and draft through a new save and a 
     await passageLink.press('Escape');
     await expect(page.getByRole('button', { name: /Saved.*26 words/ })).toBeFocused();
   });
+}

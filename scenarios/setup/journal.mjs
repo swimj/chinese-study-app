@@ -1,32 +1,20 @@
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
-import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { providers } from './models.mjs';
+import { launchServer, signal } from './server.mjs';
 
-export async function eventually(description, read) {
-  const deadline = Date.now() + 12_000;
+export async function eventually(description, read, timeout = 12_000) {
+  const deadline = Date.now() + timeout;
   do {
     const result = await read();
     if (result) return result;
     await delay(25);
   } while (Date.now() < deadline);
   assert.fail('Timed out waiting for ' + description);
-}
-
-// src/server/server.ts requires a nonzero port. Wait for its own listening message,
-// never a successful request to whatever process might own this port.
-export async function availablePort() {
-  const socket = createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  await new Promise(resolve => socket.close(resolve));
-  return port;
 }
 
 export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', options = {}) {
@@ -36,12 +24,12 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
   const models = providers(scripts);
   const failures = [];
   let now = Date.parse(start);
-  let child, closed, origin, browser;
+  let child, origin, browser;
 
   async function stop() {
     if (!child) return;
     child.kill('SIGKILL');
-    const [code, signal] = await closed;
+    const [code, signal] = await child.closed;
     child = undefined;
     assert.equal(signal, 'SIGKILL', 'Unexpected server exit ' + code);
   }
@@ -56,7 +44,9 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
   });
 
   async function launch() {
-    const port = await availablePort();
+    child = await launchServer(startServer, { choosePort: options.choosePort });
+  }
+  function startServer(port) {
     origin = 'http://127.0.0.1:' + port;
     const server = fork(new URL('../../src/server/server.ts', import.meta.url), [], {
       execArgv: ['--import', new URL('./preload.mjs', import.meta.url).href],
@@ -70,8 +60,6 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
       },
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     });
-    child = server;
-    closed = once(server, 'close');
     server.on('message', async message => {
       if (message.type === 'violation') failures.push(new Error(message.error));
       if (message.type !== 'request') return;
@@ -84,24 +72,7 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
       }
       if (server.connected && !server.killed) server.send({ type: 'response', id: message.id, reply });
     });
-    await signal('listening');
-  }
-
-  async function signal(type) {
-    const controller = new AbortController();
-    const received = new Promise(resolve => {
-      function onMessage(message) {
-        if (message.type === type) resolve();
-      }
-      child.on('message', onMessage);
-      controller.signal.onabort = () => child.off('message', onMessage);
-    });
-    try {
-      await Promise.race([received, closed.then(() => assert.fail('Server exited before ' + type)),
-        delay(15_000, null, { signal: controller.signal }).then(() => assert.fail('No ' + type + ' signal'))]);
-    } finally {
-      controller.abort();
-    }
+    return server;
   }
 
   async function request(path, init = {}) {
@@ -132,7 +103,7 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
     async at(instant) {
       now = Date.parse(instant);
       assert.ok(Number.isFinite(now));
-      const ready = signal('clock');
+      const ready = signal(child, 'clock');
       child.send({ type: 'time', time: now });
       await ready;
     },
