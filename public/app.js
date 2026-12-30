@@ -1295,9 +1295,9 @@ function displayedAttempt(id) {
 // can carry a flag or topic preference missing from a newer page snapshot.
 function updateOpenAttempt(revision, attempts) {
   const target = route();
-  if (target.kind !== 'attempt') return;
+  if (target.page !== 'practice' || target.kind !== 'attempt') return;
   const attempt = attempts.find(a => a.id === target.id);
-  if (attempt && (!displayedAttempt(target.id) || revision > attemptPage.revision))
+  if (attempt && (!displayedAttempt(target.id) || revision >= attemptPage.revision))
     attemptPage = { revision, attempt };
 }
 
