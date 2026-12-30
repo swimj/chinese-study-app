@@ -1,3 +1,4 @@
+import { exerciseError } from './cue-content.ts';
 import { openWritingEnabled } from './open-writing.ts';
 // Practice keeps a small deck ready and can finish outstanding work on request.
 import { randomUUID } from 'node:crypto';
@@ -154,6 +155,7 @@ export function scheduleReserved<C extends Reservable<C>>(p: PracticeLike<C>, ea
     if (!reservation) continue;
     const closer = opener[reservation];
     if (!closer) throw new Error('Missing reserved practice card');
+    if (exerciseError(closer)) continue; // The background writer still owes this slot.
     const start = p.cards.indexOf(opener);
     if (start >= p.index) continue;
     if (ready || session.wrapRequested || session.stopped) {
@@ -189,10 +191,11 @@ export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefin
 export function needsCard<C extends CardLike>(p: PracticeLike<C>): boolean {
   const s = p.session;
   if (!s || s.ended || s.stopped) return false;
-  // During wrap-up only an outstanding lesson recall may need generation.
+  // During wrap-up only an outstanding exercise may need generation.
   if (wrappingUp(p)) {
     const prepared = p.cards.slice(p.index);
-    return openWork(p).some(work => !work.reservation && !prepared.some(c => closesWork(work, c)));
+    return openWork(p).some(work => (!work.reservation || exerciseError(work.opener[work.reservation]!)) &&
+      !prepared.some(c => closesWork(work, c)));
   }
   return p.cards.length - (p.index + 1) < AHEAD;
 }

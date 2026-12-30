@@ -87,7 +87,10 @@ A lookup on a card leaves the card open and records no practice attempt.
 One lookup can inform an intake judgment. Two independent gestures for a
 form and sense can trigger [lookup admission](src/intake/lookup-admission.ts) on their
 own. [Read checks](design/architecture/practice.md#read-checks-and-open-work)
-have separate eligibility rules.
+have separate eligibility rules. Use a sentence mainly in Mandarin that
+shows the word in use without explaining it. A brand name or occasional
+English word is fine. An explanation still counts as an encounter. Prefer
+an earlier suitable example of the same sense or show the word alone.
 
 Losing the last grant retires that exact form from practice, including queued
 work and owed follow-ups. Readmission restores eligibility with the history
@@ -259,6 +262,8 @@ exercise. Teach an unseen refinement before testing it.
 Each typed recall asks for one expression. For a comparison, use one
 Mandarin sentence with one blank where the difference matters. Explain
 both expressions after the attempt. Each accepted alternative works alone.
+Keep lists of separate answers joined with 、 out of every entry. A single
+thought can include commas or an embedded enumeration.
 
 A standalone word can use a short English equivalent. Signal a specialized
 sense or field when needed. Mark any brief example with “e.g.” or similar.
@@ -268,7 +273,9 @@ in 被认为是 and cue the object inside a short phrase like 把这件事看得
 For a pattern across clauses, test one complete part and keep the rest
 visible, as in 我们____改坐火车，是因为航班取消了。 The learner supplies 之所以.
 
-Typed recall and choice address a clear target in about one line. Idioms
+Typed recall and choice show one situation in about one line. Show the
+decisive moment once. Leave a second version with a small change for
+the explanation if the contrast helps. Idioms
 generally belong in what the speaker is doing, such as giving advice.
 The hint and sentence together must give a fair chance to answer.
 Writers can sharpen the cue or accept other answers that fit.
@@ -279,7 +286,12 @@ it. For 小雨 alone, use the name or neutral wording. 她 supports “she”.
 Opening the translation preserves the draft and leaves the answer hidden. Feedback and
 history always include the translation. Graders get the wording the
 learner saw, including the translation only if opened. Opening it carries
-no penalty and has no role in scheduling. Older cards keep their original cue.
+no penalty and has no role in scheduling.
+
+Before serving an older card, check for clear answer lists and copied
+passages, including in paired exercises. Discard a faulty cue without
+recording practice. Reviews and promised follow-ups remain due. Keep
+other older cue formats and leave the current card and past answers alone.
 
 On typed recall, a [possible typo](src/practice/recall-typo.ts) can prompt one check
 before revealing the answer. Only the submission the learner keeps counts.

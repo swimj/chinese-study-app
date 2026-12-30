@@ -1,6 +1,7 @@
 export { plainEnglish, voice, conversationVoice } from '../reply-prompts.ts';
 import { openWritingEnabled } from '../../practice/open-writing.ts';
 import type { Tool } from '@openai/agents';
+import { repeatedPassageError } from '../../practice/cue-content.ts';
 import { z } from 'zod';
 import { clozeFields, recallCueError } from './recall.ts';
 import type { TurnContext, TutorResult } from '../tutor.ts';
@@ -9,7 +10,7 @@ export const earlierEncounter = `Mention earlier practice or another encounter o
 
 export const cardExplanation = `In explanation, briefly show why the expected form or an accepted form fits this card's cue. The learner hasn't answered this card yet, so leave comparisons with possible wrong answers to feedback on the actual attempt. ${earlierEncounter}`;
 
-export const constructionBoundary = `Each recall asks for one expression, never a list of answers. Each entry in accepted must work on its own in the same slot. Use just enough context to evoke it and rule out competitors, usually one short, natural Mandarin sentence without Latin letters. Start at the decisive moment. For 形成闭环, “回访客户，才能让投诉处理____。” with “close the loop” gives the business sense without walking through the process. Usually weave an idiom into a suggestion, warning or reaction, as in “别光在这儿____，去现场看看吧！” for 纸上谈兵. Save a scenario followed by “这就是____。” for when naming the behavior is itself the point.
+export const constructionBoundary = `Each recall asks for one expression, never a list of answers. Each entry in accepted must work on its own in the same slot. Give just enough context to rule out competitors, usually one short, natural Mandarin sentence without Latin letters. Never repeat a passage with a small change. For 形成闭环, “回访客户，才能让投诉处理____。” with “close the loop” gives the business sense without walking through the process. Usually weave an idiom into a suggestion, warning or reaction, as in “别光在这儿____，去现场看看吧！” for 纸上谈兵. Save a scenario followed by “这就是____。” for when naming the behavior is itself the point.
 
 Read the completed sentence aloud and check that the target works as its own expression in the intended sense, even inside a longer answer. In “从外看，这栋楼很普通。” 从外看 means “looking from the outside”, but in “从外看不出来” 看 belongs to 看不出来, so the matching characters don’t count. Leave surrounding words like the object of a standalone verb visible. Keep small words that belong to the expression inside the blank. In “这部电影____一部经典。” the learner supplies all of 被认为是, including 是. Fill an internal slot with something short and predictable so the answer is one manageable phrase, like 把这件事看得太绝对. Across clauses, leave the rest of the pattern visible and blank one complete part. In “我们____改坐火车，是因为航班取消了。” retrieve 之所以. Leave both events in view. Never hide several clauses in one blank.`;
 
@@ -27,7 +28,7 @@ Return a practice action for the exercise. Its title is a brief learner-facing l
 ${openWritingEnabled ? `• open lets the learner communicate something in their own conversational Chinese. Choose it for material that gives them something to say in their own words. When producing a whole structure is the point and open is allowed, choose express. Invite them to use the pattern across clauses and model it in the reference answer. Other natural ways to communicate the thought can still succeed.
 ` : ''}For recall and choice, keep the situation to about one line. Make it obvious at a glance what to supply, even when the answer is a whole phrase or sentence. Give the learner the thought so they can concentrate on the Mandarin.
 How to write each form:
-• choice: give ONE natural containing context with a clearly evoked slot, then 2–4 distinct short expressions that compete to fill it. The answer is an exact member. Never give one word and ask which of two situations exemplifies it. 修理 vs 修复 can work in 技术员正在___损坏的数据。 With 区别 and 区分 many contexts genuinely allow both: if the alternatives could both fit, choose a different intention or format. Never force a dubious near-synonym distinction.
+• choice: give one natural situation without repeating it with a small change. Give 2–4 distinct short expressions for one clear slot. The answer is an exact member. Never give one word and ask which of two situations exemplifies it. 修理 vs 修复 can work in 技术员正在___损坏的数据。 With 区别 and 区分 many contexts genuinely allow both: if the alternatives could both fit, choose a different intention or format. Never force a dubious near-synonym distinction.
 • recall: the learner should understand what to supply even while searching for the word. ${recallFraming} Teach grammar explicitly when helpful. Keep choices empty. The answer is the expression exactly as it should be typed.
 ${openWritingEnabled ? `• open: choose the format that best fits a specific detail in the source. Set format to the one you chose. Put the whole task in the prompt, short enough to grasp at a glance. The learner sees just this card; name any earlier encounter you refer to.
   question — Ask a focused question in natural Mandarin. Include the detail that makes it answerable: “你昨晚说要早点睡，怎么两点还在线？” invites a concrete explanation.
@@ -143,6 +144,8 @@ export function checkExercise(action: TutorResult['action'], target?: string, re
   if (!exercise || !exercise.prompt.trim() || !exercise.answer.trim() || !exercise.explanation.trim())
     throw new Error('Tutor returned an incomplete exercise');
   if (exercise.kind === 'choice') {
+    const error = repeatedPassageError(exercise.prompt);
+    if (error) throw new Error(error);
     const choices = exercise.choices.map((choice) => choice.trim());
     if (
       choices.length < 2 ||
