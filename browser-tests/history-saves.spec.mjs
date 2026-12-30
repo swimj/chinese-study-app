@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { fixtureTest as test } from './isolated-fixture.mjs';
-import { mockHistory } from './history-fixture.mjs';
+import { mockHistory, waitForBookmark } from './history-fixture.mjs';
 
 const address = id => '/#home/save/' + encodeURIComponent('saved:' + id);
 const openRow = '.history-entry[aria-expanded="true"]';
@@ -67,10 +67,12 @@ test('a saved passage returns to the reading or the day that opened it', { tag: 
       const source = detail.getByRole('link', { name: 'Open passage · 旧报刊亭' });
       await source.evaluate(el => el.scrollIntoView({ block: 'center' }));
       const y = (await source.boundingBox()).y;
+      const bookmark = waitForBookmark(page);
       if (isMobile) await source.tap();
       else await source.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Saved passage' })).toContainText('旧报刊亭');
       await page.goBack();
+      await bookmark;
       await expect(row).toHaveAttribute('aria-expanded', 'true');
       await expect(source).toBeFocused();
       // A bookmark acknowledgement can replace the link during Back.
@@ -236,10 +238,13 @@ test('old bookmarks open History, a margin note or plain Home', { tag: '@chrome-
   await expect(contextual).toBeFocused();
   await expect(contextual).toBeInViewport();
   const passage = state.annotationThreads.find(t => t.anchor.quote === '旧报刊亭');
-  await page.goto(fixtureURL + '/#scrapbook/piece/annotation%3A' + passage.id);
+  await Promise.all([
+    waitForBookmark(page),
+    page.goto(fixtureURL + '/#scrapbook/piece/annotation%3A' + passage.id),
+  ]);
   const dialog = page.getByRole('dialog', { name: 'Margin note' });
   await expect(dialog).toContainText(passage.anchor.quote);
-  await page.reload();
+  await Promise.all([waitForBookmark(page), page.reload()]);
   await expect(dialog).toContainText(passage.anchor.quote);
   await page.goto(fixtureURL + '/#scrapbook/piece/line%3A' + chat.id);
   await expect(page.locator(openRow)).toContainText(chat.text);

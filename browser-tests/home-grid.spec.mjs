@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
-import { mockHistory } from './history-fixture.mjs';
+import { mockHistory, waitForBookmark } from './history-fixture.mjs';
 
 test('History sits beside Stash and follows the compact offers as Home narrows', async ({ page, fixtureSnapshot, fixtureURL }, info) => {
   const response = await page.request.post(fixtureURL + '/api/action', { data: {
@@ -54,8 +54,10 @@ test('History sits beside Stash and follows the compact offers as Home narrows',
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await home.locator('.history-entry[data-history-key^="#read/"]').first().click();
   await expect(home.locator('.history-preview [data-reading-preview]')).not.toBeEmpty();
+  const bookmark = waitForBookmark(page);
   await home.locator('.history-preview').getByRole('link', { name: 'Continue reading' }).click();
   await expect(page.locator('.reader-scroll')).toBeVisible();
+  await bookmark;
 });
 
 test('a word without another source can be read in History without leaving Stash', async ({ page, fixtureSnapshot, fixtureURL }) => {
