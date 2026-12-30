@@ -308,18 +308,24 @@ async function server(t: TestContext) {
   };
 }
 
-test('sm declaration specifies the dev-notes collection and each diagnostic works on the synthetic server', async t => {
+test('sm declaration specifies both operator routes and each local diagnostic works on the synthetic server', async t => {
   const file = new URL('../../ops/diagnostics.toml', import.meta.url);
   const stat = lstatSync(file);
   assert.ok(stat.isFile() && stat.size <= 65536);
   const toml = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
-  const { 'dev-notes': collection, ...entries } = parse(toml);
+  const { 'dev-notes': collection, deployment, ...entries } = parse(toml);
   z.strictObject({
     kind: z.literal('collection'),
     read: z.literal('/sm/reports'),
     confirm: z.literal('/sm/reports/confirm'),
     credential: z.literal('journal_operator'),
   }).parse(collection);
+  z.strictObject({
+    purpose: z.literal('Show which version of the hosted app is running and whether it is healthy'),
+    when: z.literal('Before suggesting an update, or when asking whether a merged change is live'),
+    url: z.literal('/sm/status'),
+    credential: z.literal('journal_operator'),
+  }).parse(deployment);
 
   const name = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
   const description = z.string().trim().min(1);

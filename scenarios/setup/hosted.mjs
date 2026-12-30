@@ -61,6 +61,7 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
       cwd, execPath: process.env.JOURNAL_PACKAGE ? resolve(cwd, 'node') : process.execPath,
       execArgv: ['--no-experimental-sqlite', '--import', new URL('./preload.mjs', import.meta.url).href],
       env: {
+        JOURNAL_IMAGE_COMMIT: service ? options.webCommit : options.workerCommit,
         PATH: process.env.PATH, TZ: 'UTC', SCENARIO_TIME: String(now),
         JOURNAL_SOCKET: process.env.JOURNAL_TEST_SOCKET, JOURNAL_DATABASE: pools.name,
         JOURNAL_DB_PASSWORD: 'unused', JOURNAL_LANGUAGE_RELEASE: options.release ?? 'seed',

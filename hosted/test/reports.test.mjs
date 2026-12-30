@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -11,7 +12,7 @@ import { setEnabled } from '../storage/admin.ts';
 import { createConnection, listConnections, revokeConnection } from '../storage/connections.ts';
 import { image } from './fixture.ts';
 
-const list = '/sm/reports', confirm = list + '/confirm', browser = '/api/dev-notes';
+const status = '/sm/status', list = '/sm/reports', confirm = list + '/confirm', browser = '/api/dev-notes';
 const start = t => hostedJournal(t, {}, undefined, { models: 'off' });
 const issue = (app, who = 'A', operation = 'sm_operator') =>
   createConnection(app.pools.migrator, app.ids[who], operation);
@@ -59,6 +60,92 @@ async function upload(app, bytes) {
 }
 const save = (app, text, attachmentId) =>
   app.json(browser, { clientId: randomUUID(), text, context: { room: 'practice' }, attachmentId }, 201);
+
+async function readStatus(request) {
+  const response = await request(status);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.match(response.headers.get('content-type'), /^application\/json/);
+  const bytes = await response.text();
+  assert.ok(Buffer.byteLength(bytes) < 65536);
+  return JSON.parse(bytes);
+}
+
+test('status identifies the responding processes independently, including during worker overlap', async t => {
+  const before = Date.now();
+  const webCommit = 'a'.repeat(40), workerCommit = 'b'.repeat(40);
+  const options = { models: 'off', webCommit, workerCommit };
+  const app = await hostedJournal(t, {}, undefined, options);
+  const { request } = client(app, (await issue(app)).token);
+  const first = await readStatus(request);
+  const [web, worker] = first.components;
+  for (const { started_at } of first.components) {
+    assert.equal(new Date(started_at).toISOString(), started_at);
+    assert.ok(Date.parse(started_at) >= before && Date.parse(started_at) <= Date.now());
+  }
+  assert.deepEqual(first, {
+    version: 1, healthy: true, schema: '007_learner_access',
+    components: [
+      { name: 'web', healthy: true, commit: webCommit, deployed_at: null, started_at: web.started_at },
+      { name: 'worker', healthy: true, commit: workerCommit, deployed_at: null, started_at: worker.started_at },
+    ],
+  });
+  assert.deepEqual(await readStatus(request), first);
+
+  // An unlabelled second worker can respond, but cannot claim web's commit.
+  delete options.workerCommit;
+  await app.secondWorker();
+  const overlap = await readStatus(request);
+  await app.stopWorker();
+  const second = await readStatus(request);
+  assert.ok(Date.parse(second.components[1].started_at) > Date.parse(worker.started_at));
+  assert.deepEqual(second, { ...first, components: [web, {
+    ...worker, commit: null, started_at: second.components[1].started_at,
+  }] });
+  assert.deepEqual(overlap, overlap.components[1].commit === null ? second : first);
+
+  await app.pools.admin.query("insert into control.migrations(version) values ('008_fixture')");
+  assert.deepEqual(await readStatus(request), {
+    ...second, healthy: false, schema: '008_fixture', components: [{ ...web, healthy: false }, second.components[1]],
+  });
+});
+
+test('a silent worker gives a bounded, empty result without holding the operator lock or waking a journal', async t => {
+  const app = await start(t);
+  const { request } = client(app, (await issue(app)).token);
+  const { admin } = app.pools;
+  const listener = await admin.connect();
+  try {
+    await listener.query('listen journal_status; listen journal_request');
+    const probe = () => once(listener, 'notification', { signal: AbortSignal.timeout(5000) });
+    const original = probe();
+    const { components: [web, worker] } = await readStatus(request);
+    const [{ payload: stale }] = await original;
+    await app.stopWorker();
+    const next = probe();
+    const startTime = performance.now();
+    const checking = readStatus(request);
+    const [{ channel, payload: key }] = await next;
+    assert.equal(channel, 'journal_status');
+    assert.notEqual(stale, key);
+    await admin.query('select from control.learners where learner_id=$1 for update nowait', [app.ids.A]);
+    for (const payload of ['invalid', JSON.stringify({ key: stale, commit: null, started_at: worker.started_at }),
+      JSON.stringify({ key, commit: 'private', started_at: worker.started_at })]) {
+      await admin.query("select pg_notify('journal_status_reply', $1)", [payload]);
+    }
+    assert.deepEqual(await checking, {
+      version: 1, healthy: false, schema: '007_learner_access',
+      components: [web, { name: 'worker', healthy: false, commit: null, deployed_at: null, started_at: null }],
+    });
+    assert.ok(performance.now() - startTime < 6000);
+    assert.equal((await admin.query('select from journal.requests')).rowCount, 0);
+    assert.equal(await (await fetch(app.origin + '/health')).text(), 'ok');
+    await admin.query('revoke execute on function journal.resolve_connection(bytea, text) from journal_web');
+    const refused = await request(status);
+    assert.equal(refused.status, 503);
+    assert.equal(await refused.text(), '');
+  } finally { listener.release(true); }
+});
 
 test('a stand-in collects the original text, context and JPEG, tolerating lost replies and an intervening save', async t => {
   const app = await start(t);
@@ -135,7 +222,7 @@ test('the grant follows only the enabled operator and its pending files, with no
 
   async function denied(secret) {
     const c = client(app, secret);
-    for (const result of [await c.request(list), await c.request(own.attachments[0].url),
+    for (const result of [await c.request(status), await c.request(list), await c.request(own.attachments[0].url),
       await c.request(confirm, { ids: [own.id] })]) {
       assert.equal(result.status, 401);
       assert.equal(await result.text(), '');
@@ -149,6 +236,10 @@ test('the grant follows only the enabled operator and its pending files, with no
     '/api/operator/activity', list + '?after=0', list + '/confirm']) assert.equal((await request(path)).status, 401);
   assert.equal((await request('/api/extension/import', {}, { origin: 'chrome-extension://' + 'a'.repeat(32) })).status, 401);
   assert.equal((await request('/api/tutor-mcp/moments', {})).status, 401);
+  assert.equal((await fetch(app.origin + status)).status, 401);
+  assert.equal((await request(status + '?extra=1')).status, 401);
+  assert.equal((await request(status, undefined, { origin: app.origin })).status, 403);
+  assert.equal((await request(status, undefined, { 'x-learner-id': app.ids.B })).status, 400);
   assert.equal((await request(list, undefined, { origin: app.origin })).status, 403);
   assert.equal((await request(list, undefined, { 'x-learner-id': app.ids.B })).status, 400);
   for (const data of [{ ids: [own.id], learnerId: app.ids.B }, { ids: [1] }, { ids: [] }, { ids: Array(21).fill(own.id) }])

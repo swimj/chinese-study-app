@@ -245,6 +245,28 @@ Use the Journal's Sign out button for a shared browser. Revoking in Clerk
 alone may leave an issued token valid until expiry. Disable the Journal
 binding to cut access immediately.
 
+## Check the running release
+
+After [updating both services](UPDATE.md#after-a-merge), ask sm to run the
+`deployment` diagnostic. It sends one `GET /sm/status` using the same
+private origin and `journal_operator` credential as
+[developer notes](#collect-developer-notes-on-the-mini). Use an sm release
+that supports relative diagnostic paths. Keep the address and token out
+of logs and chat. No collection run or new token is needed.
+
+Check that both components are healthy, both full commits match the
+intended image and `schema` is the expected latest migration. During an
+update, the first worker to reply wins. Repeat once the old worker stops.
+A missing commit means the build supplied no usable revision. A missing
+worker start time means no valid reply arrived in two seconds. Check
+worker readiness and image selection, including whether the worker predates
+this check. Process starts are UTC and deployment times remain unknown.
+
+A 401 means the credential or account failed its checks. Check the binding
+and operator access. Omit the Origin header. If web cannot verify access
+through PostgreSQL, expect an error without status data. Check web and
+database availability. Keep the usual sign-in and save checks after updating.
+
 ## Collect developer notes on the Mini
 
 Once connected, Shape Manipulator collects the operator's developer notes
@@ -282,7 +304,9 @@ node --env-file=/etc/journal/migrator.env hosted/operator.ts connection create "
 ```
 
 Keep the printed connection ID. The command writes the `journal_operator`
-credential directly to a **new**, owner-only file (0600). It never prints
+credential directly to a **new**, owner-only file (0600). This token can
+read and confirm the operator's pending notes, fetch their attachments
+and [check the running release](#check-the-running-release). The command never prints
 the secret or overwrites a file. Use a private directory outside Git.
 If the file exists, use a new path such as `"$tokens.new"` and transfer
 just that key with a private editor. Preserve other keys, keep mode 0600
@@ -325,8 +349,8 @@ node --env-file=/etc/journal/migrator.env hosted/operator.ts connection list "$D
 node --env-file=/etc/journal/migrator.env hosted/operator.ts connection revoke "$DEST" "$CONNECTION"
 ```
 
-Revocation, disabling the account or removing operator access stops
-collection. To retire it, also disable the collection in sm and remove the
+Revocation, disabling the account or removing operator access blocks both
+collection and status checks. To retire it, also disable the collection in sm and remove the
 credential there. ChatGPT and Chrome use separate connections.
 
 **Retries and cleanup.** A read leaves the queue untouched. Confirm only

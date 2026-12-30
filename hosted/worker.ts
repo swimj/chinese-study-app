@@ -7,6 +7,7 @@ import { createApplication, handle, RequestError, type JournalReply } from '../s
 import type { LanguageRelease } from '../src/reading/reader-language.ts';
 import type { Workspace } from './storage/records.ts';
 import { AccessDenied, scoped, queue, type WorkerScope } from './storage/transaction.ts';
+import { answerStatus } from './status.ts';
 import { detach, hydrate } from './storage/records.ts';
 
 type Request = {
@@ -411,12 +412,15 @@ export async function runWorker(pool: Pool, release: LanguageRelease, fatal: () 
   const listener = await pool.connect();
   listener.on('error', fatal);
   listener.on('notification', ({ channel, payload }) => {
+    if (channel === 'journal_status') return void answerStatus(pool, payload).catch(() => {
+      // A failed reply counts as a missed probe. Leave ongoing work alone.
+    });
     if (channel === 'journal_access') return void discover();
     const account = payload && accounts.get(payload);
     if (account && account.alive()) account.wake();
     else void discover();
   });
-  await listener.query('listen journal_request; listen journal_access');
+  await listener.query('listen journal_request; listen journal_access; listen journal_status');
   await discover();
   // Notifications are a latency optimization. Scans recover missed wakeups,
   // pick up newly enabled learners, and finish work even with no web server.
