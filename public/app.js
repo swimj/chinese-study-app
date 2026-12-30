@@ -297,6 +297,7 @@ const photos = createPhotoExploration({
 const capture = createCapture({
   onExplore: (photoSession, preview) => photos.open(photoSession, get('stash-photo'), preview),
   get, submit, ui, persist, retryPending,
+  holdPreview: waiting => tutorPreviews.holdInline(waiting),
   guide: body => postJson('/api/capture-guide', body),
   savedPieceHref,
   openReading(url) { importUrl = url; location.hash = 'home/import'; },

@@ -168,7 +168,9 @@ edit it and send again. A new entry can start once the first is settled.
 
 A receipt answers “Did the journal get it?” A [preview](../public/tutor-previews.js)
 shows what the tutor had to say without taking focus from the next draft.
-On desktop the preview sits below Stash. Opening it puts the exchange in
+On desktop the preview sits below Stash. If it expires during the next
+save, keep it in place until the wait ends so the rooms below stay still.
+Opening the preview puts the exchange in
 Stash’s place until **Done**. On a phone the exchange fills the screen. [Follow up](tutor-about.md) attaches
 that subject to a message.
 

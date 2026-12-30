@@ -27,7 +27,7 @@ function offersContext(text) {
   return /\p{Script=Han}/u.test(text) && !isReadingLink(text);
 }
 
-export function createCapture({ onExplore, get, submit, retryPending, canSubmit, ui, persist, refresh, openReading, uploadScreenshot, guide, savedPieceHref }) {
+export function createCapture({ onExplore, get, submit, retryPending, holdPreview, canSubmit, ui, persist, refresh, openReading, uploadScreenshot, guide, savedPieceHref }) {
   const form = get('word-form');
   const document = form.ownerDocument;
   const input = get('word-text');
@@ -357,6 +357,7 @@ export function createCapture({ onExplore, get, submit, retryPending, canSubmit,
     if (chosen) delete chosen.dataset.waiting;
     waitStatus.textContent = '';
     form.setAttribute('aria-busy', String(!!path));
+    if (chosen) holdPreview?.(!!path);
     if (path) waitTimer = setTimeout(() => {
       form.dataset.waiting = path;
       if (!chosen) return;

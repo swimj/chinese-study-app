@@ -18,6 +18,8 @@ export function createTutorPreviews({ get, ui, persist, openExchange, wordSwitch
   const questions = get('tutor-questions');
   const queue = [];
   let timer;
+  let held = false;
+  let expired = false;
   let state;
   let turns;
   let shown;
@@ -36,17 +38,30 @@ export function createTutorPreviews({ get, ui, persist, openExchange, wordSwitch
 
   function pause() {
     clearTimeout(timer);
+    expired = false;
     bubble.classList.remove('fading');
+  }
+  // Expiring a previous inline answer can move everything below Stash.
+  // Keep its original deadline and advance the queue when the save finishes.
+  function holdInline(waiting) {
+    held = waiting && announcement.parentElement.id === 'home-reply';
+    if (held) bubble.classList.remove('fading');
+    else if (expired) advance();
+  }
+  function advance() {
+    if (held) {
+      expired = true;
+      return;
+    }
+    queue.shift();
+    showNext();
   }
   function schedule() {
     pause();
     if (bubble.hidden || bubble.matches(':focus-within, :hover')) return;
     timer = setTimeout(() => {
-      bubble.classList.add('fading');
-      timer = setTimeout(() => {
-        queue.shift();
-        showNext();
-      }, 250);
+      if (!held) bubble.classList.add('fading');
+      timer = setTimeout(advance, 250);
     }, 7750);
   }
   bubble.addEventListener('focusin', pause);
@@ -127,5 +142,5 @@ export function createTutorPreviews({ get, ui, persist, openExchange, wordSwitch
     showNext();
     toggle.classList.toggle('needs-reply', unread.length > 0);
   }
-  return { track, render, opened };
+  return { track, render, opened, holdInline };
 }
