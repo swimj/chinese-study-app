@@ -225,7 +225,7 @@ test('asking for practice in the margin produces one exercise about that passage
   assert.equal(next.practice.session.exercises, 1);
   await app.restart();
   const state = await app.state();
-  assert.equal(state.attempts.length, 1);
+  assert.deepEqual((await app.storedAttempts()).map(a => a.id), [answer.id]);
   assert.equal(state.attempts[0].answer, form);
   assert.deepEqual(texts(state.annotationThreads[0].messages), [message, reply]);
   assert.equal(app.calls('tutor').length, 1);

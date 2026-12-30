@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('a card lookup opens under its session and keeps its context check and flag after advancing', { tag: '@chrome-phone' }, async ({ page, request, fixtureURL, isMobile }, info) => {
+test('a card lookup opens under its session and keeps its context check and flag after advancing', { tag: '@chrome-phone' }, async ({ page, request, fixtureURL, fixtureSnapshot, isMobile }, info) => {
   const post = async (path, data) => {
     const response = await request.post(fixtureURL + '/api/' + path, { data, headers: { Origin: fixtureURL } });
     expect(response.ok()).toBe(true);
@@ -28,7 +28,7 @@ test('a card lookup opens under its session and keeps its context check and flag
   await act({ type: 'practice', mode: 'Daily mix' });
   // Resuming keeps the same session. Use a linked answer from the earlier
   // fixture sitting for the lookup that belongs outside this session.
-  const { attempts } = await (await request.get(fixtureURL + '/api/state')).json();
+  const { attempts } = await fixtureSnapshot();
   const prior = attempts.find(a => a.card.prompt.startsWith('水壶'));
   await post('reader-lookup', { ...tap, source: { ...tap.source, cardId: prior.card.id },
     practiceVisit: { attemptId: prior.id }, text: prior.card.prompt, start: 0, end: 1 });

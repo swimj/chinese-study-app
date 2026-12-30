@@ -48,6 +48,46 @@ test('Home sends only 15 headers at 10× volume and resolves only the requested 
   assert.ok(measure(400) <= small * 1.1);
 });
 
+test('Home and a save send bounded practice answers at 10× volume', async t => {
+  async function measure(days: number) {
+    const db = historyFixture(days);
+    const journal = openJournal({ db, lookupRevision: 0n });
+    t.after(() => journal.close());
+    const latest = db.attempts.at(-1)!.id;
+    const first = db.attempts[0].id;
+    const load = journal.getHome(zone);
+    const save = await journal.actHome({ id: 'keep', type: 'capture', captureKind: 'phrase',
+      captureIntent: 'keep', text: '请勿打扰' }, zone);
+    for (const view of [load, save]) {
+      assert.deepEqual(view.attempts.map(a => a.id), [latest]);
+      assert.ok(Buffer.byteLength(JSON.stringify(view.attempts)) < 1500);
+    }
+    assert.equal(journal.getAttempt(first)?.attempt.id, first);
+    assert.equal(journal.get().attempts.length, days * 6);
+    return [load, save].map(view => Buffer.byteLength(JSON.stringify(view.attempts)));
+  }
+  const small = await measure(40);
+  const large = await measure(400);
+  large.forEach((bytes, i) => assert.ok(bytes <= small[i] * 1.1));
+});
+
+test('a refresh choice stays with its card even when a later answer exists', t => {
+  const db = historyFixture(1);
+  const choice = db.attempts[0];
+  choice.card = { id: choice.card.id, choices: [], explanation: '', source: '', kind: 'refresh', prompt: '我分心了。', answer: '分心',
+    refreshChoice: 'checked', refresher: { note: 'Lose focus.', callback: 'Try again.' } };
+  choice.answer = 'checked';
+  choice.result = { correct: null, feedback: '' };
+  db.practice.cards = [choice.card];
+  const journal = openJournal({ db, lookupRevision: 0n });
+  t.after(() => journal.close());
+  for (const view of [journal.getHome(zone), journal.getPractice()!]) {
+    assert.equal(view.practice.result, null);
+    assert.equal(view.practice.card?.refreshChoice, 'checked');
+    assert.deepEqual(view.attempts.map(a => a.id), [choice.id, db.attempts.at(-1)!.id]);
+  }
+});
+
 test('all pages preserve full row order, ties and contents across sources', t => {
   const db = historyFixture(12);
   const newest = db.journal.saved.at(-1)!.savedAt!;

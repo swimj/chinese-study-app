@@ -96,9 +96,9 @@ test.describe('developer mode', () => {
     expect((await request.get(fixtureURL + '/api/attachments/' + notes[0].attachmentId)).status()).toBe(404);
   });
 
-  test('a developer note on a linked answer identifies that attempt', async ({ page, request, fixtureURL, isMobile }) => {
+  test('a developer note on a linked answer identifies that attempt', async ({ page, request, fixtureURL, fixtureSnapshot, isMobile }) => {
     test.skip(isMobile, 'Desktop shortcut');
-    const { attempts } = await (await request.get(fixtureURL + '/api/state')).json();
+    const { attempts } = await fixtureSnapshot();
     const earlier = attempts.at(-2);
     await page.goto(fixtureURL + '/#practice/attempt/' + earlier.id);
     await expect(page.locator('#attempt-detail .prompt')).toContainText(earlier.card.prompt);

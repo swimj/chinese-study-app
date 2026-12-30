@@ -534,7 +534,7 @@ test('shortcuts wait while the next card is being prepared', async ({ page, requ
   expect(actions).toEqual([]);
 });
 
-fixtureTest('S skips unanswered cards through the compact action and leaves the miss intact', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('S skips unanswered cards through the compact action and leaves the miss intact', { tag: '@chrome-phone' }, async ({ page, fixtureURL, fixtureSnapshot, isMobile }, info) => {
   await page.goto(fixtureURL + '/#practice');
   const practice = page.locator('#active-practice');
   const skip = practice.getByRole('button', { name: 'Skip exercise', exact: true });
@@ -545,7 +545,7 @@ fixtureTest('S skips unanswered cards through the compact action and leaves the 
   await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
   await footer.screenshot({ path: info.outputPath('skip-enlarged.png') });
   expect(await footer.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  const before = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const before = await fixtureSnapshot();
   expect(before.attempts.some(a => a.result.correct === false)).toBe(true);
   const answer = practice.getByRole('textbox', { name: 'Your answer' });
   await expect(answer).toBeVisible();
@@ -561,7 +561,7 @@ fixtureTest('S skips unanswered cards through the compact action and leaves the 
   await expect(practice.locator('.prompt')).toContainText('我＿＿在这儿等人');
   await page.reload();
   await expect(practice.locator('.prompt')).toContainText('我＿＿在这儿等人');
-  const after = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const after = await fixtureSnapshot();
   expect(after.attempts).toEqual(before.attempts);
   await expect(skip).toBeVisible();
   const prompt = practice.locator('.prompt').first();

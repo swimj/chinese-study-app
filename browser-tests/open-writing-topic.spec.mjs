@@ -65,3 +65,41 @@ fixtureTest('saves a topic preference from writing feedback and keeps practice m
     releaseSave.resolve();
   }
 });
+
+fixtureTest('reload recovers a lost topic preference reply for an earlier answer', async ({ page, fixtureURL, fixtureSnapshot }) => {
+  const reply = page.getByRole('textbox', { name: 'Your reply' });
+  const practice = page.locator('#active-practice');
+  await page.goto(fixtureURL + '/#practice');
+  await reply.fill('那半杯茶让我觉得刚有人回来过。');
+  await reply.press('ControlOrMeta+Enter');
+  await practice.locator('.practice-next').click();
+  await reply.fill('我在等麻雀。');
+  await reply.press('ControlOrMeta+Enter');
+  await expect(practice.locator('.practice-next')).toBeEnabled();
+  const [first, latest] = (await fixtureSnapshot()).attempts;
+  const other = await page.context().newPage();
+  await other.goto(fixtureURL + '/#practice');
+  await expect(other.locator('#active-practice .feedback')).toContainText(latest.answer);
+  await other.close();
+
+  const writes = [];
+  await page.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type !== 'lessOfThisTopic') return route.continue();
+    writes.push(action);
+    if (writes.length > 1) return route.continue();
+    const response = await route.fetch();
+    expect((await response.json()).attempts.map(a => a.id)).toEqual([first.id, latest.id]);
+    await route.abort();
+  });
+  await page.goto(fixtureURL + '/#practice/attempt/' + first.id);
+  const earlier = page.locator('#attempt-detail');
+  const lost = page.waitForEvent('requestfailed', r => r.url().endsWith('/api/action'));
+  await earlier.getByRole('button', { name: 'Less of this topic' }).click();
+  await lost;
+  await page.reload();
+  await expect(earlier.locator('.topic-preference-saved')).toBeVisible();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]).toEqual(writes[0]);
+  expect((await fixtureSnapshot()).attempts.map(a => !!a.topicPreference)).toEqual([true, false]);
+});

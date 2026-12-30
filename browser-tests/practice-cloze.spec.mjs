@@ -79,6 +79,7 @@ fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit
   await page.setViewportSize({ width: isMobile ? 375 : 600, height: 840 });
   await page.addStyleTag({ content: ':root { font-size: 150% !important; }' });
   const before = await read();
+  const originalAttempts = (await fixtureSnapshot()).attempts;
   const writes = [];
   page.on('request', req => {
     if (req.url().endsWith('/api/action') || req.url().endsWith('/api/reader-lookup')) writes.push(req.postDataJSON());
@@ -103,7 +104,9 @@ fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit
   expect(await original.evaluate(el => el.isConnected)).toBe(true);
   expect(writes.filter(w => w.type !== 'timeZone').map(w => w.type)).toEqual(['capturePractice']);
   const saved = await read();
-  const piece = (await fixtureSnapshot()).saved.find(p => p.practice);
+  const stored = await fixtureSnapshot();
+  expect(stored.attempts).toEqual(originalAttempts);
+  const piece = stored.saved.find(p => p.practice);
   expect(piece).toMatchObject({ title: '空荡荡的车站', source: before.practice.card.prompt, detail: 'A station after the last train' });
   expect(saved.attempts).toEqual(before.attempts);
   expect(saved.practice.card).toEqual(before.practice.card);

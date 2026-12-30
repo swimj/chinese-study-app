@@ -4373,9 +4373,9 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       photo: { ...photo, turns: turns.map(({ imageEvidence, ...turn }) => turn) } };
   }
 
-  function homeView(snapshot: Snapshot, zone?: string, attempt = false, photoId?: string) {
+  function homeView(snapshot: Snapshot, zone?: string, bookmark = false, photoId?: string, attemptId?: string) {
     const { s, journalRevision, practiceRevision } = snapshot;
-    const practice = practiceView(snapshot, attempt ? [] : s.attempts);
+    const practice = practiceView(snapshot, bookmark ? [] : recentAttempts(s, attemptId));
     const { historyExchanges, ...rooms } = journalView(db, s, backend.mode, practice);
     return { ...rooms, wordIntakes: s.wordIntakes.map(tutorIntake), savedSelections: savedSelections(s.saved),
       history: history(snapshot, { zone }, historyExchanges),
@@ -4417,13 +4417,16 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     });
   }
 
-  function recentPracticeView(snapshot: Snapshot, attemptId?: string) {
-    const { attempts, practice } = snapshot.s;
-    const card = practice.result && practice.cards[practice.index];
-    const current = card && attempts.findLast(attempt => attempt.card.id === card.id);
-    // Preserve chronological order and include a historical attempt being watched for feedback.
-    const recent = attempts.filter((attempt, index) =>
+  function recentAttempts({ attempts, practice }: State, attemptId?: string) {
+    const card = currentCard(practice);
+    const current = card && (practice.result || card.refreshChoice) && attempts.findLast(attempt => attempt.card.id === card.id);
+    // Keep chronological order even when an action targets an older answer.
+    return attempts.filter((attempt, index) =>
       index === attempts.length - 1 || attempt === current || attempt.id === attemptId);
+  }
+
+  function recentPracticeView(snapshot: Snapshot, attemptId?: string) {
+    const recent = recentAttempts(snapshot.s, attemptId);
     const ids = new Set(recent.map(attempt => attempt.id));
     const observations = snapshot.s.tutor.filter(message => message.kind === 'observation' &&
       message.reference?.kind === 'attempt' && ids.has(message.reference.id));
@@ -5675,7 +5678,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     getHistory,
     actHome: (a: Action, zone?: string, onChatText?: (text: string) => void) =>
       act(a, () => consistentRead(db, () => homeView(read(), zone, false,
-        a.type === 'capture' && a.photoPath ? a.id : 'photoId' in a ? a.photoId : undefined)), onChatText),
+        a.type === 'capture' && a.photoPath ? a.id : 'photoId' in a ? a.photoId : undefined,
+        a.type === 'lessOfThisTopic' ? a.attemptId : undefined)), onChatText),
     getThread(id: string) {
       const { s, journalRevision, practiceRevision } = read();
       const thread = s.threads.find(t => t.id === id);
@@ -5693,6 +5697,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       if (!attempt) return null;
       return { revision, attempt: cardView(s).publicAttempt(attempt) };
     }),
+    hasReceipt: (id: string) => Boolean(repository.receiptFor(db, id)),
     getPractice: (knownRevision?: number, attemptId?: string) => reconciled('practice', snapshot =>
       knownRevision === snapshot.practiceRevision ? null : recentPracticeView(snapshot, attemptId)),
     importFromExtension(input: ExtensionImport) {

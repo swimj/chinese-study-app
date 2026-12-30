@@ -95,6 +95,13 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
   return {
     act, request, json, calls: models.calls,
     state: () => json('/api/state'),
+    async storedAttempts() {
+      const { DatabaseSync } = await import('node:sqlite');
+      const db = new DatabaseSync(join(folder, 'journal.sqlite'), { readOnly: true });
+      try {
+        return db.prepare('SELECT body FROM practice_attempts ORDER BY position').all().map(row => JSON.parse(row.body));
+      } finally { db.close(); }
+    },
     practice: () => json('/api/practice'),
     // Observe preparation in Model activity. Polling the learner's deck here
     // could itself assign a card, wake a worker or roll the day.
