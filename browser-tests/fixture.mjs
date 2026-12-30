@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { mock } from 'node:test';
 import { demoCuration } from '../src/tools/demo-curation.ts';
 import { openJournal, readJournal } from '../src/journal.ts';
 import { openReaderCatalog } from '../src/reading/reader-catalog.ts';
@@ -40,6 +41,8 @@ process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 process.on('SIGTERM', () => process.exit());
 process.env.JOURNAL_PROFILE = 'fixture';
 process.env.JOURNAL_DB = join(folder, 'fixture.sqlite');
+// Keep the original History entries and later passage visits at the same time.
+if (process.argv[2] === 'midday') mock.timers.enable({ apis: ['Date'], now: new Date('2026-02-10T12:00:00Z') });
 if (process.argv[2] === 'preparation') {
   const activity = createActivity(new DatabaseSync(process.env.JOURNAL_DB));
   const journal = openJournal(process.env.JOURNAL_DB, { ...demo, tutor: reviewWriter }, activity);

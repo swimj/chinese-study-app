@@ -1,10 +1,18 @@
 // Loaded only in the disposable server, before the SDK or any app module.
 import { mock } from 'node:test';
 import { Socket } from 'node:net';
+import { constants } from 'node:os';
 import dns from 'node:dns';
 import { syncBuiltinESMExports } from 'node:module';
 
 mock.timers.enable({ apis: ['Date'], now: Number(process.env.SCENARIO_TIME) });
+
+// Reserve the platform's EADDRINUSE exit code for losing the exact port
+// selected by the parent. All other startup failures keep their usual path.
+process.on('uncaughtExceptionMonitor', error => {
+  if (error?.code === 'EADDRINUSE' && error.syscall === 'listen' && error.address === '127.0.0.1' &&
+      error.port === Number(process.env.JOURNAL_PORT ?? process.env.PORT)) process.exit(constants.errno.EADDRINUSE);
+});
 
 function blocked(destination) {
   const error = 'Unexpected outbound request: ' + destination;

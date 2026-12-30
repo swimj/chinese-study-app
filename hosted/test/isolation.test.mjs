@@ -115,9 +115,13 @@ test('identical request and thread IDs stay independent across images, conversat
     message, attachmentId, source:'New chat', expectedLastTurnId:null });
   const slow = app.act(post('AMBER first', amber));
   await eventually('first private picture', () => app.calls('chat').length);
-  const waiting = await app.pools.admin.query(`select count(*)::int as n from pg_stat_activity where
-    usename='journal_worker' and datname=current_database() and state='idle in transaction'`);
-  assert.equal(waiting.rows[0].n, 0);
+  // Scans and lease renewals can be between statements. They must finish
+  // while the model is still blocked, without needing the reply to commit.
+  await eventually('no idle worker transactions during the held chat reply', async () => {
+    const { rowCount } = await app.pools.admin.query(`select from pg_stat_activity where
+      usename='journal_worker' and datname=current_database() and state='idle in transaction'`);
+    return rowCount === 0;
+  }, 1_000);
   await b.act(post('BLUE first', blue));
   const bThread = await b.json('/api/threads/' + threadId);
   assert.deepEqual(bThread.turns.map(turn => turn.text), ['BLUE first', 'BLUE answer']);

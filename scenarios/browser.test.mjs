@@ -14,6 +14,8 @@ test('open a Home reply, follow up in Tutor and find the note through History be
   await page.locator('#stash-question').click();
   const field = page.locator('#word-text');
   await field.fill(question);
+  // Home accepts a draft while the initial journal snapshot is still loading.
+  await expect(page.locator('#capture-submit')).toBeEnabled();
   await field.press('Enter');
   const preview = page.locator('#tutor-preview');
   await expect(preview).toContainText(reply);

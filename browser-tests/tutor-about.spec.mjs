@@ -98,9 +98,8 @@ test('A linked answer describes the included answer after × and sends that atte
   if (!isMobile) await page.setViewportSize({ width: 800, height: 820 });
   await page.goto(fixtureURL + '/#practice');
   await page.addStyleTag({ content: ':root { font-size: 125% }' });
-  const read = page.waitForResponse(r => r.url().includes('/api/practice/attempt?'));
-  await page.goto(fixtureURL + '/#practice/attempt/' + (await state(page)).attempts.at(-1).id);
-  const { attempt } = await (await read).json();
+  const attempt = (await state(page)).attempts.at(-1);
+  await page.goto(fixtureURL + '/#practice/attempt/' + attempt.id);
   await page.getByRole('button', { name: 'Ask the tutor about this answer' }).press('Enter');
   const cue = page.locator('#tutor-feedback-context');
   await expect(cue).toBeHidden();

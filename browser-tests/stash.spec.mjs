@@ -52,6 +52,8 @@ test('defer a photo, reopen its original from History and return to Explore on t
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#stash-photo').press('Enter');
   await (await chooser).setFiles('test/river-postcard.jpg');
+  // Chrome can defer idle JPEG encoding past the usual five-second assertion.
+  await expect(page.locator('#capture-image-status')).toHaveText('Screenshot attached.', { timeout: 10_000 });
   await expect(page.locator('#word-text')).toHaveAttribute('placeholder', 'Anything to add?');
   await expect(page.locator('.photo-point')).toBeHidden();
   await page.screenshot({ path: info.outputPath('photo.png'), scale: 'css' });

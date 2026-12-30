@@ -44,8 +44,12 @@ own history through the screens' requests. Restart waits for process exit,
 then opens the same temporary storage on a fresh loopback port. Preparation
 waits on Model activity because reading the practice deck can change it.
 
-[The preload](setup/preload.mjs) controls only the server's clock and outbound
-traffic. [Provider replies](setup/models.mjs) replace the network after the
+The [preload](setup/preload.mjs) controls the server's clock and outbound
+traffic and reports a conflict if another process takes the chosen port.
+The [launcher](setup/server.mjs) then starts the server once on a fresh port.
+Other startup failures stop the scenario immediately.
+
+[Provider replies](setup/models.mjs) replace the network after the
 app has built its model requests. Tests inspect the material sent and the
 resulting work. They cannot judge the real tutor's Mandarin or choices.
 
