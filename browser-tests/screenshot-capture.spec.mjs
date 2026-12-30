@@ -101,42 +101,76 @@ test('paste and drop preserve the note through file, upload and capture errors',
   await expect(preview).toBeVisible();
   await expect(note).toHaveValue(message);
 
+  const originalImage = await preview.getAttribute('src');
+  const button = page.locator('#capture-submit');
+  const failure = page.locator('#stash-failure');
+  const retry = failure.getByRole('button', { name: 'Retry' });
+  const upload = Promise.withResolvers();
+  const save = Promise.withResolvers();
   let uploads = 0;
-  await page.route('**/api/attachments', route => {
+  await page.route('**/api/attachments', async route => {
     if (++uploads === 1) return route.fulfill({ status: 503, json: { error: 'Upload unavailable. Try again.' } });
+    await upload.promise;
     return route.continue();
   });
   await note.press('Enter');
-  await expect(status).toHaveText('Upload unavailable. Try again.');
-  await expect(preview).toBeVisible();
+  await expect(failure).toContainText('Upload unavailable. Try again.');
+  await expect(preview).toHaveAttribute('src', originalImage);
   await expect(note).toHaveValue(message);
 
-  let attempts = 0;
-  await page.route('**/api/action', route => {
+  const attempts = [];
+  await page.route('**/api/action', async route => {
     if (!captureRequest(route.request())) return route.continue();
-    if (++attempts === 1) return route.fulfill({ status: 503, json: { error: 'Tutor unavailable. Try again.' } });
-    if (attempts === 2) return route.fulfill({ status: 400, json: { error: 'Please send this draft again.' } });
+    attempts.push(route.request().postDataJSON());
+    if (attempts.length === 1) {
+      await save.promise;
+      return route.fulfill({ status: 503, json: { error: 'Tutor unavailable. Try again.' } });
+    }
+    if (attempts.length === 2) return route.fulfill({ status: 400, json: { error: 'Please send this draft again.' } });
     return route.continue();
   });
-  await note.press('Enter');
-  const pending = page.locator('.capture .turn-progress');
-  await expect(pending.getByText('Tutor unavailable. Try again.')).toBeVisible();
-  await expect(pending.getByRole('img', { name: 'Submitted screenshot' })).toBeVisible();
-  await expect(preview).toBeHidden();
-  await original.fill('A newer note');
-  await pending.getByRole('button', { name: 'Retry' }).click();
-
-  await page.getByRole('button', { name: 'Use draft · ' + message }).click();
-  await expect(preview).toBeVisible();
+  await retry.focus();
+  const frame = await button.boundingBox();
+  const imageFrame = await preview.boundingBox();
+  await page.keyboard.press('Enter');
+  try {
+    await expect(button).toHaveAttribute('data-waiting', '');
+    await expect(button).toBeFocused();
+    await expect(note).not.toBeEditable();
+    expect(await button.boundingBox()).toEqual(frame);
+    expect(await preview.boundingBox()).toEqual(imageFrame);
+    await expect(preview).toHaveAttribute('src', originalImage);
+    await button.press('Enter');
+    const saving = page.waitForRequest(captureRequest);
+    upload.resolve();
+    await saving;
+    await expect(button).toHaveAttribute('data-waiting', '');
+    await expect(page.locator('.capture .turn-progress')).toHaveCount(0);
+    expect(await button.boundingBox()).toEqual(frame);
+    expect(await preview.boundingBox()).toEqual(imageFrame);
+    await expect(preview).toHaveAttribute('src', originalImage);
+  } finally {
+    upload.resolve();
+    save.resolve();
+  }
+  await expect(failure).toContainText('Tutor unavailable. Try again.');
+  await expect(preview).toHaveAttribute('src', originalImage);
   await expect(note).toHaveValue(message);
-  await expect(page.getByRole('button', { name: 'Use draft · A newer note' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  await retry.click();
+  await expect(note).toBeEditable();
+  expect(attempts[1]).toEqual(attempts[0]);
+  await expect(preview).toHaveAttribute('src', originalImage);
+  await expect(note).toHaveValue(message);
+  await expect(context).toHaveValue(source);
+  await note.fill(message + '谢谢！');
 
   const captured = page.waitForRequest(captureRequest);
   await note.press('Enter');
-  expect((await captured).postDataJSON()).toMatchObject({
-    type: 'capture', text: message, context: source, attachmentId: expect.any(String),
+  const edited = (await captured).postDataJSON();
+  expect(edited).toMatchObject({
+    type: 'capture', text: message + '谢谢！', context: source, attachmentId: attempts[0].attachmentId,
   });
+  expect(edited.id).not.toBe(attempts[0].id);
   expect(uploads).toBe(2);
   await page.locator('#tutor-preview').click();
   await expect(page.getByRole('link', { name: 'Open screenshot in a new tab' }).last()).toBeVisible();

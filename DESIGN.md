@@ -52,6 +52,11 @@ reply and choose to keep the picture with that use of the word.
 offers optional context for Chinese text and opens import for a standalone
 web link.
 
+Keep the entry, picture and controls in place until the journal confirms
+the submission. After a short wait, show progress on the chosen action.
+Go straight to the receipt, tutor preview or reading import. If the
+journal can't confirm a save, offer **Retry** beside the entry.
+
 The [design spec](design/stash-anything.md) follows one sentence and one
 photo through these decisions.
 

@@ -151,12 +151,26 @@ the same choices are open. **Just keep it** works independently of the guide.
 
 ## How much attention to ask for
 
-A learner can give the journal something and move on. Starting
-a second thought is a particularly good test of whether the first is done.
+A quick save goes directly to the result. Keep the text, optional context,
+picture and chosen controls where they are until the journal confirms the
+submission. Lock the entry during the wait. The learner can leave Home
+and return without interrupting it.
+
+After 220 ms, the chosen action shows three dots and pulses between blue
+and navy. With reduced motion it stays blue. Announce the wait once.
+An attachment in **Actually anything** shares one cue across upload and
+save. **Photo or screenshot** keeps its own small ellipsis.
+
+If an upload fails or the journal hasn't confirmed the submission, keep
+the entry and offer **Retry** beside it. Retry checks the same submission
+even after a reload. If the journal rejects the entry, let the learner
+edit it and send again. A new entry can start once the first is settled.
 
 A receipt answers “Did the journal get it?” A [preview](../public/tutor-previews.js)
 shows what the tutor had to say without taking focus from the next draft.
-On desktop the preview sits below Stash. Opening it puts the exchange in
+On desktop the preview sits below Stash. If it expires during the next
+save, keep it in place until the wait ends so the rooms below stay still.
+Opening the preview puts the exchange in
 Stash’s place until **Done**. On a phone the exchange fills the screen. [Follow up](tutor-about.md) attaches
 that subject to a message.
 

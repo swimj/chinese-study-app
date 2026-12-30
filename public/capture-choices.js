@@ -34,6 +34,7 @@ export function createCaptureChoices({ get, guide, getReply, onSelect, onDraft }
   let revealTimer;
   let sealTimer;
   let selected;
+  let offered;
 
   function stop() {
     pending = undefined;
@@ -54,7 +55,7 @@ export function createCaptureChoices({ get, guide, getReply, onSelect, onDraft }
     confirm.hidden = empty && selected === 'custom';
     confirm.textContent = empty && selected === 'understanding' ? 'Show meaning' : 'Ask';
   }
-  function choose(intent, reply = getReply(intent)) {
+  function choose(intent, reply = getReply(intent), resume = false) {
     if (!prompts[intent]) {
       onSelect({ captureIntent: intent });
       return;
@@ -67,6 +68,7 @@ export function createCaptureChoices({ get, guide, getReply, onSelect, onDraft }
     setComposerValue(field, reply);
     field.placeholder = intent === 'custom' ? 'Your question' : 'Optional';
     updateConfirm();
+    if (resume) return;
     onDraft(intent, reply);
     field.focus();
   }
@@ -89,19 +91,25 @@ export function createCaptureChoices({ get, guide, getReply, onSelect, onDraft }
     choices.replaceChildren();
     suggestion.hidden = dash.hidden = true;
     function reveal(actions) {
+      offered = actions;
       const focusFirst = get('word-form').contains(choices.ownerDocument.activeElement);
       for (const intent of [...actions, 'keep', 'custom']) {
         const button = choices.ownerDocument.createElement('button');
         button.type = 'button';
         button.textContent = labels[intent];
+        button.dataset.intent = intent;
         button.onclick = () => choose(intent);
         choices.append(button);
       }
       if (focusFirst) choices.firstElementChild.focus();
     }
     if (restore) {
-      reveal(defaults(kind, text));
-      choose(restore.intent, restore.value);
+      reveal(restore.actions || defaults(kind, text));
+      if (restore.suggestion) {
+        aside.hidden = false;
+        settle(restore.suggestion);
+      }
+      if (restore.intent) choose(restore.intent, restore.value, !!restore.actions);
       return;
     }
     function settle(question) {
@@ -125,15 +133,27 @@ export function createCaptureChoices({ get, guide, getReply, onSelect, onDraft }
     }
     guide(request).then(finish, () => finish(null));
   }
+  // Ignore late suggestions once the learner has chosen. Reopen these same
+  // controls on retry after a reload without asking the guide again.
+  function freeze() {
+    stop();
+    return { actions: offered, intent: selected, value: selected && field.value,
+      suggestion: suggestion.hidden ? undefined : suggestion.textContent };
+  }
+  function target(intent) {
+    if (selected) return confirm;
+    if (intent === 'custom') return suggestion;
+    return Array.from(choices.children).find(button => button.dataset.intent === intent);
+  }
   function back() {
     if (!selected) return false;
-    const label = labels[selected];
+    const intent = selected;
     selected = undefined;
     follow.hidden = true;
     choices.hidden = false;
     aside.hidden = suggestion.hidden;
-    Array.from(choices.children).find(button => button.textContent === label)?.focus();
+    Array.from(choices.children).find(button => button.dataset.intent === intent)?.focus();
     return true;
   }
-  return { show, close, back, confirmChoice, get open() { return !panel.hidden; } };
+  return { show, close, back, freeze, target, confirmChoice, get open() { return !panel.hidden; } };
 }

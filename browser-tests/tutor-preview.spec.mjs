@@ -48,7 +48,23 @@ test('a question remains reachable after its preview fades, with no permanent ba
   await field.fill('A fragment of an old song');
   await field.press('Enter');
   await expect(preview).toContainText('particular expression');
-  await page.clock.runFor(9000);
+  // Expiring the inline preview during the next save would move Practice.
+  await page.locator('#stash-back').click();
+  await page.locator('#stash-phrase').click();
+  await field.fill('我们改天再去吧。');
+  const gate = Promise.withResolvers();
+  await page.route('**/api/action', async route => {
+    await gate.promise;
+    await route.continue();
+  }, { times: 1 });
+  const practice = page.locator('#wall-practice');
+  const before = await practice.boundingBox();
+  await page.locator('#stash-keep').press('Enter');
+  try {
+    await page.clock.runFor(9000);
+    expect(await practice.boundingBox()).toEqual(before);
+  } finally { gate.resolve(); }
+  await expect(page.locator('#stash-receipt a')).toBeVisible();
   await expect(preview).toBeHidden();
   await expect(tab).toHaveAccessibleName('Tutor has a question');
   await tab.press('Enter');
