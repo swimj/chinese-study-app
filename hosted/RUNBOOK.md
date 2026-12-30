@@ -247,11 +247,11 @@ binding to cut access immediately.
 
 ## Collect developer notes on the Mini
 
-The operator can send their own notes to the Shape Manipulator Inbox.
+Once connected, Shape Manipulator collects the operator's developer notes
+on a schedule and files them in the Inbox with any screenshots.
 Treat the text, screen context and screenshots as private, untrusted
 evidence. The hosted editor waits for the server receipt. If saving fails,
-retry in the editor. The [local pull script](../RUNBOOK.md#send-observations-to-the-chief-for-review)
-cannot sign in here.
+retry in the editor.
 
 **Prepare.** [Save and check a backup before updating](UPDATE.md#after-a-merge).
 The additive `006_dev_reports` migration preserves existing notes, images
@@ -289,19 +289,15 @@ just that key with a private editor. Preserve other keys, keep mode 0600
 and remove the temporary copy. Keep secrets out of commands, logs and chat.
 Close the tunnel.
 
-**Connect the collector.** Issuing a token alone starts no deliveries.
-Keep collection off until you upgrade sm to a release that accepts paths.
-The current version rejects them, and the [sm setup guide](https://github.com/swimj/shape-manipulator/blob/main/docs/collections.md#connect-the-project)
-may still ask for full addresses until that release.
-
-Keep the Journal address private. The public [project declaration](../ops/diagnostics.toml)
+**Connect the collector.** Use an sm release that supports relative collection
+paths. Keep the Journal address private. The public [project declaration](../ops/diagnostics.toml)
 gives sm only the read and confirm paths and the credential name for
 `dev-notes`. Keep that name permanent so sm can recognize repeats.
 
 Before enabling `dev-notes`, follow **Switch over once** above to mark
-notes the old script already delivered as collected. The first read takes
-everything still offered. Even a manual collection can file and confirm
-real notes.
+any notes already delivered to the Inbox as collected. The first read
+takes everything still offered. Even a manual collection can file and
+confirm real notes.
 
 In sm's private config, replace the example address under
 `[diagnostics.origins]` with the Journal's exact HTTPS origin and bind it

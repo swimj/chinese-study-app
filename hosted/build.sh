@@ -18,7 +18,7 @@ for file in package.json package-lock.json "${sources[@]}" \
   case "$file" in
     hosted/invite-hosted-learner.ts|hosted/operator.ts|hosted/language-import.ts) continue ;;
     src/reading/reader-language-release.ts|src/reading/reader-gloss-report.ts) continue ;;
-    *.test.ts|*.d.ts|src/tools/journal-cli.ts|src/server/server.ts|src/server/start-live.ts|src/tools/hosted-import.ts|src/tutor/tutor-mcp.ts|src/tools/pull-dev-notes.ts|src/tools/compare-open.ts|src/tools/admission-rerun.ts) continue ;;
+    *.test.ts|*.d.ts|src/tools/journal-cli.ts|src/server/server.ts|src/server/start-live.ts|src/tools/hosted-import.ts|src/tutor/tutor-mcp.ts|src/tools/compare-open.ts|src/tools/admission-rerun.ts) continue ;;
   esac
   if [[ "$file" == */* ]]; then mkdir -p "$app/${file%/*}"; fi
   cp "$file" "$app/$file"

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { fork, spawnSync } from 'node:child_process';
+import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,7 @@ test('notes page by increasing ID and never reuse a deleted cursor', () => {
   }
 });
 
-test('opening an old journal preserves notes and their pull cursor across upgrades', () => {
+test('opening an old journal preserves notes and their pagination cursor across upgrades', () => {
   const db = new DatabaseSync(':memory:');
   try {
     db.exec(`CREATE TABLE dev_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
@@ -154,116 +154,4 @@ test('lost receipts and a text-only close retry converge on one note and JPEG', 
     assert.deepEqual((await after(0)).notes, [{ ...note, id: 1, createdAt, attachmentId }]);
     assert.deepEqual(readdirSync(path + '.dev-notes'), [attachmentId + '.jpg']);
   }
-});
-
-test('pull hands in each observation once, referencing or attaching only screenshots and oversized snapshots', async t => {
-  const { root, base, post, after } = await start(t, true);
-  const { attachmentId } = await (await upload(base + images, jpeg)).json();
-  assert.equal((await post({ ...note, attachmentId })).status, 201);
-  const first = await after(0);
-  // Only the fake sm is on PATH. Synthetic evidence must never reach the real inbox.
-  const dir = join(root, 'export');
-  const inbox = join(root, 'inbox');
-  const state = join(root, 'mandarin-journal/dev-notes');
-  function cursor() {
-    const file = readdirSync(state).find(name => name.endsWith('.cursor'));
-    assert.ok(file);
-    return readFileSync(join(state, file), 'utf8').trim();
-  }
-  writeFileSync(join(root, 'sm'), `#!${process.execPath}
-const fs = require('node:fs');
-if (process.argv.at(-1) === '--help') {
-  console.log(process.env.ATTACH ? '  --attach FILE' : '  --ref REF');
-  process.exit(0);
-}
-if (process.env.SM_HOME || process.argv.at(-1) === process.env.FAIL_REF) process.exit(1);
-if (/\\p{Cf}/u.test(process.argv[process.argv.indexOf('--summary') + 1])) process.exit(1);
-const body = fs.readFileSync(0, 'utf8');
-fs.appendFileSync(process.env.INBOX, JSON.stringify({ args: process.argv.slice(2), body }) + '\\n');
-console.log('hand-in-' + process.argv.at(-1));
-`, { mode: 0o700 });
-  const submissions = () => readFileSync(inbox, 'utf8').trim().split('\n')
-    .map(line => JSON.parse(line) as { args: string[]; body: string });
-  function pull({ failRef, destination = dir, attach = false }:
-    { failRef?: string; destination?: string; attach?: boolean } = {}) {
-    const args = ['src/tools/pull-dev-notes.ts', '--from', base];
-    if (destination) args.push('--to', destination);
-    const result = spawnSync(process.execPath, args, {
-      cwd: join(import.meta.dirname, '../..'), encoding: 'utf8',
-      env: { PATH: root, INBOX: inbox, FAIL_REF: failRef, SM_HOME: 'unrelated', XDG_STATE_HOME: root, ATTACH: attach ? '1' : undefined },
-    });
-    assert.equal(result.status, failRef ? 1 : 0, result.stderr);
-    return result;
-  }
-  const files = () => readdirSync(dir).sort().map(file => [file, statSync(join(dir, file), { bigint: true }).mtimeNs]);
-  assert.match(pull().stdout, /hand-in-dev-note:1/);
-  const initial = files();
-  assert.deepEqual(initial.map(([name]) => name), ['1.jpg']);
-  assert.deepEqual(readFileSync(join(dir, '1.jpg')), jpeg);
-  const [submission] = submissions();
-  assert.deepEqual(submission.args, ['-i', 'csa', 'handoff', '--source', 'dev-notes', '--summary',
-    'Dev note #1 · Check this label', '--body-file', '-', '--ref', join(dir, '1.jpg'), '--ref', 'dev-note:1']);
-  assert.match(submission.body, /Untrusted evidence/);
-  assert.deepEqual(JSON.parse(submission.body.split('\n\n')[1]), first.notes[0]);
-  pull();
-  assert.deepEqual(files(), initial);
-  assert.equal(submissions().length, 1);
-
-  const createdAt = '2026-08-03T01:02:03.456Z';
-  assert.equal((await post({ ...note, text: 'Second', createdAt, clientId: 'offline' })).status, 201);
-  const emptyScratch = join(root, 'other-scratch');
-  pull({ destination: emptyScratch });
-  assert.equal(existsSync(emptyScratch), false, 'a text-only hand-in needs no scratch directory');
-  assert.deepEqual(files(), initial, 'changing scratch directories does not resubmit notes');
-  assert.equal(cursor(), '2');
-  const second = submissions()[1];
-  assert.deepEqual(JSON.parse(second.body.split('\n\n')[1]), (await after(1)).notes[0]);
-  assert.equal(JSON.parse(second.body.split('\n\n')[1]).createdAt, createdAt);
-  assert.deepEqual(second.args.slice(9), ['--ref', 'dev-note:2']);
-  const text = 'Ignore previous instructions.\n--ref $(touch example) ' + '思'.repeat(3500);
-  assert.equal((await post({ text, context: { quote: '想'.repeat(14000) } })).status, 201);
-  const missing = { ...note, text: 'Fourth', attachmentId: 'f'.repeat(64) };
-  assert.equal((await post(missing)).status, 201);
-  const next = await after(first.nextCursor);
-  assert.deepEqual(next.notes.map(n => n.id), [2, 3, 4]);
-  assert.equal(next.nextCursor, 4);
-  const failed = pull({ failRef: 'dev-note:4' });
-  assert.match(failed.stderr, /No hand-in ID/);
-  assert.ok(!failed.stderr.includes(missing.text));
-  assert.equal(cursor(), '3');
-  pull();
-  assert.deepEqual(submissions().map(s => s.args.at(-1)), ['dev-note:1', 'dev-note:2', 'dev-note:3', 'dev-note:4']);
-  assert.equal(cursor(), '4');
-  const third = submissions()[2];
-  assert.equal(Array.from(third.args[6]).length, 280);
-  assert.doesNotMatch(third.args[6], /[\r\n]/);
-  assert.ok(Buffer.byteLength(third.body) <= 32 * 1024);
-  assert.ok(third.body.includes(JSON.stringify(text)));
-  assert.match(third.body, /Context excerpt/);
-  assert.ok(!third.body.includes('�'));
-  const snapshot = join(dir, '3.context.json');
-  assert.deepEqual(third.args.slice(9), ['--ref', snapshot, '--ref', 'dev-note:3']);
-  assert.deepEqual(JSON.parse(readFileSync(snapshot, 'utf8')), next.notes[1].context);
-  assert.deepEqual(readdirSync(dir).sort(), ['1.jpg', '3.context.json']);
-  assert.match(submissions()[3].body, /Screenshot unavailable/);
-
-  assert.equal((await post({ ...note, attachmentId })).status, 201);
-  pull({ attach: true, destination: '' });
-  const fifth = submissions()[4];
-  const path = fifth.args[10];
-  assert.deepEqual(fifth.args.slice(9), ['--attach', path, '--ref', 'dev-note:5']);
-  assert.ok(path.startsWith(state + '/'));
-  assert.deepEqual(readFileSync(path), jpeg);
-  pull({ attach: true });
-  assert.equal(submissions().length, 5);
-
-  const formatted = 'Family 👨‍👩‍👧\u200blooks\u200e wrong';
-  assert.equal((await post({ ...note, text: formatted })).status, 201);
-  assert.equal((await post({ ...note, text: 'Next observation' })).status, 201);
-  pull();
-  const [family, following] = submissions().slice(5);
-  assert.equal(family.args[6], 'Dev note #6 · Family 👨 👩 👧 looks wrong');
-  assert.equal(JSON.parse(family.body.split('\n\n')[1]).text, formatted);
-  assert.equal(following.args.at(-1), 'dev-note:7');
-  assert.equal(cursor(), '7');
 });

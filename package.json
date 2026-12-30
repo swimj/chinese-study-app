@@ -34,7 +34,6 @@
     "journal:priority": "node src/tools/priority-report.ts",
     "journal:rejudge": "node --env-file-if-exists=.env.keys --env-file-if-exists=.env src/tools/admission-rerun.ts",
     "journal:import-hosted": "node src/tools/hosted-import.ts",
-    "pull-dev-notes": "node src/tools/pull-dev-notes.ts",
     "test:hosted": "bash hosted/test/postgres.sh",
     "update:hosted": "node hosted/update/main.ts"
   },
