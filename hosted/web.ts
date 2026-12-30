@@ -10,8 +10,9 @@ import type { PoolClient } from 'pg';
 import { chromeExtensionOrigin, extensionImport, extensionImportPath } from '../src/reading/extension-import.ts';
 import { learningMomentPath, learningMomentRequest } from '../src/tutor/external-learning-moment.ts';
 import { authenticate, authenticateConnection, connectionBearer, InvalidToken, InvitationUnavailable } from './auth.ts';
-import { browserConfig, start, webAddress } from './config.ts';
+import { browserConfig, schemaStatus, start, webAddress } from './config.ts';
 import { invitationService } from './invitations.ts';
+import { deploymentStatus, receiveStatus } from './status.ts';
 import { operatorAccounts } from './storage/access.ts';
 import { operatorConnection } from './storage/connections.ts';
 import { confirmation, confirmationBytes, confirmReports, reportFile, reportRoute, reports } from './storage/reports.ts';
@@ -33,9 +34,10 @@ listener.on('error', () => process.exit(1));
 listener.on('notification', ({ channel, payload }) => {
   if (!payload) return;
   if (channel === 'journal_access') watching.get(payload)?.forEach(wake => wake());
+  else if (channel === 'journal_status_reply') receiveStatus(payload);
   else waiting.get(payload)?.();
 });
-await listener.query('listen journal_reply; listen journal_access');
+await listener.query('listen journal_reply; listen journal_access; listen journal_status_reply');
 
 // A connected idle page should close too. Subscribe before rechecking its
 // generation so a concurrent disable can't fall between those operations.
@@ -185,8 +187,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   };
   const url = req.url ?? '', path = url.split('?')[0];
   const report = reportRoute(req.method, url);
-  if (report && req.headers.origin !== undefined) return send(403);
-  const operation = report ? operatorConnection : connectionOperation(req);
+  const status = req.method === 'GET' && url === '/sm/status';
+  const sm = status || report;
+  if (sm && req.headers.origin !== undefined) return send(403);
+  const operation = sm ? operatorConnection : connectionOperation(req);
   const probe = address.host === '::' && req.method === 'GET' && url === '/health' &&
     req.headers.host === 'healthcheck.railway.app';
   if (req.headersDistinct.host?.length !== 1 ||
@@ -194,11 +198,25 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       (!operation && (req.method === 'POST' || req.headers.origin !== undefined) && req.headers.origin !== config.origin)) return send(403);
   const length = Number(req.headers['content-length'] ?? 0);
   if (operation) {
+    // Leave time for the worker even if the database is slow to authorize.
+    const deadline = status ? setTimeout(() => send(503), 7000) : undefined;
     // No browser fallback and no caller-selected headers, query or scope.
     try {
       const access = await authenticateConnection(pool, operation, req.headersDistinct.authorization);
+      if (res.writableEnded) return;
       if (['x-journal-session', 'x-journal-view', 'x-learner-id', 'x-journal-learner'].some(name => name in req.headers))
         return send(400);
+      if (status) {
+        if (req.headers['transfer-encoding'] || length > 0) return send(400);
+        const applied = await scoped(pool, access.scope, async db => {
+          await access.check(db);
+          return schemaStatus(db);
+        });
+        clearTimeout(deadline);
+        if (res.writableEnded || res.destroyed) return;
+        const result = await deploymentStatus(pool, applied);
+        return send(200, JSON.stringify(result), 'application/json; charset=utf-8');
+      }
       if (report && report.kind !== 'confirm') {
         if (req.headers['transfer-encoding'] || length > 0) return send(400);
         const file = await scoped(pool, access.scope, async (db, id) => {
@@ -227,8 +245,12 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       if (!input.success) return send(400);
       return await enqueue(req, res, access, { 'content-type': 'application/json' }, Buffer.from(JSON.stringify(input.data)));
     } catch (error) {
+      if (res.writableEnded) return;
       if (error instanceof AccessDenied || error instanceof InvalidToken) return send(401);
+      if (status) return send(503);
       throw error;
+    } finally {
+      clearTimeout(deadline);
     }
   }
   if (connectionBearer(req.headersDistinct.authorization)) return send(401);

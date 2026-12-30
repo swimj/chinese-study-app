@@ -75,10 +75,17 @@ the reviewed code.
 image=ghcr.io/REPLACE/mandarin-journal
 rev=$(git rev-parse HEAD)
 docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
-  --label "org.opencontainers.image.revision=$rev" \
-  --tag "$image:$rev" --push .
+  --build-arg JOURNAL_IMAGE_COMMIT="$rev" \
+  --tag "$image:$rev" --load . &&
+bash hosted/check-image.sh "$image:$rev" "$rev" &&
+docker push "$image:$rev"
 docker buildx imagetools inspect "$image:$rev"
 ```
+
+The build argument sets the revision label and the commit both processes
+read. Leave `JOURNAL_IMAGE_COMMIT` out of Railway variables. A build without
+the argument reports a null commit. The [image check](check-image.sh)
+runs the amd64 image locally and stops the push on a mismatch.
 
 A one-off GitHub Actions job can run this build on a Linux runner when
 Docker is unavailable locally. Limit the job to the intended repository

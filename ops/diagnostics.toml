@@ -31,3 +31,9 @@ kind = "collection"
 read = "/sm/reports"
 confirm = "/sm/reports/confirm"
 credential = "journal_operator"
+
+[deployment]
+purpose = "Show which version of the hosted app is running and whether it is healthy"
+when = "Before suggesting an update, or when asking whether a merged change is live"
+url = "/sm/status"
+credential = "journal_operator"

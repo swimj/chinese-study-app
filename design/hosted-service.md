@@ -136,6 +136,24 @@ The [collection](../hosted/storage/reports.ts) runs entirely in web.
   the availability recorded when the note was saved. Web runs retention
   independently under the same learner lock used for saves.
 
+The same credential allows `GET /sm/status` with no query or body.
+[Check the release](../hosted/RUNBOOK.md#check-the-running-release) after
+updating. Web reads the latest applied migration under the operator check
+and releases the transaction before [probing the worker](../hosted/status.ts).
+A fresh random key ties the PostgreSQL notification and reply to one
+request. Separate channels bypass learner discovery and the request queue.
+No journal opens, work starts or model runs for this check.
+
+Version 1 reports the responding web process and the first worker to
+answer within two seconds. A reply during overlap identifies one process
+and cannot prove that all workers have switched. Each reports its own
+image commit and UTC process start. An unknown commit and both deployment
+times are null. A silent worker, including a version without this protocol,
+has null commit and start and is unhealthy. Web checks schema compatibility
+as at startup. Both components must be healthy for overall health. An
+authenticated check returns HTTP 200 even when unhealthy. If PostgreSQL
+cannot verify access, web returns no status data.
+
 The [operator](../hosted/operator.ts) issues 32 random bytes per connection.
 Only the SHA-256 digest reaches PostgreSQL. The
 [resolver](../hosted/storage/migrations/005_connections.sql) matches the

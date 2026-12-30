@@ -1,5 +1,5 @@
 import { createHash, createPublicKey } from 'node:crypto';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import type { LanguageRelease } from '../src/reading/reader-language.ts';
 import { hostedRelease, openHostedRelease } from './language.ts';
 import { versions } from './storage/admin.ts';
@@ -94,14 +94,19 @@ export function checkLanguageRelease() {
   }
 }
 
+export async function schemaStatus(db: Pool | PoolClient) {
+  const { rows } = await db.query<{ versions: string[] | null }>('select journal.schema_versions() as versions');
+  const applied = rows[0].versions;
+  return { schema: applied?.at(-1) ?? null, compatible: JSON.stringify(applied) === JSON.stringify(versions) };
+}
+
 export function start(role: 'web'): Promise<{ pool: Pool }>;
 export function start(role: 'worker'): Promise<{ pool: Pool; release: LanguageRelease }>;
 export async function start(role: 'web' | 'worker') {
   checkLanguageRelease();
   const pool = await database(role);
   try {
-    const { rows } = await pool.query('select journal.schema_versions() as versions');
-    if (JSON.stringify(rows[0].versions) !== JSON.stringify(versions)) throw new Error();
+    if (!(await schemaStatus(pool)).compatible) throw new Error();
   } catch {
     await pool.end();
     throw new Error('Missing or incompatible Journal migrations. Run the offline migrator.');
