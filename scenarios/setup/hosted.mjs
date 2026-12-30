@@ -114,6 +114,11 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     const act = (action, status, headers) => json('/api/action', { id: crypto.randomUUID(), ...action }, status, headers);
     return {
       who, ...identity, act, request, json, state: () => json('/api/state'), practice: () => json('/api/practice'),
+      async storedAttempts() {
+        const { rows } = await pools.admin.query(
+          'select id, card, answer, result, body from journal.practice_attempts where learner_id=$1 order by sequence', [ids[who]]);
+        return rows.map(({ body, ...fields }) => ({ ...body, ...fields }));
+      },
       prepared: scheduled => prepared(json, scheduled),
       signOut: () => request('/api/sign-out', { method: 'POST', headers: { 'x-journal-session': identity.sid } }),
     };

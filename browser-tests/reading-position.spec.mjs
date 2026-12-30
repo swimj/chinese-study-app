@@ -4,7 +4,7 @@ import { fixtureTest } from './isolated-fixture.mjs';
 fixtureTest.describe('return to typed recall', () => {
   fixtureTest.use({ fixtureDeck: 'keyboard' });
 
-  fixtureTest('Enter twice records one answer while a Reader save is outstanding', async ({ page, fixtureURL }) => {
+  fixtureTest('Enter twice records one answer while a Reader save is outstanding', async ({ page, fixtureURL, fixtureSnapshot }) => {
     const practice = page.locator('#active-practice');
     const answer = practice.getByRole('textbox', { name: 'Your answer' });
     await page.goto(fixtureURL + '/#practice');
@@ -32,7 +32,7 @@ fixtureTest.describe('return to typed recall', () => {
     await expect(practice.locator('.feedback')).toContainText('Correct');
     await held.continue();
     expect(answers).toHaveLength(1);
-    const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+    const state = await fixtureSnapshot();
     expect(state.attempts.filter(a => a.id === answers[0].id)).toHaveLength(1);
   });
 });

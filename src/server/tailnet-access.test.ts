@@ -293,6 +293,10 @@ test('practice actions and revision polls return only the displayed exercise and
   const before = await compact('/api/practice?revision=' + full.practiceRevision);
   const card = before.practice.card!;
   const reveal = { id: randomUUID(), type: 'reveal', cardId: card.id };
+  const receipt = '/api/practice?committed=' + reveal.id;
+  assert.equal((await request('/api/practice?committed=')).status, 400);
+  assert.equal((await request(receipt + '&revision=0')).status, 400);
+  assert.deepEqual(JSON.parse((await request(receipt)).text), { committed: false });
   const shown = await compact('/api/action', reveal);
   assert.ok(shown.revision > before.revision);
   assert.equal(shown.practice.result?.hook?.status, 'pending');
@@ -322,7 +326,7 @@ test('practice actions and revision polls return only the displayed exercise and
   assert.equal(historical.attempts[0].result.hook?.status, 'ready');
   const final = JSON.parse((await request('/api/state')).text);
   assert.deepEqual(historical.practice, final.practice);
-  assert.deepEqual(historical.attempts, final.attempts);
+  assert.deepEqual(final.attempts, answered.attempts);
   assert.equal(final.revision - final.practiceRevision, afterThread.revision - afterThread.practiceRevision,
     'the practice session, reveal hook, skip and rule answer all left the journal blob alone');
 
@@ -332,6 +336,7 @@ test('practice actions and revision polls return only the displayed exercise and
     (SELECT count(*) FROM events) AS events,
     (SELECT count(*) FROM judgments) AS judgments FROM journal`).get();
   const beforeLookup = evidence();
+  assert.deepEqual(JSON.parse((await request(receipt)).text), { committed: true });
   const shell = JSON.parse((await request('/api/state?view=attempt')).text);
   assert.deepEqual(shell.practice, historical.practice);
   assert.deepEqual(shell.attempts, [], 'the bookmarked page fetches its own attempt');

@@ -70,8 +70,8 @@ test('reload recovers a committed removal with the same ID', async ({ page, fixt
   await expect(page.locator('#session-message')).toHaveText('Undid removal of 分心.');
 });
 
-test('Flag updates just the linked answer and survives a reload', async ({ page, fixtureURL }) => {
-  const { attempts } = await (await page.request.get(fixtureURL + '/api/state')).json();
+test('Flag updates just the linked answer and survives a reload', async ({ page, fixtureURL, fixtureSnapshot }) => {
+  const { attempts } = await fixtureSnapshot();
   const id = attempts.at(-2).id;
   await page.goto(fixtureURL + '/#practice/attempt/' + id);
   const detail = page.locator('#attempt-detail');
@@ -114,4 +114,46 @@ test('removal and Undo preserve Tutor and refresh History on exit', async ({ pag
       await page.evaluate(() => { location.hash = 'practice'; });
     }
   }
+});
+
+test.describe('interrupted practice in an older tab', () => {
+  test.use({ fixtureDeck: 'keyboard' });
+
+  test('reload replays only confirmed actions after another tab moves on', async ({ page, fixtureURL, fixtureSnapshot }) => {
+    let { practice } = await fixtureSnapshot();
+    async function act(type, fields) {
+      const data = { id: crypto.randomUUID(), type, cardId: practice.card.id, ...fields };
+      const response = await page.request.post(fixtureURL + '/api/action', { data, headers: { Origin: fixtureURL } });
+      expect(response.ok()).toBe(true);
+      ({ practice } = await response.json());
+      return data;
+    }
+    const reveal = await act('reveal');
+    await act('next');
+    const answer = await act('answer', { answer: '只是' });
+    await act('next');
+    const check = await act('refreshChoice', { choice: 'checked' });
+    await act('next');
+    await act('next'); // Lesson
+    const read = await act('reveal'); // Revealing a read check doesn't create an attempt.
+    await act('answer', { answer: 'Knew it' });
+    const stored = await fixtureSnapshot();
+    const latest = stored.attempts.at(-1);
+    const feedback = page.locator('#practice-body .practice-judgment');
+    await page.goto(fixtureURL + '/#practice');
+    await expect(feedback).toHaveText(latest.answer);
+
+    // Restore each pending request as left in session storage before its response arrived.
+    for (const pending of [reveal, answer, check, read]) {
+      await page.evaluate(pending => sessionStorage.setItem(document.body.dataset.uiKey, JSON.stringify({ pending })), pending);
+      const replay = page.waitForResponse(r => r.url().endsWith('/api/action') && r.request().postDataJSON().id === pending.id);
+      await page.reload();
+      const response = await replay;
+      expect(response.ok()).toBe(true);
+      expect(response.request().postDataJSON()).toEqual(pending);
+      await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem(document.body.dataset.uiKey)).pending)).toBeUndefined();
+      await expect(feedback).toHaveText(latest.answer);
+    }
+    expect((await fixtureSnapshot()).attempts.map(a => a.id)).toEqual(stored.attempts.map(a => a.id));
+  });
 });

@@ -283,7 +283,9 @@ test('the sealed private journal reopens through HTTP after import and restart',
   assert.equal(await savedRow(a, fixture.hidden), null);
   assert.equal((await savedRow(a, fixture.visible)).save.attachmentId, fixture.attachmentId);
   assert.deepEqual(state.tutor.map(t => t.text), fixture.view.tutor.map(t => t.text));
-  assert.deepEqual(state.attempts.map(t => t.id), fixture.view.attempts.map(t => t.id));
+  const attempts = await a.storedAttempts();
+  assert.deepEqual(attempts.map(t => t.id), fixture.view.attempts.map(t => t.id));
+  assert.deepEqual(state.attempts.map(t => t.id), [attempts.at(-1).id]);
   assert.equal(state.reading.positions.web, 'body2');
   assert.equal((await a.json('/api/reading/doc')).paragraphs[0].id, 'p1');
   assert.equal((await savedRow(a, fixture.external)).save.id, fixture.external);
@@ -296,7 +298,7 @@ test('the sealed private journal reopens through HTTP after import and restart',
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
   }
   const b = await a.account('B');
-  assert.equal((await b.request('/api/practice/attempt?attemptId=' + state.attempts[0].id)).status, 404);
+  assert.equal((await b.request('/api/practice/attempt?attemptId=' + attempts[0].id)).status, 404);
   assert.equal((await b.request('/api/reading/doc')).status, 404);
 
   assert.equal(await savedRow(b, fixture.external), null);
@@ -306,7 +308,9 @@ test('the sealed private journal reopens through HTTP after import and restart',
   const word = (await savedRow(a, piece.id)).words.find(item => item.id === piece.id);
   assert.equal(word.note, 'kitchen words');
   assert.equal(word.sentence, '水壶坏了，跟停电____。');
-  const attempt = state.attempts.find(a => a.card.id === piece.practice.cardId);
+  const earlier = attempts.find(a => a.card.id === piece.practice.cardId);
+  const { attempt } = await a.json('/api/practice/attempt?attemptId=' + earlier.id);
+  assert.equal(attempt.id, earlier.id);
   assert.equal(word.href, '#practice/attempt/' + attempt.id);
   const save = { id: randomUUID(), type: 'capturePractice', selection: {
     cardId: attempt.card.id, visit: { attemptId: attempt.id }, part: 'prompt', text: attempt.card.prompt,
@@ -317,11 +321,14 @@ test('the sealed private journal reopens through HTTP after import and restart',
   await a.act(save);
   await a.restart('worker');
   const replay = await a.act(save);
+  assert.deepEqual(await a.json('/api/practice?committed=' + save.id), { committed: true });
+  assert.deepEqual(await b.json('/api/practice?committed=' + save.id), { committed: false });
   const practiceWords = await a.pools.admin.query(
     "select title from journal.saved_items where learner_id=$1 and kind='Practice' order by sequence", [a.ids.A]);
   assert.deepEqual(practiceWords.rows.map(p => p.title), ['水壶', '停电']);
   assert.equal((await savedRow(a, save.id)).words.find(item => item.id === save.id).title, '停电');
   assert.deepEqual(replay.attempts, state.attempts);
+  assert.deepEqual(await a.storedAttempts(), attempts);
 });
 
 test('live service refuses an incomplete provider configuration without printing credentials', () => {

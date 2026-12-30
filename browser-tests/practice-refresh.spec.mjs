@@ -138,7 +138,7 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
   await expect(practice.getByRole('button', { name: 'Let me check', exact: true })).toBeVisible();
 
   const attempts = async () => {
-    const state = await (await request.get(fixtureURL + '/api/state')).json();
+    const state = await fixtureSnapshot();
     return state.attempts.filter(attempt => attempt.card.id === source.cardId).map(attempt => attempt.answer);
   };
   expect(await attempts()).toEqual([]);
@@ -160,7 +160,10 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
   expect((await targetLookup).ok()).toBe(true);
   await expect(lookup.locator('.an-term')).toContainText(target);
   await expect(lookup.locator('.an-gloss')).toHaveText('Get distracted or lose focus.');
-  await lookup.getByRole('button', { name: 'Close lookup' }).click();
+  await save.click();
+  await expect(lookup).toBeHidden();
+  expect((await fixtureSnapshot()).saved.some(item => item.practice && item.title === target)).toBe(true);
+  await page.reload();
   await expect(lookup).toBeHidden();
   await expect(prompt.locator('mark')).toHaveText(target);
   await expect(meaning).toContainText(/distracted/i);

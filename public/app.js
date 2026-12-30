@@ -171,16 +171,10 @@ function readingFrom(updated) {
   readingRevision = updated.revision;
   return updated.reading;
 }
-let fullPracticeRevision;
-const compactAttemptRevisions = new WeakMap();
 let refreshAfterPractice = false;
 let historyBootstrap = false;
-function mergeAttempts(older, newer) {
-  const byId = new Map(older.map(attempt => [attempt.id, attempt]));
-  for (const attempt of newer) byId.set(attempt.id, attempt);
-  return [...byId.values()];
-}
 function setFullState(updated, fromHistory = false) {
+  updateOpenAttempt(updated.practiceRevision, updated.attempts);
   // revision orders complete journal snapshots. Compact replies advance only
   // practiceRevision, so preserve their newer card when a slower chat lands.
   if (state && updated.revision < state.revision) return false;
@@ -188,11 +182,10 @@ function setFullState(updated, fromHistory = false) {
   updated.reading = readingFrom(updated);
   updated.annotationThreads = visibleAnnotations(updated);
   const newerPractice = state && state.practiceRevision > updated.practiceRevision;
-  fullPracticeRevision = updated.practiceRevision;
   if (newerPractice) {
     const laterNotes = state.tutor.filter(turn => turn.kind === 'observation' && !updated.tutor.some(m => m.id === turn.id));
     state = { ...updated, practice: state.practice, practiceRevision: state.practiceRevision,
-      notice: state.notice, attempts: mergeAttempts(updated.attempts, state.attempts), tutor: [...updated.tutor, ...laterNotes] };
+      notice: state.notice, attempts: state.attempts, tutor: [...updated.tutor, ...laterNotes] };
   } else state = updated;
   photos.refresh(updated.photoSession);
   refreshAfterPractice = Boolean(newerPractice);
@@ -1295,15 +1288,17 @@ function readAttempt(id, signal) {
   return journalRequest('/api/practice/attempt?' + params, { cache: 'no-store', signal }).then(responseJson);
 }
 function displayedAttempt(id) {
-  if (attemptPage?.attempt?.id !== id) return;
-  // Flag can land before or after an attempt read. A newer deck alone says
-  // nothing about this answer unless its response included the attempt.
-  if (state.practiceRevision > attemptPage.revision) {
-    const cached = state.attempts.find(a => a.id === id);
-    const revision = compactAttemptRevisions.get(cached) ?? fullPracticeRevision;
-    if (revision > attemptPage.revision) return cached;
-  }
-  return attemptPage.attempt;
+  if (attemptPage?.attempt?.id === id) return attemptPage.attempt;
+}
+
+// Order the open answer independently of the deck. Even a late action reply
+// can carry a flag or topic preference missing from a newer page snapshot.
+function updateOpenAttempt(revision, attempts) {
+  const target = route();
+  if (target.page !== 'practice' || target.kind !== 'attempt') return;
+  const attempt = attempts.find(a => a.id === target.id);
+  if (attempt && (!displayedAttempt(target.id) || revision >= attemptPage.revision))
+    attemptPage = { revision, attempt };
 }
 
 async function openAttemptPage(id) {
@@ -1320,7 +1315,8 @@ async function openAttemptPage(id) {
       retry: err.status !== 404 };
   }
   if (location.hash !== hash || controller.signal.aborted) return false;
-  attemptPage = detail;
+  if (detail.attempt) updateOpenAttempt(detail.revision, [detail.attempt]);
+  else if (!displayedAttempt(id)) attemptPage = detail;
   renderPractice();
   if (!ui.tutorOpen && document.activeElement === document.body) {
     const record = get('attempt-detail');
@@ -1335,10 +1331,9 @@ function cancelPracticePoll() {
   practicePoll = undefined;
 }
 function mergePracticeView({ revision, practice, attempts, notice, observations }) {
-  // History links can still open an older attempt during this visit.
+  updateOpenAttempt(revision, attempts);
   if (revision < state.practiceRevision) return;
-  state = { ...state, practiceRevision: revision, practice, notice, attempts: mergeAttempts(state.attempts, attempts) };
-  for (const attempt of attempts) compactAttemptRevisions.set(attempt, revision);
+  state = { ...state, practiceRevision: revision, practice, notice, attempts };
   renderPracticeTicket();
   const latest = observations.filter(note => !state.tutor.some(turn => turn.id === note.id));
   if (latest.length) {
@@ -1375,7 +1370,7 @@ function schedulePracticePoll() {
     practicePoll = undefined;
     if (updated) {
       const recovering = state.practice.pendingRecall && !state.practice.card;
-      if (target.kind === 'attempt') attemptPage = updated;
+      if (target.kind === 'attempt') updateOpenAttempt(updated.revision, [updated.attempt]);
       else mergePracticeView(updated);
       renderPractice();
       if (recovering && page === 'practice' && !target.kind && practiceOffer(state.practice).start)
@@ -2045,12 +2040,19 @@ async function load(initialState) {
     if (ui.pending && !busy) {
       const action = ui.pending;
       let committed = hasCommittedTurn(action);
-      if (action.type === 'capturePractice' || action.type === 'captureMessage' ||
-          action.type === 'capture' && (action.captureIntent === 'keep' || action.photoPath)) {
-        try { ({ committed } = await readHistory({ committed: action.id })); }
-        catch { /* Keep the original request available for Retry. */ }
-        if (ui.pending !== action || busy) return;
-      }
+      try {
+        if (action.type === 'capturePractice' || action.type === 'captureMessage' ||
+            action.type === 'capture' && (action.captureIntent === 'keep' || action.photoPath)) {
+          ({ committed } = await readHistory({ committed: action.id }));
+        } else if (['answer', 'reveal', 'refreshChoice', 'lessOfThisTopic'].includes(action.type)) {
+          // A read-check reveal has no answer yet, and another tab can advance
+          // past a saved answer. Check the receipt before replaying the same ID.
+          const params = new URLSearchParams({ committed: action.id });
+          const response = await journalRequest('/api/practice?' + params, { cache: 'no-store' });
+          ({ committed } = await responseJson(response));
+        }
+      } catch { /* Keep the original request available for Retry. */ }
+      if (ui.pending !== action || busy) return;
       if (committed) await runAction(action);
       else showPendingError('The previous request was interrupted. Retry to recover it.');
     }
@@ -2073,10 +2075,6 @@ function hasCommittedTurn(action) {
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
   if (action.type === 'withdrawAdmission' && state.practice.undoRemoval?.withdrawalId === action.id) return true;
-  if (action.type === 'answer' && state.practice.pendingRecall?.id === action.id) return true;
-  if (action.type === 'answer' || action.type === 'reveal' || action.type === 'refreshChoice')
-    return state.attempts.some(a => a.id === action.id);
-  if (action.type === 'lessOfThisTopic') return state.attempts.some(a => a.id === action.attemptId && a.topicPreference);
   return false;
 }
 function showPendingError(message) {

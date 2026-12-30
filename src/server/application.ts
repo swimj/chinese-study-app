@@ -286,6 +286,12 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
     }
     if (req.method === 'GET' && req.url?.split('?')[0] === '/api/practice') {
       const params = new URL(req.url, 'http://localhost').searchParams;
+      const committed = params.get('committed');
+      if (committed !== null) {
+        if (!committed || params.size !== 1) throw new RequestError(400, 'Expected one action ID.');
+        await json(200, { committed: journal.hasReceipt(committed) });
+        return;
+      }
       const revision = params.get('revision');
       if (revision !== null && (!/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision))))
         throw new RequestError(400, 'Invalid practice revision.');

@@ -66,7 +66,19 @@ Browser state and full action replies use `getHome` and `actHome` in
 [src/journal.ts](src/journal.ts). They carry 15 [History](design/home.md#history)
 previews, the selections needed by the message and practice toolbars, and
 the data other rooms use. Internal full views still expose saved items,
-definitions, exchange summaries and activity for tools and import checks.
+definitions, exchange summaries, activity and all attempts for tools and import checks.
+
+Home and compact practice replies include the latest attempt and the one for
+the displayed result or refresh choice. An action such as flagging an older
+answer also returns the affected attempt. History and Tutor links open one
+answer through `GET /api/practice/attempt?attemptId=…`. The browser tracks
+that answer’s revision separately because a newer deck can omit it.
+
+After an interrupted answer, reveal, refresh choice or topic preference, the
+browser checks `GET /api/practice?committed=…` with the original action ID.
+This returns only whether the learner has a receipt. A read-check reveal
+can have a receipt before there is an answer. The browser replays confirmed
+actions with the same ID and keeps unconfirmed requests available for Retry.
 
 [History](src/reading/history-page.ts) groups the signed-in learner’s
 snapshot before paging. `X-Journal-Zone` supplies the device time zone for
