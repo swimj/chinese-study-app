@@ -27,7 +27,18 @@ function openComposer(ui = {}, canSubmit = () => true, guide, refresh) {
   const actions = [];
   const form = get('word-form');
   form.requestSubmit = () => form.onsubmit({ preventDefault() {} });
-  const capture = createCapture({ get, ui, canSubmit, guide, refresh, persist() {}, submit: action => actions.push(action) });
+  const capture = createCapture({ get, ui, canSubmit, guide, refresh, persist() {}, submit(action) {
+    actions.push(action);
+    ui.stashPendingId = String(actions.length);
+    ui.pending = { ...action, id: ui.stashPendingId };
+    capture.setBusy(true, true);
+  } });
+  function confirm() {
+    const action = ui.pending;
+    delete ui.pending;
+    capture.confirmed(action);
+    capture.setBusy(false, false);
+  }
   if (!get('stash-choices').hidden) get('stash-anything').click();
   function type(id, value) {
     get(id).value = value;
@@ -37,7 +48,7 @@ function openComposer(ui = {}, canSubmit = () => true, guide, refresh) {
     get(id).focus();
     form.onkeydown({ target: get(id), key, preventDefault() {}, ...extra });
   }
-  return { actions, get, type, key, focused: () => document.activeElement.id, send: form.requestSubmit, restore: capture.restore, watch: capture.watch };
+  return { actions, get, type, key, confirm, capture, focused: () => document.activeElement.id, send: form.requestSubmit, restore: capture.restore, watch: capture.watch };
 }
 test('the first step buffers Han text even while the server is unavailable; reload resumes the same draft', () => {
   const ui = {};
@@ -63,6 +74,8 @@ test('the first step buffers Han text even while the server is unavailable; relo
   assert.deepEqual(reopened.actions, []);
   reopened.key('word-context', 'Enter');
   assert.deepEqual(reopened.actions, [{ type: 'capture', captureKind: 'anything', text: '值得一看', context: 'a podcast' }]);
+  assert.equal(ui.wordDraft, '值得一看');
+  reopened.confirm();
   assert.equal(ui.wordStep, undefined);
   assert.equal(ui.wordDraft, '');
 });
@@ -77,6 +90,8 @@ test('blank Enter sends just the word once, including after reloading a blank co
   assert.deepEqual(resumed.actions, []);
   resumed.key('word-context', 'Enter');
   assert.deepEqual(resumed.actions, [{ type: 'capture', captureKind: 'anything', text: '试点' }]);
+  assert.equal(resumed.focused(), 'word-context');
+  resumed.confirm();
   assert.equal(resumed.focused(), 'word-text');
 });
 
@@ -104,28 +119,53 @@ test('English and standalone URLs bypass context, including URLs with a Han path
   }
 });
 
-test('sending frees the composer immediately and preserves both pending input and the next draft', () => {
-  const ui = { wordDraft: '值得', wordContext: 'a podcast' };
-  let pending = false;
-  const slip = openComposer(ui, () => !pending);
+test('a delayed save locks the entry and its context until confirmed', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const ui = { wordDraft: '值得', wordContext: 'a podcast', wordStep: 'context' };
+  const slip = openComposer(ui);
   slip.send();
-  slip.send();
-  const [first] = slip.actions;
-  assert.deepEqual(first, { type: 'capture', captureKind: 'anything', text: '值得', context: 'a podcast' });
+  slip.key('word-context', 'Enter');
+  slip.key('word-context', 'Escape');
+  slip.get('word-back').click();
+  assert.deepEqual(slip.actions, [{ type: 'capture', captureKind: 'anything', text: '值得', context: 'a podcast' }]);
+  assert.equal(slip.get('word-text').value, '值得');
+  assert.equal(slip.get('word-context').value, 'a podcast');
+  assert.equal(slip.get('word-context').readOnly, true);
+  assert.equal(slip.get('word-context').hidden, false);
+  const button = slip.get('capture-submit');
+  t.mock.timers.tick(219);
+  assert.equal(button.dataset.waiting, undefined);
+  assert.equal(slip.get('stash-wait').textContent, '');
+  t.mock.timers.tick(1);
+  assert.equal(button.dataset.waiting, '');
+  assert.equal(slip.get('stash-wait').textContent, 'Saving…');
+  slip.confirm();
+  assert.equal(button.dataset.waiting, undefined);
+  assert.equal(slip.get('stash-wait').textContent, '');
   assert.equal(slip.get('word-text').value, '');
   assert.equal(slip.get('word-context').value, '');
-  pending = true;
+  assert.equal(slip.focused(), 'word-text');
   slip.type('word-text', 'https://example.org/article');
   slip.send();
-  assert.deepEqual(slip.actions, [first]);
-  assert.equal(ui.wordDraft, 'https://example.org/article');
-  pending = false;
-  slip.send();
   assert.deepEqual(slip.actions[1], { type: 'capture', captureKind: 'anything', text: 'https://example.org/article' });
-  slip.restore(first);
+  slip.confirm();
+  t.mock.timers.tick(250);
+  assert.equal(button.dataset.waiting, undefined);
+});
+
+test('an older tab keeps an independent draft across confirmation or rejection', () => {
+  const pending = { id: 'old', type: 'capture', captureKind: 'anything', text: '值得', context: 'a podcast' };
+  const ui = { pending, wordDraft: 'A newer note' };
+  const slip = openComposer(ui);
+  slip.confirm();
+  assert.equal(slip.get('word-text').value, 'A newer note');
+  slip.restore(pending);
+  assert.equal(slip.get('word-text').value, 'A newer note');
+  assert.equal(ui.captureHandoffs[0].text, '值得');
+  slip.get('word-form').ownerDocument.querySelector('.capture-handoff button').click();
   assert.equal(slip.get('word-text').value, '值得');
   assert.equal(ui.wordContext, 'a podcast');
-  assert.equal(slip.get('word-context').hidden, false);
+  assert.equal(ui.captureHandoffs[0].text, 'A newer note');
   assert.equal(slip.focused(), 'word-context');
 });
 
@@ -140,19 +180,22 @@ test('a restored screenshot can be resent without an optional note', () => {
   assert.equal(ui.wordAttachmentId, attachmentId);
   slip.key('word-text', 'Enter');
   assert.deepEqual(slip.actions, [{ type: 'capture', captureKind: 'anything', text: '', attachmentId }]);
+  assert.equal(ui.wordAttachmentId, attachmentId);
+  slip.confirm();
   assert.equal(ui.wordAttachmentId, undefined);
 });
 
 function phraseGuide(text) {
   const reply = Promise.withResolvers();
-  const composer = openComposer({ stashKind: 'phrase', wordDraft: text }, () => true, () => reply.promise);
+  const ui = { stashKind: 'phrase', wordDraft: text };
+  const composer = openComposer(ui, () => true, () => reply.promise);
   composer.send();
   const choice = label => [...composer.get('stash-actions').children].find(el => el.textContent === label);
   async function suggest(result) {
     reply.resolve(result);
     await reply.promise;
   }
-  return { ...composer, choice, suggest };
+  return { ...composer, choice, suggest, ui };
 }
 
 test('a tailored suggestion sends the displayed question about the original phrase', async () => {
@@ -181,6 +224,47 @@ test('checking understanding keeps the interpretation through Back and sends it 
   assert.equal(get('stash-response').value, response);
   send();
   assert.deepEqual(actions, [{ type: 'capture', captureKind: 'phrase', text, captureIntent: 'understanding', response }]);
+});
+
+test('the selected option stays put through a late guide, reload and retry', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { choice, get, suggest, ui, actions } = phraseGuide('我昨天有去超市');
+  t.mock.timers.tick(250);
+  const button = choice('Check my wording');
+  button.click();
+  button.click();
+  choice('Something else…').click();
+  await suggest({ actions: ['tone', 'explain'], suggestion: 'Why use 有?' });
+  t.mock.timers.tick(220);
+  assert.equal(button.dataset.waiting, '');
+  assert.equal(get('stash-suggestion').hidden, true);
+  assert.equal(actions.length, 1);
+  const resumed = openComposer(structuredClone(ui));
+  resumed.capture.setBusy(true, true);
+  t.mock.timers.tick(220);
+  assert.equal(resumed.get('stash-actions').querySelector('[data-waiting]').textContent, 'Check my wording');
+  resumed.confirm();
+  assert.equal(resumed.get('stash-guide').hidden, true);
+});
+
+test('a typed reply stays editable after rejection and survives reload while pending', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const slip = phraseGuide('你可真行');
+  await slip.suggest({ actions: ['tone', 'explain'] });
+  slip.choice('What tone does this have?').click();
+  slip.type('stash-response', 'After I got to the station');
+  slip.send();
+  t.mock.timers.tick(220);
+  assert.equal(slip.get('stash-confirm').dataset.waiting, '');
+  assert.equal(slip.get('stash-response').readOnly, true);
+  const resumed = openComposer(structuredClone(slip.ui));
+  assert.equal(resumed.get('stash-response').value, 'After I got to the station');
+  resumed.restore(slip.ui.pending, 400);
+  resumed.capture.setBusy(false, false);
+  assert.equal(resumed.get('stash-response').readOnly, false);
+  resumed.type('stash-response', 'After I missed the train');
+  resumed.send();
+  assert.equal(resumed.actions[0].response, 'After I missed the train');
 });
 
 test('a late guide cannot interrupt a switch to free input or overwrite its draft', async t => {

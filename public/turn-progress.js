@@ -1,5 +1,3 @@
-import { showScreenshot, attachmentUrl } from './images.js';
-
 // Practice shows the same small ellipsis for routine waits. The live region
 // enclosing it still announces what the learner is waiting for.
 export function practiceWait(label) {
@@ -17,13 +15,8 @@ export function practiceWait(label) {
 export function createTurnProgress({ get, retryPending }) {
   const box = document.createElement('div');
   box.className = 'turn-progress';
-  const image = document.createElement('img');
-  image.className = 'turn-attachment';
-  image.alt = 'Submitted screenshot';
   const submitted = document.createElement('p');
   submitted.className = 'turn-submitted';
-  const source = document.createElement('p');
-  source.className = 'turn-source';
   const footer = document.createElement('div');
   footer.className = 'turn-progress-line';
   const status = document.createElement('span');
@@ -34,19 +27,14 @@ export function createTurnProgress({ get, retryPending }) {
   retry.dataset.turnRetry = '';
   retry.onclick = retryPending;
   footer.append(status, retry);
-  box.append(image, submitted, source, footer);
+  box.append(submitted, footer);
 
   // Keep the same nodes through navigation, retry, and unrelated state renders.
-  function show(container, { before = null, text = '', context = '', attachmentId, label }, { busy, error }) {
+  function show(container, { before = null, text = '', label }, { busy, error }) {
     const focusingRetry = document.activeElement === retry;
     if (box.parentElement !== container) container.insertBefore(box, before);
-    const screenshot = attachmentUrl(attachmentId);
-    image.hidden = !screenshot;
-    showScreenshot(image, screenshot);
     if (submitted.textContent !== text) submitted.textContent = text;
     submitted.hidden = !text;
-    if (source.textContent !== context) source.textContent = context;
-    source.hidden = !context;
     const message = busy ? label : error || 'The journal hasn’t confirmed this yet.';
     const waitingInPractice = busy && container.closest('.practice-paper') !== null;
     if (status.textContent !== message || Boolean(status.firstElementChild) !== waitingInPractice)
@@ -71,16 +59,9 @@ export function createTurnProgress({ get, retryPending }) {
     exercise?.classList.toggle('answer-submitted', Boolean(answering));
     switch (action?.type) {
       case 'capture': {
+        if (!action.photoPath || pending.busy) break;
         const form = get('word-form');
-        // The photo stays in its original form until the receipt arrives.
-        if (action.photoPath) {
-          if (pending.busy) break;
-          show(form.parentElement, { before: form }, pending);
-          return;
-        }
-        show(form.parentElement, {
-          before: form, text: action.text, context: action.context, attachmentId: action.attachmentId, label: 'Sending…',
-        }, pending);
+        show(form.parentElement, { before: form }, pending);
         return;
       }
       case 'answer':

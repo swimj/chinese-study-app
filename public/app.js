@@ -296,7 +296,7 @@ const photos = createPhotoExploration({
 });
 const capture = createCapture({
   onExplore: (photoSession, preview) => photos.open(photoSession, get('stash-photo'), preview),
-  get, submit, ui, persist,
+  get, submit, ui, persist, retryPending,
   guide: body => postJson('/api/capture-guide', body),
   savedPieceHref,
   openReading(url) { importUrl = url; location.hash = 'home/import'; },
@@ -838,6 +838,7 @@ function markBusy(value) {
   get('retry').disabled = value;
   schedulePracticePoll();
   const waiting = value || !state || Boolean(ui.pending);
+  capture.setBusy(value, waiting, pendingError);
   const chatting = value && ui.pending?.type === 'tutor';
   get('pending').textContent = chatting ? 'Waiting for a reply…' : '';
   renderPending();
@@ -2172,6 +2173,7 @@ async function runAction(action) {
     }
   }
   ui.pending = action;
+  if (!isRetry && action.type === 'capture' && !action.photoPath) ui.stashPendingId = action.id;
   if (action.attachmentId && !isRetry && action.type === 'tutor') images.clear('tutor');
   if (action.type === 'tutor') renderTutorContext();
   pendingError = '';
@@ -2206,6 +2208,7 @@ async function runAction(action) {
       delete ui.practiceDraft;
     }
     delete ui.pending;
+    if (action.type === 'capture') capture.confirmed(action);
     if (action.type === 'tutor') {
       delete ui.pendingTutorContext;
       if (ui.questionId) {

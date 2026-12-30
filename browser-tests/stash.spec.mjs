@@ -48,6 +48,63 @@ test('five equal choices, a resumable word draft and an explicit save', async ({
   await expect(page.locator('#tutor-history .selected-exchange')).toContainText('透透气');
 });
 
+test('a line stays in place until its receipt, including a lost response and reload', { tag: '@chrome-phone' }, async ({ page, isMobile }) => {
+  const field = page.locator('#word-text');
+  const keep = page.locator('#stash-keep');
+  const text = '我们改天再去吧。';
+  await page.locator('#stash-phrase').click();
+  await field.fill(text);
+  const positions = () => page.locator('#word-heading, #word-text, #stash-keep, #wall-practice')
+    .evaluateAll(items => items.map(el => el.getBoundingClientRect().toJSON()));
+  const before = await positions();
+  const gate = Promise.withResolvers();
+  const actions = [];
+  await page.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type !== 'capture') return route.continue();
+    actions.push(action);
+    if (actions.length === 1) {
+      await gate.promise;
+      await route.fetch();
+      return route.abort();
+    }
+    return route.continue();
+  });
+  if (isMobile) await keep.tap();
+  else await keep.press('Enter');
+  try {
+    await expect(keep).toHaveAttribute('data-waiting', '');
+    await expect(page.locator('#stash-wait')).toHaveText('Saving…');
+    await expect(field).not.toBeEditable();
+    await expect(field).toHaveValue(text);
+    await keep.press('Enter');
+    expect(await positions()).toEqual(before);
+    await page.getByRole('link', { name: 'Library', exact: true }).click();
+    await page.getByRole('link', { name: 'Home', exact: true }).click();
+    await expect(keep).toHaveAttribute('data-waiting', '');
+    await expect(field).toHaveValue(text);
+  } finally { gate.resolve(); }
+  await expect(page.locator('#stash-failure button')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#stash-receipt a')).toBeVisible();
+  await expect(field).toHaveValue('');
+  expect(actions).toHaveLength(2);
+  expect(actions[1]).toEqual(actions[0]);
+  await expect(page.locator('.history-entry').filter({ hasText: text })).toHaveCount(1);
+});
+
+test('a confirmed Stash link opens import and returns focus to the empty field', async ({ page }) => {
+  await page.locator('#stash-anything').click();
+  const field = page.locator('#word-text');
+  const url = 'https://example.org/reading';
+  await field.fill(url);
+  await field.press('Enter');
+  await expect(page.locator('#reader-url')).toHaveValue(url);
+  await page.locator('#close-import').click();
+  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
+});
+
 test('defer a photo, reopen its original from History and return to Explore on the next visit', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#stash-photo').press('Enter');

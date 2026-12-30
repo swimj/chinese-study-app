@@ -78,9 +78,9 @@
                         <button type="button" id="word-back" hidden></button>
                         <button type="button" id="stash-context" hidden>+ Context</button>
                         <button type="button" id="capture-attach" data-icon="image" aria-label="Attach screenshot" title="Attach screenshot"></button>
-                        <button type="button" id="stash-keep" data-mutation hidden>Just keep it</button>
+                        <button type="button" id="stash-keep" hidden>Just keep it</button>
                         <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
-                        <button type="submit" id="capture-submit" class="capture-action" data-mutation hidden><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
+                        <button type="submit" id="capture-submit" class="capture-action" hidden><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
                       </div>
                       <div id="stash-guide" hidden>
                         <div id="stash-actions"></div>
@@ -92,10 +92,15 @@
                         <div id="stash-follow" hidden>
                           <label for="stash-response" id="stash-prompt"></label>
                           <textarea id="stash-response" rows="1" maxlength="2000"></textarea>
-                          <button type="submit" id="stash-confirm" class="capture-action" data-mutation>Send</button>
+                          <button type="submit" id="stash-confirm" class="capture-action">Send</button>
                         </div>
                       </div>
                     </form>
+                    <div id="stash-failure" hidden>
+                      <span role="status"></span>
+                      <button type="button">Retry</button>
+                    </div>
+                    <div id="stash-wait" class="sr" role="status"></div>
                   </div>
                 </section>
                 <div id="home-reply"></div>

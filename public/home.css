@@ -279,13 +279,12 @@ body[data-view="home"] #notice {
   gap: .3rem .65rem;
   margin-block-end: .65rem;
 }
-.capture-preview img, .capture .turn-attachment {
+.capture-preview img {
   display: block;
   max-inline-size: 100%;
   max-block-size: 7rem;
   border-radius: .2rem;
 }
-.capture .turn-attachment { margin-block-end: .35rem; }
 #capture-attach {
   display: inline-grid;
   place-items: center;
@@ -302,6 +301,8 @@ body[data-view="home"] #notice {
   font: .95rem/1.4 var(--serif);
 }
 .capture [aria-disabled="true"] { opacity: .62; cursor: default; }
+#word-form button[aria-disabled="true"]:not(#capture-attach, #capture-remove) { opacity: 1; text-decoration: none; }
+#word-form[aria-busy="true"] .capture-image-status[data-error="true"] { visibility: hidden; }
 .capture-image-status {
   margin: .4rem 0 0;
   color: var(--quiet);
@@ -329,6 +330,36 @@ body[data-view="home"] #notice {
   text-transform: uppercase;
 }
 .capture-action [aria-hidden] { color: #d1e2d8; font-weight: 400; }
+#stash-failure { color: var(--clay); font-size: .9rem; margin-top: .4rem; }
+#stash-failure button { margin-left: .5rem; text-decoration: underline; }
+#word-form button[data-waiting] {
+  position: relative;
+  color: var(--on);
+  background-color: var(--solid);
+  /* Keep the return arrow's exact footprint while the dots are visible. */
+  & [aria-hidden] { position: relative; visibility: hidden; }
+  & [aria-hidden]::after, &:not(#capture-submit)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    visibility: visible;
+    width: .25em;
+    height: .25em;
+    border-radius: 50%;
+    background: var(--on);
+    box-shadow: -.42em 0 var(--on), .42em 0 var(--on);
+  }
+  &:not(#capture-submit)::after { inset-block: auto .18em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #word-form button[data-waiting] {
+    animation: stash-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes stash-pulse {
+    50% { background-color: color-mix(in srgb, var(--ink) 75%, var(--solid)); }
+  }
+}
 #word-back {
   flex: 1 1 4rem;
   min-width: 0;
