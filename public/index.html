@@ -60,7 +60,10 @@
                       <div id="stash-navigation" hidden>
                         <button type="button" id="stash-back">← Back</button>
                         <strong id="stash-kind"></strong>
-                        <button type="button" id="stash-free">Actually anything</button>
+                        <span id="stash-next">
+                          <button type="button" id="stash-free">Actually anything</button>
+                          <button type="button" id="keep-stashing" aria-controls="history-stashes">Keep stashing</button>
+                        </span>
                       </div>
                       <div id="capture-preview" class="capture-preview" hidden>
                         <div id="photo-focus"><img id="capture-image" alt="Attached screenshot"></div>
@@ -130,9 +133,11 @@
               <div class="home-record">
                 <h2 id="history-title" hidden>History</h2>
                 <section id="home-history" hidden aria-labelledby="history-title">
+                  <div id="history-stashes"></div>
                   <div id="history-entries"></div>
                   <button type="button" id="history-earlier" hidden>Earlier entries ↓</button>
                 </section>
+                <div class="sr" role="status" id="stash-arrival"></div>
                 <p id="history-undated" hidden></p>
                 <ul id="undated-chats" aria-label="Undated chats" hidden></ul>
               </div>

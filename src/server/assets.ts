@@ -30,6 +30,7 @@ const files = new Map([
   ['/photo-session.js', ['photo-session.js', 'text/javascript']],
   ['/photo-session.css', ['photo-session.css', 'text/css']],
   ['/photo-exploration.js', ['photo-exploration.js', 'text/javascript']],
+  ['/stash-history.js', ['stash-history.js', 'text/javascript']],
   ['/capture.js', ['capture.js', 'text/javascript']],
   ['/capture-choices.js', ['capture-choices.js', 'text/javascript']],
   ['/tutor-previews.js', ['tutor-previews.js', 'text/javascript']],

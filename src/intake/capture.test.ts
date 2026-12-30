@@ -227,6 +227,19 @@ test('the screenshot demo leaves standalone text on the existing offline classif
   assert.equal(result.wordIntakes.length, 0);
 });
 
+test('reload checks receipts behind an outstanding question and two subsequent stashes', async t => {
+  const journal = openJournal(':memory:', demo);
+  t.after(() => journal.close());
+  const actions = [capture('When can I say 透透气?'), capture('散场'), capture('蜘蛛')];
+  const sends = actions.map(action => journal.act(action));
+  const checks = actions.map(action => journal.hasReceipt(action.id));
+  await Promise.all(sends);
+  assert.deepEqual(await Promise.all(checks), [true, true, true]);
+  assert.equal(await journal.hasReceipt(randomUUID()), false);
+  await Promise.all(actions.map(action => journal.act(action)));
+  assert.deepEqual(journal.get().tutor.filter(m => m.role === 'user').map(m => m.id), actions.map(a => a.id));
+});
+
 test('Home dispatches words, asks and reading drafts, and preserves the result on replay', async () => {
   const j = openJournal(':memory:', demo);
   try {

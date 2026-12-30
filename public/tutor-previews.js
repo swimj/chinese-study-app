@@ -24,6 +24,7 @@ export function createTutorPreviews({ get, ui, persist, openExchange, wordSwitch
   let turns;
   let shown;
   let questionIds = [];
+  let foregroundQuestion = false;
   let lastQuestion;
 
   function position() {
@@ -104,10 +105,14 @@ export function createTutorPreviews({ get, ui, persist, openExchange, wordSwitch
     ui.waitingForTutor ??= [];
     if (!ui.waitingForTutor.includes(result.id)) ui.waitingForTutor.push(result.id);
   }
-  function render(updated, conversation) {
+  function render(updated, conversation, inHistory) {
     state = updated;
     turns = conversation;
-    questionIds = turns.filter(turn => replyTarget(state, turn)).map(turn => turn.id).reverse();
+    const waiting = turns.filter(turn => replyTarget(state, turn));
+    questionIds = waiting.map(turn => turn.id).reverse();
+    // Keep all questions reachable inside Tutor. A background clarification
+    // already has a row in History and must not add a control above the draft.
+    foregroundQuestion = waiting.some(turn => !inHistory(turn.captureQuestionId || turn.wordIntakeId));
     questions.hidden = !questionIds.length;
     questions.textContent = questionIds.length > 1 ? 'Next question' : 'View question';
     function needsAttention(turn) {
@@ -142,5 +147,5 @@ export function createTutorPreviews({ get, ui, persist, openExchange, wordSwitch
     showNext();
     toggle.classList.toggle('needs-reply', unread.length > 0);
   }
-  return { track, render, opened, holdInline };
+  return { track, render, opened, holdInline, hasForegroundQuestion: () => foregroundQuestion };
 }

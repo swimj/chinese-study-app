@@ -212,6 +212,8 @@ test('a returning draft stays in its tab and signing out closes all views before
   await other.locator('#word-text').fill('Ada private question');
   await other.locator('#word-text').press('Enter');
   await sent.promise;
+  await other.locator('#keep-stashing').click();
+  await expect(other.locator('#history-stashes')).toContainText('Ada private question');
   other.on('pageerror', error => failures.push(error.name));
   await page.bringToFront();
   await page.locator('#exit').press('Enter');

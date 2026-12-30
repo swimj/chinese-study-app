@@ -261,3 +261,148 @@ test.describe('correcting a bare word', () => {
     await expect(row.getByRole('button')).toHaveCount(0);
   });
 });
+
+async function setAside(page, submit = '#capture-submit') {
+  await expect(page.locator('#keep-stashing')).toBeHidden();
+  await page.locator(submit).press('Enter');
+  await expect(page.locator('#keep-stashing')).toBeVisible();
+  await page.locator('#keep-stashing').press('Enter');
+  await expect(page.locator('#stash-choices button:focus')).toBeVisible();
+}
+
+test('Keep stashing sends three requests and a late tutor reply leaves the next draft alone', { tag: '@chrome-phone' }, async ({ page, isMobile }) => {
+  await page.clock.install();
+  const releases = Array.from({ length: 3 }, () => Promise.withResolvers());
+  const sent = [];
+  await page.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type !== 'capture') return route.continue();
+    const gate = releases[sent.length];
+    const response = await route.fetch();
+    sent.push(action.text);
+    await gate.promise;
+    await route.fulfill({ response });
+  });
+  const field = page.locator('#word-text');
+  const pending = page.locator('.history-stash');
+  const fresh = page.locator('.history-entry.stash-new');
+  try {
+    for (const [kind, text] of [['question', 'When can I say 透透气?'], ['word', '散场'], ['word', '蜘蛛']]) {
+      await page.locator('#stash-' + kind).click();
+      await field.fill(text);
+      await setAside(page);
+      await expect(pending.filter({ hasText: text })).toBeVisible();
+      await expect.poll(() => sent.at(-1)).toBe(text);
+    }
+    expect(sent).toEqual(['When can I say 透透气?', '散场', '蜘蛛']);
+    await page.locator('#stash-anything').click();
+    await page.locator('#capture-file').setInputFiles('test/river-postcard.jpg');
+    await expect(page.locator('#capture-image')).toBeVisible();
+    await field.fill('下次一起去');
+    await field.press('ArrowLeft');
+    if (isMobile) await page.evaluate(() => scrollTo(0, 140));
+    const draft = () => field.evaluate(el => [el.value, el.selectionStart, document.activeElement === el,
+      scrollY, el.getBoundingClientRect().top, document.querySelector('#capture-image').src]);
+    const before = await draft();
+    releases[2].resolve();
+    await expect(pending).toHaveCount(2);
+    releases[1].resolve();
+    await expect(pending).toHaveCount(1);
+    releases[0].resolve();
+    await expect(pending).toHaveCount(0);
+    await expect(fresh.locator('.stash-answer')).toBeVisible();
+    await expect(fresh.filter({ hasText: '蜘蛛' })).toContainText('散场');
+    await expect(page.locator('#tutor-bubble')).toBeHidden();
+    expect(await draft()).toEqual(before);
+    await fresh.filter({ hasText: '蜘蛛' }).click();
+    await expect(fresh).toHaveCount(1);
+    await page.reload();
+    await expect(field).toHaveValue('下次一起去');
+    await expect(page.locator('#capture-image')).toBeVisible();
+    await expect(fresh).toHaveCount(1);
+    await page.clock.fastForward(4 * 60 * 60 * 1000);
+    await expect(fresh).toHaveCount(0);
+  } finally {
+    for (const gate of releases) gate.resolve();
+  }
+});
+
+test('reload recovers a save and a link, and keeps an unreceived photo available for Retry', async ({ page }) => {
+  const field = page.locator('#word-text');
+  const held = Promise.withResolvers();
+  const captures = [];
+  await page.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type !== 'capture') return route.continue();
+    if (captures.length >= 3) return route.continue();
+    // Store only the first two. The tab closes before any responses arrive.
+    if (!action.photoPath) await route.fetch();
+    captures.push(action);
+    await held.promise;
+    await route.abort().catch(() => {});
+  });
+  const url = 'https://example.org/reading';
+  try {
+    await page.locator('#stash-phrase').click();
+    await field.fill('我们改天再去吧。');
+    await setAside(page, '#stash-keep');
+    await page.locator('#stash-anything').click();
+    await field.fill(url);
+    await setAside(page);
+    await page.locator('#capture-file').setInputFiles('test/river-postcard.jpg');
+    await expect(page.locator('#capture-image')).toBeVisible();
+    await field.fill('A photo to revisit');
+    await setAside(page, '#stash-keep');
+    await expect.poll(() => captures.length).toBe(3);
+    await page.locator('#stash-word').click();
+    await field.fill('窗台');
+    await page.locator('#stash-context').click();
+    await page.locator('#word-context').fill('A newer draft');
+    await page.reload();
+  } finally { held.resolve(); }
+  await expect(page.locator('.history-entry.stash-new').filter({ hasText: '改天' })).toHaveCount(1);
+  await expect(page.locator('#history-stashes').getByText('Import reading')).toBeVisible();
+  const failed = page.locator('.history-stash.not-saved');
+  await expect(failed).toContainText('Not saved');
+  await expect(failed).toContainText('A photo to revisit');
+  await expect(failed.locator('img')).toBeVisible();
+  await failed.getByText('Edit').click();
+  await expect(failed.locator('textarea')).toHaveValue('A photo to revisit');
+  await failed.getByText('Cancel').click();
+  const retry = page.waitForRequest(request => request.url().endsWith('/api/action') && request.postDataJSON().photoPath);
+  await failed.getByText('Retry').click();
+  expect((await retry).postDataJSON()).toEqual(captures[2]);
+  await expect(failed).toHaveCount(0);
+  await expect(page.locator('.history-entry').filter({ hasText: 'A photo to revisit' })).toHaveCount(1);
+  await expect(field).toHaveValue('窗台');
+  await expect(page.locator('#word-context')).toHaveValue('A newer draft');
+  await expect(page.locator('#reader-url')).toBeHidden();
+  await page.locator('#history-stashes').getByText('Import reading').click();
+  await expect(page.locator('#reader-url')).toHaveValue(url);
+});
+
+test('a practice action can wait behind a slow stash beyond the usual ten seconds', async ({ page }) => {
+  await page.clock.install();
+  const release = Promise.withResolvers();
+  await page.route('**/api/action', async route => {
+    const { type } = route.request().postDataJSON();
+    if (type !== 'capture' && type !== 'next') return route.continue();
+    const response = await route.fetch();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.locator('#stash-question').click();
+    await page.locator('#word-text').fill('When can I say 透透气?');
+    await setAside(page);
+    await page.locator('#wall-practice').click();
+    const body = page.locator('#practice-body');
+    await body.getByRole('button', { name: '只是', exact: true }).click();
+    await body.locator('.practice-next').press('Space');
+    await expect(page.locator('.turn-working')).toBeVisible();
+    await page.clock.fastForward(11_000);
+    await expect(page.locator('.turn-working')).toBeVisible();
+    release.resolve();
+    await expect(body.locator('.prompt mark')).toHaveText('分心');
+  } finally { release.resolve(); }
+});

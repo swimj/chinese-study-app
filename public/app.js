@@ -16,6 +16,7 @@ import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { answerParts, feedbackParts } from './practice-text.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, readingTurns, referenceForSource } from './reading.js';
+import { createStashHistory } from './stash-history.js';
 import { createHomeHistory } from './home-history.js';
 import { createLibrary } from './library.js';
 import { visibleAnnotations, dailyMixSummary, exhaustedDailyMix, practiceOffer, readingOffer, savedPieceHref } from './home.js';
@@ -294,13 +295,24 @@ const photos = createPhotoExploration({
   get, submit, canSubmit: () => Boolean(state && !busy && !ui.pending),
   onOpen() { if (ui.tutorOpen) setTutor(false); },
 });
+function openReading(url) {
+  importUrl = url;
+  location.hash = 'home/import';
+}
 const capture = createCapture({
+  keepStashing() {
+    if (!busy || ui.pending?.type !== 'capture') return false;
+    stashes.move(ui.pending);
+    delete ui.pending;
+    markBusy(false);
+    return true;
+  },
   onExplore: (photoSession, preview) => photos.open(photoSession, get('stash-photo'), preview),
   get, submit, ui, persist, retryPending,
   holdPreview: waiting => tutorPreviews.holdInline(waiting),
   guide: body => postJson('/api/capture-guide', body),
   savedPieceHref,
-  openReading(url) { importUrl = url; location.hash = 'home/import'; },
+  openReading,
   uploadScreenshot,
   canSubmit: () => Boolean(state && !busy && !ui.pending),
   refresh: refreshIntakeProgress,
@@ -450,7 +462,7 @@ desktop.addEventListener('change', () => {
 });
 function labelTutorToggle() {
   const open = tutorToggle.getAttribute('aria-expanded') === 'true';
-  const waiting = page !== 'read' && (!get('tutor-questions').hidden || tutorToggle.classList.contains('needs-reply'));
+  const waiting = page !== 'read' && (tutorPreviews.hasForegroundQuestion() || tutorToggle.classList.contains('needs-reply'));
   const draft = hasTutorDraft();
   const pending = ui.pending?.type === 'tutor' || ui.tutorRetry;
   tutorToggle.classList.toggle('resume', Boolean(waiting || draft || pending || ui.tutorContext));
@@ -510,7 +522,22 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
-const homeHistory = createHomeHistory({ openPhoto: photos.open, get, node, link, submit, loadReadingPreviews, readHistory, wordSwitch });
+const stashes = createStashHistory({
+  get, node, button, ui, persist, sendAction, openReading, committed: hasReceipt,
+  visibility: () => homeHistory.visibility(),
+  accept(updated) {
+    if (account?.signal.aborted) return;
+    // A newer snapshot may have beaten this receipt back to the page.
+    // Refresh History without running foreground navigation or focus effects.
+    if (updated.history.revision >= intakeRevision && setFullState(updated)) {
+      ++requestRevision;
+      renderTutor();
+      watchIntakeProgress();
+    }
+    homeHistory.render(state);
+  },
+});
+const homeHistory = createHomeHistory({ stashes, openPhoto: photos.open, get, node, link, submit, loadReadingPreviews, readHistory, wordSwitch });
 function renderWall() {
   renderPracticeTicket();
   const reading = readingOffer(state);
@@ -993,7 +1020,7 @@ function renderTutor(reading = Boolean(get('tutor-history').dataset.reading)) {
   });
   for (const extra of existing.slice(turns.length)) extra.remove();
   showQuestion();
-  tutorPreviews.render(state, tutorConversation());
+  tutorPreviews.render(state, tutorConversation(), stashes.inHistory);
   labelTutorToggle();
   if (!turns.length && ui.pending?.type !== 'tutor' && !ui.tutorRetry)
     log.replaceChildren(node('p', documentId ? readingLabel(state, documentId) : 'What’s on your mind?', 'sub'));
@@ -2039,6 +2066,7 @@ async function load(initialState) {
   }
   if (state && !loadFailed) {
     await navigate(true);
+    stashes.recover();
     if (ui.pending && !busy) {
       const action = ui.pending;
       let committed = hasCommittedTurn(action);
@@ -2049,9 +2077,7 @@ async function load(initialState) {
         } else if (['answer', 'reveal', 'refreshChoice', 'lessOfThisTopic'].includes(action.type)) {
           // A read-check reveal has no answer yet, and another tab can advance
           // past a saved answer. Check the receipt before replaying the same ID.
-          const params = new URLSearchParams({ committed: action.id });
-          const response = await journalRequest('/api/practice?' + params, { cache: 'no-store' });
-          ({ committed } = await responseJson(response));
+          committed = await hasReceipt(action.id);
         }
       } catch { /* Keep the original request available for Retry. */ }
       if (ui.pending !== action || busy) return;
@@ -2072,6 +2098,11 @@ async function reportTimeZone() {
   } catch {
     // The server's zone stands in until a later visit reports this one.
   }
+}
+async function hasReceipt(id) {
+  const params = new URLSearchParams({ committed: id });
+  const response = await journalRequest('/api/practice?' + params, { cache: 'no-store' });
+  return (await responseJson(response)).committed;
 }
 function hasCommittedTurn(action) {
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
@@ -2106,10 +2137,15 @@ const practiceTimeoutMs = 10_000;
 // page, including the final receipt, without limiting a progressing stream.
 const replySilenceMs = 90_000;
 async function sendAction(action, append = appendTutorText) {
-  actionRequests++;
-  cancelPracticePoll();
+  // Foreground captures already hold busy. After Keep stashing neither
+  // keyboard shortcuts nor practice polling should wait for their replies.
+  const blocksPractice = action.type !== 'capture';
+  if (blocksPractice) {
+    actionRequests++;
+    cancelPracticePoll();
+  }
   const chat = action.type === 'chat' || action.type === 'tutor';
-  const limit = quickPracticeTypes.has(action.type) ? practiceTimeoutMs
+  const limit = quickPracticeTypes.has(action.type) ? (stashes.saving() ? replySilenceMs : practiceTimeoutMs)
     : chat || action.type === 'answer' ? replySilenceMs : 0;
   const controller = new AbortController();
   const expired = Promise.withResolvers();
@@ -2144,7 +2180,7 @@ async function sendAction(action, append = appendTutorText) {
     return await Promise.race([receive(), expired.promise]);
   } finally {
     clearTimeout(timeout);
-    actionRequests--;
+    if (blocksPractice) actionRequests--;
     schedulePracticePoll();
   }
 }
@@ -2185,10 +2221,13 @@ async function runAction(action) {
   // Keep the minimized Tutor's notice in place. Showing it again on the next
   // pointerdown would move the practice controls out from under the click.
   if (!ui.tutorRetry || get('error-message').textContent !== tutorInterrupted) showError('');
+  let moved;
   try {
     // Keep the originating reading link with the pending bookmark for a retry, and off the wire.
     const { bookmarkOrigin, ...request } = action;
     const { documentId, recallPaused, ...updated } = await sendAction(request);
+    moved = stashes.find(action);
+    if (moved) return stashes.finish(moved, updated);
     const follow = action.type === 'tutor' && followsTutor();
     if (isImport && !documentId) throw new Error('The journal did not return a reading link.');
     const practiceOnly = action.type === 'answer' || quickPracticeTypes.has(action.type);
@@ -2255,6 +2294,9 @@ async function runAction(action) {
     return true;
   } catch (err) {
     if (account?.signal.aborted) return false;
+    if (moved) throw err;
+    moved = stashes.find(action);
+    if (moved) return stashes.finish(moved);
     if (isImport && err.status) {
       delete ui.pending;
       persist();
@@ -2293,10 +2335,12 @@ async function runAction(action) {
     } else showPendingError(err.message || 'Could not complete this action.');
     return false;
   } finally {
-    markBusy(false);
-    if (ui.tutorRetry && !ui.pending) displayPendingError();
-    // The learner may have left the card before its small response arrived.
-    if (refreshAfterPractice && route().page !== 'practice') await navigate();
+    if (!moved) {
+      markBusy(false);
+      if (ui.tutorRetry && !ui.pending) displayPendingError();
+      // The learner may have left the card before its small response arrived.
+      if (refreshAfterPractice && route().page !== 'practice') await navigate();
+    }
   }
 }
 function submit(fields) {

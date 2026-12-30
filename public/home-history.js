@@ -128,7 +128,7 @@ function createNoteDetails({ node, link, retryControl }) {
   return { triageDetails, appendOriginalNotes };
 }
 
-export function createHomeHistory({ openPhoto, get, node, link, submit, loadReadingPreviews, readHistory, wordSwitch }) {
+export function createHomeHistory({ stashes, openPhoto, get, node, link, submit, loadReadingPreviews, readHistory, wordSwitch }) {
   const list = get('history-entries');
   const earlier = get('history-earlier');
   const undated = get('history-undated');
@@ -161,7 +161,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
   // Several saved words and the original exchange can link to one message.
   function entryKey({ key, href }) { return key || href; }
 
-  function row({ label, text, more, photo, time, wordCount }, key) {
+  function row({ label, text, more, photo, time, wordCount }, key, answer) {
     const button = node('button', undefined, 'history-entry');
     button.type = 'button';
     button.dataset.historyKey = key;
@@ -182,6 +182,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
       words.append(image);
     }
     words.append(node('span', label === 'Saved' || label === 'Noted' ? excerpt(text) : text, 'entry-text'));
+    if (answer && expanded !== key) words.append(node('span', excerpt(answer), 'stash-answer'));
     if (wordCount > 1) words.append(node('small', wordCount + ' words'));
     if (more) words.append(node('small', more + (more === 1 ? ' more message' : ' more messages')));
     button.append(node('span', label, 'entry-label'), words);
@@ -435,6 +436,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     }
     const box = node('div', undefined, 'photo-return');
     const resume = node('button', undefined, 'photo-resume');
+    stashes.mark(resume, [entry.id]);
     const image = node('img');
     image.alt = 'Saved photo';
     showWhenVisible(image, entry.photo.path + '?thumbnail');
@@ -476,7 +478,16 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     const page = showingUndated ? undatedRows : dated;
     const open = expanded && page.some(entry => entryKey(entry) === expanded) && openedRow;
     const detail = open && previewFor(open, state);
-    const snapshot = JSON.stringify([zone, now.toDateString(), showingUndated, page, invite, current, open, open?.words ? null : detail]);
+    // A word can stay in the same Asked row when the tutor needs clarification.
+    const exchanges = page.map(entry => {
+      if (entry.label !== 'Asked') return;
+      const id = decodeURIComponent(entry.href.split('/').at(-1));
+      if (!state.wordIntakes.some(word => word.id === id && word.status === 'pending')) return id;
+    });
+    const replies = exchanges.map((id, index) => {
+      if (id && stashes.inHistory(id)) return previewFor(page[index], state).lines?.[0];
+    });
+    const snapshot = JSON.stringify([exchanges, replies, zone, now.toDateString(), showingUndated, page, invite, current, open, open?.words ? null : detail]);
     if (visible === snapshot) return;
     const previous = open && findRow(expanded);
     const updating = previous?.getAttribute('aria-expanded') === 'true';
@@ -507,11 +518,14 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     }
     let day;
     const items = invite ? [photoInvitation(invite)] : [];
-    for (const entry of page) {
+    for (const [index, entry] of page.entries()) {
       const heading = showingUndated ? 'Undated saves' : historyDay(entry.time, now);
       if (heading !== day) items.push(node('h3', heading));
       day = heading;
-      const button = row(entry, entryKey(entry));
+      const button = row(entry, entryKey(entry), replies[index]);
+      if (entry.stashIds) stashes.mark(button, entry.stashIds);
+      else if (entry.key?.startsWith('saved:')) stashes.mark(button, [entry.key.slice(6)]);
+      else if (exchanges[index]) stashes.mark(button, [exchanges[index]]);
       items.push(button);
       if (open && entryKey(entry) === expanded) {
         const content = preview(open, detail);
@@ -529,7 +543,7 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
         list.querySelector('[data-reading-preview]').textContent = excerpt.textContent;
       loadReadingPreviews();
     }
-    if (anchor && list.checkVisibility()) {
+    if (anchor && !active.closest('.capture') && list.checkVisibility()) {
       const replacement = anchor.dataset.historyKey ? findRow(anchor.dataset.historyKey) : controlAt(place) || saveElement(place.save);
       if (replacement) window.scrollBy(0, replacement.getBoundingClientRect().top - top);
     }
@@ -661,8 +675,13 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     const { tutor, chat } = state.undatedQuestions ?? {};
     get('home-welcome').hidden = Boolean(entries.length || page.hasUndated || tutor || chat || page.hasSaved ||
       state.threads.some(t => t.hasTurns) || Object.keys(state.reading.positions).length);
-    get('history-title').hidden = get('home-history').hidden = !entries.length && !page.hasUndated;
+    visibility();
     showEntries();
+  }
+
+  function visibility() {
+    get('history-title').hidden = get('home-history').hidden =
+      !entries.length && !loaded?.hasUndated && !get('history-stashes').childElementCount;
   }
 
   function refresh() {
@@ -814,5 +833,5 @@ export function createHomeHistory({ openPhoto, get, node, link, submit, loadRead
     if (key && loaded?.next && !findRow(key)) request({ locate: key }, apply);
     showEntries();
   }
-  return { render, restore, focusQuestion, refresh, progress, destination: id => findRow(exchangeKey(id)) };
+  return { render, visibility, restore, focusQuestion, refresh, progress, destination: id => findRow(exchangeKey(id)) };
 }
