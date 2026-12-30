@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('Continue cancels a pending hook poll and resumes conditional polling for the next card', async ({ page, request }) => {
   const full = await (await request.get('/api/state')).json();
-  full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  full.history.zone = full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   const card = { id: 'recall', kind: 'recall', prompt: 'How do you say tomorrow?' };
   const result = { outcome: 'revealed', correct: false, feedback: '明天', hook: { status: 'pending' } };
   const attempt = { id: 'reveal', card, answer: '', result };
@@ -74,7 +74,7 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   expect(fullReads).toBe(1);
 
   Object.assign(full, { practiceRevision: ready.revision, practice: ready.practice });
-  full.saved.push({ id: 'new', kind: 'Note', savedAt: new Date().toISOString(), title: 'Finished the fixture exercise.' });
+  full.history.entries.unshift({ key: 'saved:new', label: 'Saved', time: Date.now(), text: 'Finished the fixture exercise.' });
   await page.evaluate(() => { location.hash = 'home'; });
   await expect(page.locator('#history-entries')).toContainText('Finished the fixture exercise.');
   expect(fullReads).toBe(2);
@@ -82,14 +82,14 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
 
 test('leaving unchanged practice picks up an unrelated journal edit', async ({ page, request }) => {
   const full = await (await request.get('/api/state')).json();
-  full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  full.history.zone = full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   full.practice = { mode: 'Daily mix', card: null, session: { waiting: true, spentMinutes: 1 } };
   await page.route('**/api/state', route => route.fulfill({ json: full }));
   const unchanged = page.waitForResponse(response => new URL(response.url()).pathname === '/api/practice');
   await page.goto('/#practice');
   await expect(page.locator('.session-waiting')).toBeVisible();
   full.revision++;
-  full.saved.push({ id: 'new', kind: 'Note', savedAt: new Date().toISOString(), title: 'Added elsewhere while practicing.' });
+  full.history.entries.unshift({ key: 'saved:new', label: 'Saved', time: Date.now(), text: 'Added elsewhere while practicing.' });
   const poll = await unchanged;
   expect(poll.status()).toBe(304);
   expect(new URL(poll.url()).searchParams.get('revision')).toBe(String(full.practiceRevision));
@@ -99,7 +99,7 @@ test('leaving unchanged practice picks up an unrelated journal edit', async ({ p
 
 test('leaving during an answer restores the full journal for the destination and its historical links', async ({ page, request }) => {
   const full = await (await request.get('/api/state')).json();
-  full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  full.history.zone = full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   const card = { id: 'recall', kind: 'recall', prompt: 'How do you say tomorrow?' };
   const older = { id: 'older', card: { ...card, id: 'yesterday', prompt: 'How do you say yesterday?', answer: '昨天' },
     answer: '昨天', result: { correct: true, feedback: '昨天' } };
@@ -123,8 +123,12 @@ test('leaving during an answer restores the full journal for the destination and
     full.practiceRevision++;
     full.practice.result = result;
     full.attempts.push(attempt);
-    full.saved.push({ id: 'new', kind: 'Note', savedAt: new Date().toISOString(), title: 'Review yesterday.',
-      reference: { kind: 'attempt', id: older.id, label: 'Earlier answer' } });
+    const row = { key: 'saved:new', label: 'Saved', time: Date.now(), text: 'Review yesterday.' };
+    full.history.entries.unshift(row);
+    await page.route(url => url.pathname === '/api/history' && url.searchParams.get('open') === row.key,
+      route => route.fulfill({ json: { ...full.history, detail: { ...row, save: {
+        key: row.key, title: row.text, href: '#practice/attempt/' + older.id, action: 'Open answer',
+      } } } }));
     await route.fulfill({ json: { revision: full.practiceRevision, practice: full.practice, attempts: [attempt], notice: '', observations: [] } });
   });
   await page.clock.install();

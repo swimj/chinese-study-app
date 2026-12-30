@@ -18,7 +18,7 @@ import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, readingTurns, referenceForSource } from './reading.js';
 import { createHomeHistory } from './home-history.js';
 import { createLibrary } from './library.js';
-import { visibleAnnotations, dailyMixSummary, exhaustedDailyMix, practiceOffer, readingOffer, savedPieceHref, homeEntries } from './home.js';
+import { visibleAnnotations, dailyMixSummary, exhaustedDailyMix, practiceOffer, readingOffer, savedPieceHref } from './home.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
@@ -129,17 +129,26 @@ function visibleTutorNoteId(noteId) {
   if (noteId && !state.board?.deletedPieces?.some(piece => piece.kind === 'saved' && piece.pieceId === noteId))
     return noteId;
 }
-function practiceNote(noteId) {
-  if (!visibleTutorNoteId(noteId)) return;
-  const note = state.saved.find(item => item.id === noteId && item.kind === 'Note');
-  if (note) return { title: note.title, source: note.source, detail: note.detail };
+async function readHistory(params) {
+  const response = await journalRequest('/api/history?' + new URLSearchParams(params), { cache: 'no-store' });
+  if (response.status !== 304) return responseJson(response);
 }
 
 const noteDialog = get('practice-note');
 noteDialog.querySelector('button').onclick = () => noteDialog.close();
 noteDialog.onkeydown = event => event.stopPropagation();
-function practiceNoteButton({ title, source, detail }) {
-  const opener = button('Original tutor note', () => {
+function practiceNoteButton(id) {
+  const opener = button('Original tutor note', async () => {
+    let note;
+    try {
+      ({ note } = await readHistory({ note: id }));
+    } catch {
+      if (opener.isConnected) showError('Could not open the note. Try again.');
+      return;
+    }
+    if (!opener.isConnected || noteDialog.open) return;
+    if (!note) return showError('This note is no longer saved.');
+    const { title, source, detail } = note;
     const body = noteDialog.querySelector('.practice-note-body');
     body.replaceChildren(node('p', source, 'small'), node('strong', title), node('p', detail));
     // WebKit doesn't focus a tapped button. Give the dialog a return target.
@@ -156,6 +165,7 @@ let state;
 // A position acknowledgement can arrive on either side of a full refresh.
 // Order reading independently without advancing the rest of the snapshot.
 let readingRevision = -1;
+let intakeRevision;
 function readingFrom(updated) {
   if (updated.revision < readingRevision) return state.reading;
   readingRevision = updated.revision;
@@ -174,6 +184,7 @@ function setFullState(updated, fromHistory = false) {
   // revision orders complete journal snapshots. Compact replies advance only
   // practiceRevision, so preserve their newer card when a slower chat lands.
   if (state && updated.revision < state.revision) return false;
+  intakeRevision = updated.history.revision;
   updated.reading = readingFrom(updated);
   updated.annotationThreads = visibleAnnotations(updated);
   const newerPractice = state && state.practiceRevision > updated.practiceRevision;
@@ -183,6 +194,7 @@ function setFullState(updated, fromHistory = false) {
     state = { ...updated, practice: state.practice, practiceRevision: state.practiceRevision,
       notice: state.notice, attempts: mergeAttempts(updated.attempts, state.attempts), tutor: [...updated.tutor, ...laterNotes] };
   } else state = updated;
+  photos.refresh(updated.photoSession);
   refreshAfterPractice = Boolean(newerPractice);
   historyBootstrap = fromHistory;
   return true;
@@ -256,10 +268,7 @@ const annotations = createAnnotations({
   },
   async flagLookup(id) {
     await postJson('/api/reader-lookup/feedback', { id });
-    if (Object.keys(state.historyWords ?? {}).length) {
-      // An already saved selection may now need its sentence instead.
-      refreshIntakeProgress().catch(() => { /* Retry with the next full state. */ });
-    }
+    homeHistory.refresh();
   },
   async reportLookupShown(id, clientMs) {
     try {
@@ -289,11 +298,11 @@ images.bind(tutorDraft, () => 'tutor', {
   },
 });
 const photos = createPhotoExploration({
-  get, submit, current: () => state, canSubmit: () => Boolean(state && !busy && !ui.pending),
+  get, submit, canSubmit: () => Boolean(state && !busy && !ui.pending),
   onOpen() { if (ui.tutorOpen) setTutor(false); },
 });
 const capture = createCapture({
-  onExplore: (id, preview) => photos.open(id, get('stash-photo'), preview),
+  onExplore: (photoSession, preview) => photos.open(photoSession, get('stash-photo'), preview),
   get, submit, ui, persist,
   guide: body => postJson('/api/capture-guide', body),
   savedPieceHref,
@@ -304,32 +313,35 @@ const capture = createCapture({
 });
 function watchIntakeProgress() {
   const hiddenInPractice = page === 'practice' && !ui.tutorOpen;
-  capture.watch(hiddenInPractice ? [] : state.wordIntakes, hiddenInPractice ? [] : state.saved, state.mode);
+  capture.watch(!hiddenInPractice && (state.history.pendingNotes || state.history.pendingPhotos || state.wordIntakes.some(item => item.status === 'pending')),
+    !hiddenInPractice && state.mode === 'live' && state.history.pendingWord);
 }
 async function refreshIntakeProgress() {
   const revision = requestRevision;
-  const updated = await responseJson(await journalRequest('/api/state', { cache: 'no-store' }));
-  if (revision !== requestRevision || busy || ui.pending) return;
-  updated.annotationThreads = visibleAnnotations(updated);
-  if (['saved', 'wordIntakes', 'board', 'tutor', 'tutorParents', 'chatParents', 'historyExchanges', 'undatedQuestions', 'historyWords', 'annotationThreads', 'readingQuestions']
-    .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
-  state.wordIntakes = updated.wordIntakes;
-  state.saved = updated.saved;
-  state.reading = readingFrom(updated);
-  state.board = updated.board;
-  state.tutor = updated.tutor;
-  state.readingQuestions = updated.readingQuestions;
-  state.historyExchanges = updated.historyExchanges;
-  state.historyWords = updated.historyWords;
-  state.annotationThreads = updated.annotationThreads;
-  state.tutorParents = updated.tutorParents;
-  state.chatParents = updated.chatParents;
-  state.undatedQuestions = updated.undatedQuestions;
-  renderTutor();
-  annotations.render();
-  watchIntakeProgress();
-  renderWall();
-  loadReadingPreviews();
+  const before = state;
+  const pending = (items, test) => {
+    const index = items.findIndex(test);
+    return index < 0 ? items.length : index;
+  };
+  const turns = pending(state.tutor, turn => turn.lookingInto);
+  const words = state.wordIntakes.length;
+  const watch = state.wordIntakes.flatMap((item, i) => item.status === 'ready' ? [] : [i]).join(',');
+  const photo = photos.activeId();
+  await homeHistory.progress({ progress: intakeRevision, turns, words, watch, ...(photo && { photo }) }, updated => {
+    if (revision !== requestRevision || state !== before || busy || ui.pending) return false;
+    for (const [index, intake] of updated.wordIntakes) state.wordIntakes[index] = intake;
+    state.tutor.splice(turns, Infinity, ...updated.tutor);
+    state.board = updated.board;
+    state.tutorParents = updated.tutorParents;
+    state.chatParents = updated.chatParents;
+    intakeRevision = updated.revision;
+    state.history = updated;
+    photos.refresh(updated.photoSession);
+    renderTutor();
+    annotations.render();
+    watchIntakeProgress();
+    return true;
+  });
 }
 // A pending request from an older tab cannot start a retired session type.
 if (ui.pending?.type === 'practice' && ui.pending.mode !== 'Daily mix') {
@@ -366,6 +378,7 @@ const reader = createReading({
       return err.status === 409 ? 'conflict' : 'retry';
     }
     state.reading = readingFrom(updated);
+    if (updated.history && updated.revision >= readingRevision) state.history = updated.history;
     reader.render(state);
     renderWall();
     if (page === 'library') library.render(state);
@@ -503,7 +516,7 @@ function renderReadingProgress(bar, progress) {
   }
   fade();
 }
-const homeHistory = createHomeHistory({ openPhoto: photos.open, get, node, link, submit, loadReadingPreviews, wordSwitch });
+const homeHistory = createHomeHistory({ openPhoto: photos.open, get, node, link, submit, loadReadingPreviews, readHistory, wordSwitch });
 function renderWall() {
   renderPracticeTicket();
   const reading = readingOffer(state);
@@ -519,8 +532,7 @@ function renderWall() {
   renderReadingProgress(book.querySelector('.home-reading-progress'), reading?.progress);
   get('continue-reading').hidden = !reading?.progress;
   get('percent-read').textContent = reading?.progress ? reading.progress.percent + '% read' : '';
-  photos.refresh();
-  homeHistory.render(homeEntries(state), state);
+  homeHistory.render(state);
 }
 
 let linkedChat;
@@ -1410,7 +1422,7 @@ function renderPractice() {
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const displayed = historical ? attempt?.card : card;
-  const originalNote = practiceNote(displayed?.externalNoteId);
+  const originalNote = visibleTutorNoteId(displayed?.externalNoteId);
   const readingLink = readingOriginHref(displayed);
   const attemptError = attemptPage?.error;
   const canResume = Boolean(card || session?.waiting);
@@ -1865,7 +1877,7 @@ async function navigate(initial = false) {
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
   persist();
-  const restored = page === 'home' && (!target.kind || historyLink) && homeHistory.restore(target, plainHome);
+  const restored = page === 'home' && (!target.kind || historyLink) && await homeHistory.restore(target, plainHome);
   if (!initial && !restored && (plainHome || (previous !== page && !target.kind))) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
@@ -2031,7 +2043,15 @@ async function load(initialState) {
   if (state && !loadFailed) {
     await navigate(true);
     if (ui.pending && !busy) {
-      if (hasCommittedTurn(ui.pending)) await runAction(ui.pending);
+      const action = ui.pending;
+      let committed = hasCommittedTurn(action);
+      if (action.type === 'capturePractice' || action.type === 'captureMessage' ||
+          action.type === 'capture' && (action.captureIntent === 'keep' || action.photoPath)) {
+        try { ({ committed } = await readHistory({ committed: action.id })); }
+        catch { /* Keep the original request available for Retry. */ }
+        if (ui.pending !== action || busy) return;
+      }
+      if (committed) await runAction(action);
       else showPendingError('The previous request was interrupted. Retry to recover it.');
     }
   }
@@ -2050,7 +2070,6 @@ async function reportTimeZone() {
   }
 }
 function hasCommittedTurn(action) {
-  if (action.type === 'capturePractice' || action.type === 'captureMessage' || action.type === 'capture' && action.captureIntent === 'keep') return state.saved.some(item => item.id === action.id);
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
   if (action.type === 'withdrawAdmission' && state.practice.undoRemoval?.withdrawalId === action.id) return true;
@@ -2223,7 +2242,7 @@ async function runAction(action) {
       const result = updated.captureResult;
       const atHome = page === 'home' && location.hash === startingHash && !importDialog.open;
       const atCapture = atHome && !get('word-text').value.trim() && !get('word-context').value.trim() && !capture.hasAttachment();
-      if (result.kind === 'kept') capture.kept(action, atHome && !ui.tutorOpen);
+      if (result.kind === 'kept') capture.kept(action, atHome && !ui.tutorOpen, updated.photoSession);
       else if (result.kind === 'reading') {
         if (atCapture) {
           importUrl = result.url;

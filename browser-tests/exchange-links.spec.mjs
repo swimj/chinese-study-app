@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
+import { mockHistory } from './history-fixture.mjs';
 
 async function save(page, url, fields) {
   const id = crypto.randomUUID();
@@ -8,21 +9,19 @@ async function save(page, url, fields) {
   return id;
 }
 
-test('Tutor links select the original, preserve a draft and close with Back', { tag: '@chrome-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+test('Tutor links select the original, preserve a draft and close with Back', { tag: '@chrome-phone' }, async ({ page, fixtureSnapshot, fixtureURL, isMobile }, info) => {
   const original = 'How do I use 透透气?';
   const id = await save(page, fixtureURL, { type: 'capture', captureKind: 'question', text: original });
   const later = await save(page, fixtureURL, { type: 'capture', captureKind: 'anything', text: 'A fragment of an old song' });
   // Make the second question older than the first page without sending a
   // pageful of chat messages. Reload has to rebuild this far into History.
-  await page.route('**/api/state', async route => {
-    const state = await (await route.fetch()).json();
-    state.historyExchanges.find(entry => entry.id === later).at = '2024-05-01T12:00:00Z';
-    for (let i = 0; i < 18; i++) {
-      state.saved.push({ id: 'extra-' + i, kind: 'Note', title: 'Earlier note ' + i,
-        detail: '我来看看。', savedAt: '2024-05-02T12:00:00Z' });
-    }
-    await route.fulfill({ json: state });
-  });
+  const state = await fixtureSnapshot();
+  state.historyExchanges.find(entry => entry.id === later).at = '2024-05-01T12:00:00Z';
+  for (let i = 0; i < 18; i++) {
+    state.saved.push({ id: 'extra-' + i, kind: 'Note', title: 'Earlier note ' + i,
+      detail: '我来看看。', savedAt: '2024-05-02T12:00:00Z' });
+  }
+  await mockHistory(page, state);
   await page.goto(fixtureURL);
   await expect(page.locator('#new-quick-chat')).toBeEnabled();
   const draft = page.locator('#tutor-draft');

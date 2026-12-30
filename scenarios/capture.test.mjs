@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { savedRows, savedDetails } from './setup/history.mjs';
 import { journal, eventually } from './setup/journal.mjs';
 import { interrupted, unavailable } from './setup/models.mjs';
 import { read, send, texts } from './conversation.mjs';
@@ -29,30 +30,36 @@ test('Just keep it preserves a line and a focused screenshot once, without askin
     text: '总算赶上了。', context: 'A friend at the platform' };
   const saved = await app.act(line);
   assert.equal(saved.captureResult.kind, 'kept');
-  assert.equal(saved.saved[0].title, line.text);
-  assert.equal(saved.saved[0].source, line.context);
+  const [kept] = await savedDetails(app, saved);
+  assert.equal(kept.title, line.text);
+  assert.equal(kept.context, line.context);
   await upload(app, postcard.subarray(0, 32), 400);
   const attachmentId = await upload(app);
   const photo = { type: 'capture', id: crypto.randomUUID(), captureKind: 'photo',
     attachmentId, focus, text: 'Window by the river', captureIntent: 'keep' };
   for (const receipt of await Promise.all([app.act(photo), app.act(photo)])) {
     assert.equal(receipt.captureResult.kind, 'kept');
-    assert.equal(receipt.saved.length, 2);
+    assert.equal(savedRows(receipt).length, 2);
   }
   await app.restart();
+  assert.deepEqual(await app.json('/api/history?committed=' + photo.id), { committed: true });
+  assert.deepEqual(await app.json('/api/history?committed=' + crypto.randomUUID()), { committed: false });
   const reopened = await app.state();
-  assert.equal(reopened.saved.length, 2);
-  assert.equal(reopened.saved.find(p => p.id === saved.saved[0].id).source, line.context);
-  const original = reopened.saved.find(p => p.title === photo.text);
+  const restored = await savedDetails(app, reopened);
+  assert.equal(restored.length, 2);
+  assert.equal(restored.find(p => p.id === kept.id).context, line.context);
+  const original = restored.find(p => p.title === photo.text);
   assert.equal(original.attachmentId, attachmentId);
   await reopen(app, original);
   assert.equal((await app.act(photo)).captureResult.kind, 'kept');
   await app.act({ ...photo, text: 'Replace it' }, 409);
-  const { tutor, saved: pieces, wordIntakes } = await app.state();
+  const state = await app.state();
+  const { tutor, wordIntakes } = state;
+  const pieces = await savedDetails(app, state);
   assert.deepEqual(tutor, []);
   assert.deepEqual(wordIntakes, []);
   assert.equal(pieces.length, 2);
-  assert.equal(pieces.find(p => p.id === saved.saved[0].id).title, line.text);
+  assert.equal(pieces.find(p => p.id === kept.id).title, line.text);
   assert.equal(pieces.find(p => p.id === original.id).title, photo.text);
 });
 
@@ -79,7 +86,7 @@ test('a question about a photo can wait in Tutor and still refer to the selected
   const resolved = await app.act(clarify);
   assert.equal(resolved.tutor.find(turn => turn.id === history.at(-1).id).captureResolved, true);
   assert.deepEqual(texts(resolved.tutor), [original.text, question, clarify.message, reply]);
-  assert.equal(resolved.saved.length, 0);
+  assert.equal(savedRows(resolved).length, 0);
   assert.equal(app.calls('capture').length, 2);
   const classified = app.calls('capture')[1].input;
   assert.equal(classified.clarification.text, original.text);
@@ -106,7 +113,7 @@ test('Tutor can lose the reply to a follow-up without losing the promised note o
     ? { reply: explanation, action: null } : saving.promise });
   const first = await app.act({ type: 'capture', captureKind: 'question', text: question });
   assert.deepEqual(texts(first.tutor), [question, explanation]);
-  assert.equal(first.saved.length, 0);
+  assert.equal(savedRows(first).length, 0);
   assert.equal(app.calls('tutor')[0].input.message, question);
   await app.restart();
   const action = { ...tutor, message: followUp, id: crypto.randomUUID(), expectedLastTurnId: first.tutor.at(-1).id };
@@ -117,20 +124,20 @@ test('Tutor can lose the reply to a follow-up without losing the promised note o
   saving.resolve({ reply: confirmation, action: note });
   const after = await eventually('saved note after disconnect', async () => {
     const state = await app.state();
-    return state.saved.some(item => item.title === note.title) && state;
+    return savedRows(state).some(row => row.text === note.title) && state;
   });
   assert.deepEqual(texts(after.tutor), [question, explanation, followUp, confirmation]);
   await app.restart();
   const reopened = await app.state();
-  assert.equal(reopened.saved.length, 1);
-  assert.equal(reopened.saved[0].id, after.saved[0].id);
+  assert.equal(savedRows(reopened).length, 1);
+  assert.equal(savedRows(reopened)[0].key, savedRows(after)[0].key);
   assert.deepEqual(texts(reopened.tutor), texts(after.tutor));
   const retry = await read(await send(app, action));
   assert.equal(retry.draft, '');
   assert.deepEqual(texts(retry.state.tutor), texts(after.tutor));
-  assert.equal(retry.state.saved.length, 1);
-  assert.equal(retry.state.saved[0].detail, note.detail);
-  assert.equal(retry.state.saved[0].id, after.saved[0].id);
+  assert.equal(savedRows(retry.state).length, 1);
+  assert.equal((await savedDetails(app, retry.state))[0].detail, note.detail);
+  assert.equal(savedRows(retry.state)[0].key, savedRows(after)[0].key);
   await read(await send(app, { ...action, id: crypto.randomUUID(), message: 'Old draft' }), 409);
   assert.deepEqual(texts((await app.state()).tutor), texts(after.tutor));
   assert.equal(app.calls('tutor').length, 2);
@@ -152,12 +159,12 @@ test('an unfinished Tutor stream leaves no half-turn or note and can be retried'
   assert.equal(partial.draft, 'Saving…');
   const before = await app.state();
   assert.equal(before.tutor.length, 0);
-  assert.equal(before.saved.length, 0);
+  assert.equal(savedRows(before).length, 0);
   const retry = await read(await send(app, action));
   assert.equal(retry.draft, 'Saved.');
   assert.deepEqual(texts(retry.state.tutor), [action.message, 'Saved.']);
-  assert.equal(retry.state.saved.length, 1);
-  assert.equal(retry.state.saved[0].title, note.title);
+  assert.equal(savedRows(retry.state).length, 1);
+  assert.equal(savedRows(retry.state)[0].text, note.title);
 });
 
 test('retry a failed word explanation and keep it even when the tutor declines practice', async t => {
@@ -183,18 +190,26 @@ test('retry a failed word explanation and keep it even when the tutor declines p
   await eventually('retry offered', async () => (await app.state()).wordIntakes[0].status === 'failed');
   await app.restart();
   const pending = await app.act(request);
-  assert.equal(pending.saved.length, 0);
+  assert.equal(savedRows(pending).length, 0);
   assert.equal(pending.wordIntakes[0].text, title);
   assert.ok(pending.wordIntakes[0].error);
   const retry = { type: 'retryWord', id: crypto.randomUUID(), intakeId: request.id };
   await app.act(retry);
+  const query = new URLSearchParams({ progress: pending.history.revision, turns: pending.tutor.length, words: 1, watch: '0' });
   await eventually('word ready', async () => (await app.state()).wordIntakes[0].status === 'ready');
+  const change = await app.json('/api/history?' + query);
+  assert.equal(change.wordIntakes[0][0], 0);
+  assert.equal(change.wordIntakes[0][1].status, 'ready');
+  assert.equal(change.tutor.at(-1).text, explanation);
+  assert.deepEqual(change.entries.map(row => row.text), [title]);
+  for (const field of ['attempts', 'practice', 'saved', 'reading', 'annotationThreads']) assert.ok(!(field in change));
   await app.restart();
   const state = await app.act(retry);
   assert.equal(state.wordIntakes.length, 1);
-  assert.equal(state.saved.length, 1);
-  assert.equal(state.saved[0].word.meaning, 'stage carpet');
-  assert.equal(state.saved[0].source, context);
+  const pieces = await savedDetails(app, state);
+  assert.equal(pieces.length, 1);
+  assert.equal(pieces[0].meaning, 'stage carpet');
+  assert.equal(pieces[0].context, context);
   assert.equal(state.tutor.at(-1).text, explanation);
   assert.equal(app.calls('wordDecision').length, 2);
   assert.equal(app.calls('admission').length, 1);

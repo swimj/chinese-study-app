@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { unavailable } from '../../scenarios/setup/models.mjs';
+import { savedRows, savedDetails } from '../../scenarios/setup/history.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
 import { send } from '../../scenarios/conversation.mjs';
 import { image } from './fixture.ts';
@@ -12,6 +13,11 @@ import { runImport } from '../import/run.ts';
 import { sealedJournal } from './sealed.ts';
 import { createConnection } from '../storage/connections.ts';
 import { setEnabled } from '../storage/admin.ts';
+
+async function savedRow(owner, id) {
+  const { detail } = await owner.json('/api/history?save=' + encodeURIComponent('saved:' + id));
+  return detail;
+}
 
 const keep = text => ({ type:'capture', id:randomUUID(), captureKind:'phrase', captureIntent:'keep', text });
 const ask = message => ({ type:'tutor', id:randomUUID(), surface:'home', message, source:'', expectedLastTurnId:null });
@@ -59,7 +65,7 @@ test('only an invited account and the pinned session can open a view, including 
     const response = await a.request('/api/view', { headers: { authorization:'Bearer ' + token } });
     assert.equal(response.status, expected);
   }
-  for (const path of ['/api/screen','/api/state','/api/practice','/operator/activity','/api/attachments/' + '0'.repeat(64)]) {
+  for (const path of ['/api/screen','/api/state','/api/history','/api/practice','/operator/activity','/api/attachments/' + '0'.repeat(64)]) {
     const denied = await b.request(path, { headers: { 'x-journal-view': a.view } });
     assert.equal(denied.status, 403);
   }
@@ -87,7 +93,7 @@ test('only an invited account and the pinned session can open a view, including 
   assert.equal((await b.request('/api/state')).status, 403);
   await setEnabled(a.pools.migrator, a.ids.B, true);
   assert.equal((await b.request('/api/state')).status, 403);
-  assert.deepEqual((await (await a.account('B',2)).state()).saved, []);
+  assert.deepEqual(savedRows(await (await a.account('B',2)).state()), []);
 });
 
 test('identical request and thread IDs stay independent across images, conversations, jobs, reads and models', async t => {
@@ -119,11 +125,19 @@ test('identical request and thread IDs stay independent across images, conversat
   await slow;
   for (const [n, owner, name, other, foreign, own] of [[1,app,'AMBER','BLUE',blue,amber],[2,b,'BLUE','AMBER',amber,blue]]) {
     const state = await owner.state();
-    assert.equal(state.saved[0].title, name);
-    assert.deepEqual(state.historyExchanges, [
-      { id: attempt, threadId, attachmentId: own, text: name + ' first', at: state.historyExchanges[0].at, more: 0 },
-    ]);
-    assert.ok(Date.parse(state.historyExchanges[0].at));
+    assert.deepEqual(savedRows(state).map(row => row.text), [name]);
+    const detail = await savedRow(owner, shared);
+    assert.equal(detail.save.title, name);
+    assert.equal(detail.save.attachmentId, own);
+    assert.ok(!JSON.stringify(detail).includes(other));
+    const exchanges = state.history.entries.filter(row => row.label === 'Chatted');
+    assert.equal(exchanges.length, 1);
+    const [exchange] = exchanges;
+    assert.equal(exchange.text, name + ' first');
+    assert.equal(exchange.href, '#chat/line/' + attempt);
+    assert.equal(exchange.photo.path, '/api/attachments/' + own);
+    assert.equal(exchange.more, 0);
+    assert.ok(Number.isFinite(exchange.time));
     assert.ok(!JSON.stringify(state).includes(other));
     const call = app.calls('chat').find(c => c.input.message.startsWith(name));
     assert.ok(!JSON.stringify(call.input).includes(other));
@@ -160,7 +174,7 @@ test('identical request and thread IDs stay independent across images, conversat
   assert.equal((await app.json('/api/dev-notes')).notes.length, 1);
   assert.equal((await b.request('/api/dev-notes/screenshots/' + photo)).status, 404);
   assert.equal((await app.request('/api/attachments/' + photo)).status, 404);
-  assert.equal((await b.state()).saved.length, 1);
+  assert.equal(savedRows(await b.state()).length, 1);
 });
 
 test('two workers, lost HTTP delivery and sign-out leave one accepted save with its sender', async t => {
@@ -179,11 +193,11 @@ test('two workers, lost HTTP delivery and sign-out leave one accepted save with 
   await b.act(keep('BLUE'));
   gate.resolve({ reply:'Saved once.', action:{ kind:'note', title:'AMBER', detail:'First journal.' } });
   const next = await a.account('A',2);
-  await eventually('accepted work to survive sign-out', async () => (await next.state()).saved.length);
+  await eventually('accepted work to survive sign-out', async () => savedRows(await next.state()).length);
   const replay = await next.act(turn);
-  assert.deepEqual(replay.saved.map(p => p.title), ['AMBER']);
+  assert.deepEqual(savedRows(replay).map(p => p.text), ['AMBER']);
   assert.equal(replay.tutor.length, 2);
-  assert.deepEqual((await b.state()).saved.map(p => p.title), ['BLUE']);
+  assert.deepEqual(savedRows(await b.state()).map(p => p.text), ['BLUE']);
   assert.equal(a.calls('tutor').length, 1);
 });
 
@@ -200,10 +214,10 @@ test('worker death before a reply replays a committed request without a browser 
   await sent.body.cancel();
   await a.restart('worker');
   gate.resolve({ reply:'Old result', action:null });
-  await eventually('request recovered by the new owner', async () => (await a.state()).saved.length === 1);
+  await eventually('request recovered by the new owner', async () => savedRows(await a.state()).length === 1);
   const state = await a.act(turn);
   assert.deepEqual(state.tutor.map(t => t.text), ['Remember','Kept']);
-  assert.equal(state.saved.length, 1);
+  assert.equal(savedRows(state).length, 1);
   assert.equal(a.calls('tutor').length, 2);
 });
 
@@ -232,15 +246,17 @@ test('lost lookup replies are one encounter, and lookup evidence belongs only to
     startId: 'p1', endId: 'p1', startOffset: 2, endOffset: 4, quote: '绕路' } });
   const saved = await a.act(capture(documentId));
   const learned = [{ pinyin: 'rào lù', meaning: 'take a detour' }];
-  assert.deepEqual(Object.values(saved.historyWords), learned);
-  assert.deepEqual(Object.values((await a.state()).historyWords), learned);
+  const wordPreviews = async (owner, state) => (await savedDetails(owner, state)).map(word =>
+    word.sentence ? { sentence: word.sentence } : { pinyin: word.pinyin, meaning: word.meaning });
+  assert.deepEqual(await wordPreviews(a, saved), learned);
+  assert.deepEqual(await wordPreviews(a, await a.state()), learned);
   assert.equal(a.calls('reading_lookup').length, 1);
   assert.equal(a.calls('reader_catalog_growth').length, 1);
   const other = await b.act({ type:'importReading', url:'https://example.org/route', pastedText:'今天绕路回家。' });
   const fallback = [{ sentence: '今天绕路回家。' }];
-  assert.deepEqual(Object.values((await b.act(capture(other.documentId))).historyWords), fallback);
+  assert.deepEqual(await wordPreviews(b, await b.act(capture(other.documentId))), fallback);
   await a.json('/api/reader-lookup/feedback', { id: first.id });
-  assert.deepEqual(Object.values((await a.state()).historyWords), fallback);
+  assert.deepEqual(await wordPreviews(a, await a.state()), fallback);
 });
 
 test('the sealed private journal reopens through HTTP after import and restart', async t => {
@@ -257,12 +273,16 @@ test('the sealed private journal reopens through HTTP after import and restart',
   await a.restart();
   const state = await a.state();
   assert.equal(state.settings.timeZone, 'America/New_York');
-  assert.deepEqual(state.saved.map(p => p.id), fixture.view.saved.map(p => p.id));
+  // Even a deleted item survives import, but its link cannot open it.
+  const stored = await a.pools.admin.query('select id from journal.saved_items where learner_id=$1 order by sequence', [a.ids.A]);
+  assert.deepEqual(stored.rows.map(p => p.id), fixture.view.saved.map(p => p.id));
+  assert.equal(await savedRow(a, fixture.hidden), null);
+  assert.equal((await savedRow(a, fixture.visible)).save.attachmentId, fixture.attachmentId);
   assert.deepEqual(state.tutor.map(t => t.text), fixture.view.tutor.map(t => t.text));
   assert.deepEqual(state.attempts.map(t => t.id), fixture.view.attempts.map(t => t.id));
   assert.equal(state.reading.positions.web, 'body2');
   assert.equal((await a.json('/api/reading/doc')).paragraphs[0].id, 'p1');
-  assert.ok(state.saved.some(p => p.id === fixture.external));
+  assert.equal((await savedRow(a, fixture.external)).save.id, fixture.external);
   assert.equal((await a.json('/api/operator/activity')).catalog.learnedSenses, 1);
   assert.match(await (await a.request('/operator/dictionary?view=changes&q=' + fixture.flaggedId)).text(), /marked wrong/);
   for (const [path, bytes] of [['attachments/' + fixture.attachmentId, fixture.jpeg],
@@ -275,20 +295,28 @@ test('the sealed private journal reopens through HTTP after import and restart',
   assert.equal((await b.request('/api/practice/attempt?attemptId=' + state.attempts[0].id)).status, 404);
   assert.equal((await b.request('/api/reading/doc')).status, 404);
 
-  const piece = state.saved.find(item => item.practice);
-  assert.equal(piece.detail, 'kitchen words');
-  assert.equal(piece.practice.sentence, '水壶坏了，跟停电____。');
+  assert.equal(await savedRow(b, fixture.external), null);
+  assert.equal((await b.json('/api/history?open=' + encodeURIComponent('saved:' + fixture.visible))).detail, null);
+
+  const piece = fixture.view.saved.find(item => item.practice);
+  const word = (await savedRow(a, piece.id)).words.find(item => item.id === piece.id);
+  assert.equal(word.note, 'kitchen words');
+  assert.equal(word.sentence, '水壶坏了，跟停电____。');
   const attempt = state.attempts.find(a => a.card.id === piece.practice.cardId);
+  assert.equal(word.href, '#practice/attempt/' + attempt.id);
   const save = { id: randomUUID(), type: 'capturePractice', selection: {
     cardId: attempt.card.id, visit: { attemptId: attempt.id }, part: 'prompt', text: attempt.card.prompt,
     quote: '停电', start: 6, end: 8,
   } };
   await b.act(save, 409);
-  assert.deepEqual((await b.state()).saved, []);
+  assert.deepEqual(savedRows(await b.state()), []);
   await a.act(save);
   await a.restart('worker');
   const replay = await a.act(save);
-  assert.deepEqual(replay.saved.filter(p => p.practice).map(p => p.title), ['水壶', '停电']);
+  const practiceWords = await a.pools.admin.query(
+    "select title from journal.saved_items where learner_id=$1 and kind='Practice' order by sequence", [a.ids.A]);
+  assert.deepEqual(practiceWords.rows.map(p => p.title), ['水壶', '停电']);
+  assert.equal((await savedRow(a, save.id)).words.find(item => item.id === save.id).title, '停电');
   assert.deepEqual(replay.attempts, state.attempts);
 });
 
@@ -428,11 +456,12 @@ test('message selections belong to one journal and survive a worker restart and 
   await a.restart('worker');
   for (const save of saves) await a.act(save);
   const state = await a.state();
-  assert.deepEqual(state.saved.map(p => [p.title, p.detail, p.message.sentence, p.message.author]),
-    [['车站', 'Station', '约在车站。', 'partner'], ['车站', 'Station', '我在车站。', 'tutor']]);
+  const pieces = await savedDetails(a, state);
+  assert.deepEqual(pieces.map(p => [p.title, p.note, p.sentence, p.from]),
+    [['车站', 'Station', '约在车站。', 'Partner in chat'], ['车站', 'Station', '我在车站。', 'Tutor reply']]);
   assert.notEqual(state.activeThreadId, threadId);
   assert.deepEqual(state.attempts, []);
-  assert.deepEqual((await b.state()).saved, []);
+  assert.deepEqual(savedRows(await b.state()), []);
   const { source, start, end, quote } = saves[0].selection;
   const anchor = { surface: 'chat', ownerId: threadId, startId: source.messageId, endId: source.messageId,
     startOffset: start, endOffset: end, quote };
@@ -446,14 +475,16 @@ test('message selections belong to one journal and survive a worker restart and 
 
 test('old controls cannot archive or delete a conversation or remove a save', async t => {
   const a = await hostedJournal(t);
-  const before = await a.act(keep('旧照片'));
+  const capture = keep('旧照片');
+  const before = await a.act(capture);
+  const pieces = await savedDetails(a, before);
   const key = 'chat:' + before.activeThreadId;
   await a.act({ type: 'boardGroup', key, disposition: 'archived' }, 400);
   await a.act({ type: 'boardGroup', key, disposition: 'deleted' }, 400);
-  await a.act({ type: 'deletePiece', kind: 'saved', pieceId: before.saved[0].id }, 400);
+  await a.act({ type: 'deletePiece', kind: 'saved', pieceId: capture.id }, 400);
   const after = await a.state();
   assert.deepEqual(after.board, before.board);
-  assert.deepEqual(after.saved, before.saved);
+  assert.deepEqual(await savedDetails(a, after), pieces);
 });
 
 test('Library changes persist for one learner and reimport restores only the matched reading', async t => {
@@ -486,7 +517,7 @@ test('opening a past message restores the chat across sessions without replaying
   const resumed = await phone.act(open);
   assert.equal(resumed.selectedThreadId, threadId);
   assert.deepEqual((await app.state()).quickChats.map(t => t.id), [threadId]);
-  assert.deepEqual(resumed.historyExchanges, before.historyExchanges);
+  assert.deepEqual(resumed.history.entries, before.history.entries);
   await app.act({ type: 'closeQuickChat', threadId });
   assert.deepEqual((await phone.state()).quickChats, []);
   assert.deepEqual((await phone.act(open)).quickChats, []); // An old receipt cannot undo a later close.
@@ -585,15 +616,15 @@ test('concurrent invitation signups open isolated empty journals once, with no p
     subject: 'user_' + name, enabled: true, generation: 1, time_zone: i ? 'UTC' : 'Asia/Taipei', operator: false, synthetic: false,
   })));
   const homes = await Promise.all([a.state(), b.state()]);
-  for (const home of homes) assert.deepEqual(home.saved, []);
+  for (const home of homes) assert.deepEqual(savedRows(home), []);
   await eventually('both unused journals parked by the live worker', async () =>
     (await app.pools.admin.query(`select from journal.settings where initialized and claim is null
       and learner_id not in ($1,$2)`, [app.ids.A, app.ids.B])).rowCount === 2);
   assert.deepEqual(app.calls(), []);
   const sameId = randomUUID();
   await Promise.all([a.act({ ...keep('CORAL'), id: sameId }), b.act({ ...keep('GREEN'), id: sameId })]);
-  assert.deepEqual((await a.state()).saved.map(p => p.title), ['CORAL']);
-  assert.deepEqual((await b.state()).saved.map(p => p.title), ['GREEN']);
+  assert.deepEqual(savedRows(await a.state()).map(row => row.text), ['CORAL']);
+  assert.deepEqual(savedRows(await b.state()).map(row => row.text), ['GREEN']);
   assert.equal(clerk.requests.length, reads);
   assert.doesNotMatch(JSON.stringify(await app.json('/api/operator/activity')), /user_Coral|user_Green|@example.test/);
 });
@@ -686,7 +717,7 @@ test('operator recovery and access changes use current verified people and never
   await app.json(directory, off, 409);
   assert.equal((await learner.request('/api/state')).status, 403);
   const reopened = await app.account('Old', 2);
-  assert.deepEqual((await reopened.state()).saved.map(p => p.title), ['PRIVATE']);
+  assert.deepEqual(savedRows(await reopened.state()).map(row => row.text), ['PRIVATE']);
 });
 
 test('an interrupted Clerk check leaves no binding or transaction and existing accounts can still open', async t => {
@@ -750,24 +781,38 @@ test('a saved photo outlives the tutor call and its conversation and linked word
   const id = randomUUID();
   const save = { type:'capture', id, captureKind:'photo', photoPath:'later', attachmentId, text:'my window' };
   const first = await a.act(save);
-  assert.equal(first.saved[0].photo.pending.id, id);
+  assert.equal(first.photoSession.photo.pending.id, id);
+  assert.equal(first.history.pendingPhotos, true);
+  const session = async owner => (await owner.json('/api/history?photo=' + id)).photoSession;
   const link = { type:'photoLink', photoId:id, turnId:id, linked:true };
   try {
     await b.act({ ...save, id:randomUUID() }, 404);
     await b.act(link, 409);
     await b.act({ type:'photoReply', photoId:id, after:id, text:'which one?' }, 409);
-    assert.equal((await a.state()).saved[0].photo.revisit, true);
+    assert.equal(await session(b), null);
+    assert.equal((await session(a)).photo.revisit, true);
   } finally {
     gate.resolve({ reply:'That shop window is called a 橱窗.', suggestion:null,
       imageEvidence:{ description:'Shop window', transcription:'' },
       word:{ form:'橱窗', pinyin:'chúchuāng', meaning:'display window', example:'我在看橱窗。', translation:'I’m looking at the shop window.' } });
   }
-  await eventually('photo ready', async () => (await a.state()).saved[0].photo.turns.length === 1);
+  await eventually('photo ready', async () => (await session(a)).photo.turns.length === 1);
+  const progress = await a.json('/api/history?' + new URLSearchParams({
+    progress: first.history.revision, photo: id, turns: first.tutor.length, words: first.wordIntakes.length,
+  }));
+  assert.equal(progress.pendingPhotos, undefined);
+  assert.equal(progress.photoSession.photo.turns[0].reply, 'That shop window is called a 橱窗.');
+  assert.equal(progress.invitation.id, id);
+  assert.equal((await a.state()).photoSession, undefined);
   await a.act({ type:'photoSeen', photoId:id });
   await a.act(link);
   await a.restart();
   const state = await a.state();
-  assert.equal(state.saved[0].photo.revisit, false);
-  assert.equal(state.saved[0].photo.turns[0].wordId, state.saved.find(item => item.title === '橱窗').id);
-  assert.deepEqual((await b.state()).saved, []);
+  const { photo } = await session(a);
+  assert.equal(photo.revisit, false);
+  assert.equal(state.history.invitation, undefined);
+  const word = (await savedDetails(a, state)).find(item => item.title === '橱窗');
+  assert.equal(photo.turns[0].wordId, word.id);
+  assert.equal(word.photos[0].key, 'saved:' + id);
+  assert.deepEqual(savedRows(await b.state()), []);
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyEntries, historyDay } from '../../public/home-history.js';
+import { dailyEntries, homeEntries, historyPage } from './history-page.ts';
+import { historyDay } from '../../public/home-history.js';
 import * as home from '../../public/home.js';
 import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, readingSummary } from './reading.ts';
 
@@ -57,7 +58,7 @@ test('old chat archives allow saves and discussions, while deletions keep them h
 function offers(state) {
   state.reading.recentIds = recentReadingIds(state.reading);
   return { ...home.practiceOffer(state.practice), reading: home.readingOffer(publicView(state)),
-    ...home.homeEntries(publicView(state)) };
+    ...homeEntries(publicView(state)) };
 }
 
 test('Home offers the current session and exact paragraph and dates only recorded visits and saves', () => {
@@ -391,4 +392,52 @@ test('copied tutor context does not bring deleted saves or reflection takeaways 
   const { entries } = offers(state);
   assert.deepEqual(entries.map(e => e.word.context).filter(Boolean), ['Independent context', 'Birdwatching']);
   assert.doesNotMatch(JSON.stringify(entries), /deleted note|Deleted margin|takeaways/);
+});
+
+test('History cursors survive new arrivals and refresh through a deleted boundary, including ties', () => {
+  const savedAt = '2026-03-08T07:00:00Z';
+  const state = journal({ saved: Array.from({ length: 32 }, (_, i) => ({
+    kind: 'Note', id: String(i), title: 'Note ' + i, savedAt,
+  })) });
+  const first = historyPage(state, {});
+  state.saved.push({ id: 'new', kind: 'Note', title: 'Today', savedAt: '2026-03-09T00:00:00Z' });
+  const second = historyPage(state, { after: first.next });
+  assert.ok(second.append);
+  assert.deepEqual(second.entries.map(row => row.key), state.saved.slice(15, 30).map(item => 'saved:' + item.id));
+  state.board = { deletedPieces: [{ kind: 'saved', pieceId: '29' }] };
+  const refresh = historyPage(state, { through: second.edge, open: 'saved:24' });
+  assert.equal(refresh.detail.save.title, 'Note 24');
+  assert.deepEqual(refresh.entries.map(row => row.text), ['Today', ...state.saved.slice(0, 32)
+    .filter(item => item.id !== '29').map(item => item.title)]);
+  assert.equal(historyPage(state, { save: 'saved:29' }).detail, null);
+});
+
+test('the device calendar groups both sides of spring and fall clock changes, independent of the server', () => {
+  const state = journal({ saved: [
+    '2026-03-08T04:59Z', '2026-03-08T05:00Z', '2026-03-09T03:59Z', '2026-03-09T04:00Z',
+    '2026-11-01T04:00Z', '2026-11-01T05:30Z', '2026-11-01T06:30Z', '2026-11-02T04:59Z',
+  ].map((savedAt, i) => ({ id: String(i), title: '词', savedAt, kind: 'Word' })) });
+  const days = zone => historyPage(state, { zone }).entries.map(row => row.wordCount);
+  assert.deepEqual(days('America/New_York'), [4, 1, 2, 1]);
+  assert.deepEqual(days('Asia/Shanghai'), [1, 3, 2, 2]);
+});
+
+test('a deferred photo outside the page keeps one short invitation across new arrivals', () => {
+  const savedAt = '2026-12-01T09:00:00Z';
+  const previous = { id: 'photo', kind: 'Note', savedAt, title: 'Photo', attachmentId: 'a'.repeat(64),
+    photo: { revisit: true, turns: [{ reply: '旧照片'.repeat(500) }, { reply: 'Only inside the conversation' }] } };
+  const state = journal({ saved: [previous, ...Array.from({ length: 17 }, (_, i) => ({
+    id: String(i), kind: 'Note', savedAt: '2026-12-02T09:00:00Z', title: 'Line ' + i,
+  }))] });
+  const first = historyPage(state, {});
+  assert.equal(first.entries.length, 15);
+  assert.equal(first.invitation.key, 'saved:photo');
+  assert.ok(first.invitation.opening.length <= 180);
+  assert.doesNotMatch(JSON.stringify(first), /Only inside the conversation/);
+  state.saved.push({ ...previous, id: 'today', savedAt: '2026-12-03T09:00:00Z' });
+  const second = historyPage(state, { after: first.next, invite: first.invitation.key });
+  assert.deepEqual(second.invitation, first.invitation);
+  assert.equal(second.entries.filter(row => row.key === first.invitation.key).length, 1);
+  state.board = { deletedPieces: [{ kind: 'saved', pieceId: previous.id }] };
+  assert.equal(historyPage(state, { invite: first.invitation.key }).invitation, undefined);
 });

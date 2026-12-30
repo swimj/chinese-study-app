@@ -87,6 +87,7 @@ import { activeWithdrawals, admitted, admittedWords, admissionFormsByEvent, admi
 import { openReaderCatalog, type ReaderCatalogStore } from './reading/reader-catalog.ts';
 import { stashDecision } from './reading/reader-growth.ts';
 import type { startReaderGrowth } from './reading/reader-growth-queue.ts';
+import { historyPage, type HistoryQuery } from './reading/history-page.ts';
 import { historyWords, type HistoryLookup } from './reading/history-words.ts';
 import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './reading/lookup-encounters.ts';
 import {
@@ -712,6 +713,11 @@ function publicPractice(s: State, attempts: Attempt[],
 }
 function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: State, mode: Backend['mode'], practice: V,
   historyLookup?: HistoryLookup) {
+  return { ...journalView(db, s, mode, practice), pending: pendingCards(s), activity: s.activity, saved: s.saved,
+    historyWords: historyWords(s, repository.lookupSource(db), historyLookup) };
+}
+
+function journalView<V extends ReturnType<typeof publicPractice>>(db: Store, s: State, mode: Backend['mode'], practice: V) {
   const hiddenNotes = new Set(s.board.deletedPieces.filter(p => p.kind === 'annotation').map(p => p.pieceId));
   const deleted = new Set(s.board.deletedGroups);
   const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id) &&
@@ -720,9 +726,7 @@ function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: 
   const threads = s.threads.filter(t => !deleted.has('chat:' + t.id));
   return {
     mode,
-    pending: pendingCards(s),
     ...exchangeHistory(s, events),
-    historyWords: historyWords(s, repository.lookupSource(db), historyLookup),
     readingQuestions: readingQuestions(s.tutor, annotationThreads, events),
     board: s.board,
     wordIntakes: s.wordIntakes,
@@ -733,7 +737,6 @@ function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: 
       .sort((a, b) => b.quickChatAt.localeCompare(a.quickChatAt)).map(threadSummary),
     chat: activeThread(s).turns,
     reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
-    activity: s.activity,
     reading: {
       bookmarkedAt: s.reading.bookmarkedAt,
       positions: s.reading.positions,
@@ -746,7 +749,6 @@ function publicState<V extends ReturnType<typeof publicPractice>>(db: Store, s: 
       })),
     },
     annotationThreads,
-    saved: s.saved,
     settings: s.settings,
     ...practice,
   };
@@ -4296,6 +4298,89 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       revision: snapshot.journalRevision + snapshot.practiceRevision };
   }
 
+  function history(snapshot: Snapshot, query: HistoryQuery, exchanges = exchangeHistory(snapshot.s, messageEvents(db)).historyExchanges) {
+    const { s, journalRevision } = snapshot;
+    const zone = query.zone ?? learnerZone(s.settings);
+    const words = (keys: Set<string>) => historyWords(s, repository.lookupSource(db), historyLookup, keys);
+    const page = historyPage({
+      board: s.board, saved: s.saved, wordIntakes: s.wordIntakes, attempts: s.attempts,
+      reflections: s.reflections, annotationThreads: s.annotationThreads,
+      reading: { documents: documentsFor(s.reading), bookmarkedAt: s.reading.bookmarkedAt },
+      historyExchanges: exchanges, historyWords: words(new Set()),
+    }, { ...query, zone }, words);
+    return { ...page, revision: journalRevision };
+  }
+
+  function tutorIntake({ id, text, requestId, status, question, suggestions, externalNoteId, error, switchTo }: WordIntake) {
+    return { id, text, requestId, status, question, suggestions, externalNoteId, error,
+      switchTo: switchTo && { senseId: switchTo.senseId, pinyin: switchTo.pinyin, meaning: switchTo.meaning } };
+  }
+
+  // The selection toolbar recognizes the exact occurrence and lets the learner
+  // append to an existing note. Practice also compares the displayed card text.
+  function savedSelections(items: State['saved']) {
+    return items.filter(item => item.message || item.practice).map(({ id, detail, message, practice, source }) => ({
+      id, detail,
+      message: message && { source: message.source, start: message.start, end: message.end },
+      practice: practice && { visitId: practice.visitId, cardId: practice.cardId, part: practice.part,
+        start: practice.start, end: practice.end },
+      source: practice && source,
+    }));
+  }
+
+  function photoSession(s: State, id?: string) {
+    if (!id) return;
+    const item = s.saved.find(save => save.id === id);
+    if (!item?.photo || deletedPiece(s.board, 'saved', id)) return null;
+    const { turns, ...photo } = item.photo;
+    return { id, attachmentId: item.attachmentId,
+      photo: { ...photo, turns: turns.map(({ imageEvidence, ...turn }) => turn) } };
+  }
+
+  function homeView(snapshot: Snapshot, zone?: string, attempt = false, photoId?: string) {
+    const { s, journalRevision, practiceRevision } = snapshot;
+    const practice = practiceView(snapshot, attempt ? [] : s.attempts);
+    const { historyExchanges, ...rooms } = journalView(db, s, backend.mode, practice);
+    return { ...rooms, wordIntakes: s.wordIntakes.map(tutorIntake), savedSelections: savedSelections(s.saved),
+      history: history(snapshot, { zone }, historyExchanges),
+      ...(photoId && { photoSession: photoSession(s, photoId) }),
+      practiceRevision, revision: journalRevision + practiceRevision };
+  }
+
+  function getHistory(query: HistoryQuery & {
+    photo?: string; note?: string; committed?: string; progress?: string; turns?: string; words?: string; watch?: string; revision?: string;
+  }) {
+    return consistentRead(db, () => {
+      const snapshot = read();
+      const { s, journalRevision } = snapshot;
+      if (query.photo && query.progress === undefined) return { photoSession: photoSession(s, query.photo) };
+      if (query.committed) return { committed: s.saved.some(item => item.id === query.committed) };
+      if (query.note) {
+        const note = !deletedPiece(s.board, 'saved', query.note) &&
+          s.saved.find(item => item.id === query.note && item.kind === 'Note');
+        return { note: note ? { title: note.title, source: note.source, detail: note.detail } : null };
+      }
+      if (query.progress !== undefined) {
+        if (query.progress === String(journalRevision)) return null;
+        const { historyExchanges, tutorParents, chatParents } = exchangeHistory(s, messageEvents(db));
+        // New intakes append. Earlier unresolved requests can be retried or
+        // clarified, and their temporary Tutor status can be replaced.
+        const watch = new Set(query.watch ? query.watch.split(',').map(Number) : []);
+        const wordIntakes = s.wordIntakes.flatMap((item, i) =>
+          i >= Number(query.words ?? 0) || watch.has(i) ? [[i, tutorIntake(item)]] : []);
+        return { ...history(snapshot, query, historyExchanges),
+          photoSession: photoSession(s, query.photo), wordIntakes, tutor: s.tutor.slice(Number(query.turns)),
+          tutorParents, chatParents, board: s.board };
+      }
+      if (query.after && query.revision && query.revision !== String(journalRevision)) {
+        // A row can move or disappear between requests. Replace the visible
+        // prefix and add a batch at its old boundary in one snapshot.
+        return history(snapshot, { ...query, through: query.after, after: undefined, extend: true });
+      }
+      return history(snapshot, query.after ? { ...query, open: undefined } : query);
+    });
+  }
+
   function recentPracticeView(snapshot: Snapshot, attemptId?: string) {
     const { attempts, practice } = snapshot.s;
     const card = practice.result && practice.cards[practice.index];
@@ -5547,6 +5632,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     },
     confirmDisplay: (receipt: Parameters<typeof confirmDisplay>[1]) => confirmDisplay(db, receipt),
     get: () => reconciled('journal', fullView),
+    getHome: (zone?: string, attempt = false) => attempt ? consistentRead(db, () => homeView(read(), zone, true)) :
+      reconciled('journal', snapshot => homeView(snapshot, zone)),
+    getHistory,
+    actHome: (a: Action, zone?: string, onChatText?: (text: string) => void) =>
+      act(a, () => consistentRead(db, () => homeView(read(), zone, false,
+        a.type === 'capture' && a.photoPath ? a.id : 'photoId' in a ? a.photoId : undefined)), onChatText),
     getThread(id: string) {
       const { s, journalRevision, practiceRevision } = read();
       const thread = s.threads.find(t => t.id === id);

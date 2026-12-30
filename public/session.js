@@ -8,6 +8,10 @@ export function bindSession(binding) {
 }
 
 export function journalRequest(path, init) {
+  if (/^\/api\/(state|action|history)(?:\?|$)/.test(path)) {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) init = { ...init, headers: { ...init?.headers, 'X-Journal-Zone': zone } };
+  }
   return session ? session.request(path, init) : fetch(path, init);
 }
 

@@ -8,6 +8,7 @@ import { Readable, Writable } from 'node:stream';
 import test from 'node:test';
 import { connectionTokenPattern, newConnectionToken, tokenHash } from '../../src/server/connection-token.ts';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
+import { savedRows, savedDetails } from '../../scenarios/setup/history.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
 import { runTutorMcp } from '../../src/tutor/tutor-mcp.ts';
 import { setEnabled } from '../storage/admin.ts';
@@ -61,13 +62,13 @@ test('a cold hosted journal confirms the stdio save and reviews each kind of lea
   const replies = output.trim().split('\n').map(line => JSON.parse(line).result);
   assert.deepEqual(replies.map(r => r.content[0].text.split('\n').at(-1)),
     input.map(m => '✅ Saved to Mandarin Journal · ' + m.title));
-  const state = await eventually('reviews and word intake', async () => {
+  const { state, notes } = await eventually('reviews and word intake', async () => {
     const state = await app.state();
-    const notes = state.saved.filter(n => n.source === source);
-    return notes.length === 4 && notes.every(n => n.triage.status === 'done') &&
-      state.wordIntakes.some(w => w.status === 'ready') && state;
+    if (!state.wordIntakes.some(w => w.status === 'ready')) return;
+    const notes = (await savedDetails(app, state)).filter(n => n.context === source);
+    return notes.length === 4 && notes.every(n => n.triage.status === 'done') && { state, notes };
   });
-  const [rain, word, material, plain] = state.saved.filter(n => n.source === source);
+  const [rain, word, material, plain] = notes;
   assert.deepEqual([rain.id, word.id, material.id, plain.id], [sent[0].id, sent[2].id, sent[3].id, sent[4].id]);
   assert.ok(rain.detail.includes(note.learnerQuote) && rain.detail.includes(note.tutorFeedback));
   assert.deepEqual(rain.triage.corrections, ['又']);
@@ -156,8 +157,8 @@ test('only a scoped credential can post a strict note, with no path back to jour
   assert.equal((await post(app, token, { ...data, title: 'x'.repeat(65536) })).status, 413);
   await revokeConnection(app.pools.migrator, app.ids.A, id);
   await denied(await post(app, token, data));
-  assert.deepEqual((await app.state()).saved, []);
-  assert.deepEqual((await (await app.account('B')).state()).saved, []);
+  assert.deepEqual(savedRows(await app.state()), []);
+  assert.deepEqual(savedRows(await (await app.account('B')).state()), []);
   assert.equal((await app.pools.admin.query('select from journal.receipts where id=$1', [data.id])).rowCount, 0);
 });
 
@@ -178,7 +179,7 @@ test('two tokens bind the same request ID to separate learners, including after 
   assert.equal(aReply.status, 200);
   await aReply.body.cancel();
   await eventually('background review started', () => app.calls('externalTriage').length);
-  assert.equal((await app.state()).saved[0].triage.status, 'pending');
+  assert.equal((await savedDetails(app, await app.state()))[0].triage.status, 'pending');
   assert.deepEqual(await (await post(app, second.token, blue)).json(), { id });
   await app.restart('worker');
   gate.resolve(decision);
@@ -188,7 +189,7 @@ test('two tokens bind the same request ID to separate learners, including after 
   assert.equal((await post(app, first.token, blue)).status, 409);
   for (const [learner, title] of [[app, amber.title], [b, blue.title]]) {
     const saved = await eventually('resumed review', async () => {
-      const { saved } = await learner.state();
+      const saved = await savedDetails(learner, await learner.state());
       return saved[0]?.triage.status === 'done' && saved;
     });
     assert.deepEqual(saved.map(n => n.title), [title]);
@@ -215,7 +216,7 @@ test('revocation after lookup but before admission prevents the save', async t =
   });
   assert.equal((await reply).status, 401);
   assert.equal((await admin.query('select from journal.requests')).rowCount, 0);
-  assert.deepEqual((await app.state()).saved, []);
+  assert.deepEqual(savedRows(await app.state()), []);
 });
 
 test('a queued save contains no credential and survives revocation, but its reply is withheld', async t => {
@@ -236,5 +237,5 @@ test('a queued save contains no credential and survives revocation, but its repl
   assert.equal((await reply).status, 401);
   await admin.query('update journal.settings set claim=null,claim_until=null where learner_id=$1', [app.ids.A]);
   await app.restart('worker');
-  assert.deepEqual((await app.state()).saved.map(n => n.id), [data.id]);
+  assert.deepEqual((await savedDetails(app, await app.state())).map(n => n.id), [data.id]);
 });

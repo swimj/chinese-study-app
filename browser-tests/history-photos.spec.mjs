@@ -90,6 +90,9 @@ test('History opens the original with its mark and keeps Stash and keyboard posi
     for (const text of ['Small stamp', 'Train times', question]) {
       if (isMobile) await row(text).tap();
       else await row(text).press('Enter');
+      // The previous photo stays visible while the next save loads.
+      await expect(row(text)).toHaveAttribute('aria-expanded', 'true');
+      await expect(preview).toHaveAttribute('data-history-key', await row(text).getAttribute('data-history-key'));
       await checkMark(preview);
       const picture = await preview.locator('img').boundingBox();
       const panel = await preview.boundingBox();

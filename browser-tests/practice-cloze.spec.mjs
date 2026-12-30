@@ -58,7 +58,7 @@ fixtureTest('translation is optional, preserves the draft and follows the attemp
   await expect(history.getByRole('button', { name: /translation/ })).toHaveCount(0);
 });
 
-fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit the saved answer', { tag: '@webkit-phone' }, async ({ page, fixtureURL, isMobile }, info) => {
+fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit the saved answer', { tag: '@webkit-phone' }, async ({ page, fixtureSnapshot, fixtureURL, isMobile }, info) => {
   const read = async () => (await page.request.get(fixtureURL + '/api/state')).json();
   const prompt = page.locator('#practice-body .prompt');
   const field = page.locator('#practice-body input');
@@ -102,7 +102,7 @@ fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit
   expect(await original.evaluate(el => el.isConnected)).toBe(true);
   expect(writes.filter(w => w.type !== 'timeZone').map(w => w.type)).toEqual(['capturePractice']);
   const saved = await read();
-  const piece = saved.saved.find(p => p.practice);
+  const piece = (await fixtureSnapshot()).saved.find(p => p.practice);
   expect(piece).toMatchObject({ title: '空荡荡的车站', source: before.practice.card.prompt, detail: 'A station after the last train' });
   expect(saved.attempts).toEqual(before.attempts);
   expect(saved.practice.card).toEqual(before.practice.card);
@@ -142,5 +142,5 @@ fixtureTest('keep a phrase or ask about it without leaving a draft, then revisit
   await page.keyboard.press('Enter');
   await expect(bar).toBeHidden();
   await expect(key).toBeFocused();
-  expect((await read()).saved.filter(p => p.practice).map(p => p.practice.part)).toEqual(['prompt', 'feedback']);
+  expect((await fixtureSnapshot()).saved.filter(p => p.practice).map(p => p.practice.part)).toEqual(['prompt', 'feedback']);
 });

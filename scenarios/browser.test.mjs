@@ -30,8 +30,8 @@ test('open a Home reply, follow up in Tutor and find the note through History be
   const list = page.locator('.history-preview');
   await expect(list).toBeVisible();
   await expect(list.getByText(note.detail, { exact: true })).toBeVisible();
-  const saved = (await app.state()).saved.find(item => item.title === note.title);
-  await page.goto(new URL('/#home/save/saved%3A' + saved.id, page.url()).href);
+  const key = await list.getAttribute('data-save-key');
+  await page.goto(new URL('/#home/save/' + encodeURIComponent(key), page.url()).href);
   await page.reload();
   await expect(page.locator('.history-entry:focus')).toContainText(note.title);
   await expect(list.getByText(note.detail, { exact: true })).toBeVisible();

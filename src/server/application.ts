@@ -12,7 +12,7 @@ import type { JournalStorage } from '../storage/journal-storage.ts';
 import type { ImageStore } from '../storage/attachments.ts';
 import { ImportError } from '../reading/article.ts';
 import { ReadingConflict } from '../reading/reading.ts';
-import { ZodError, type z } from 'zod';
+import { ZodError, z } from 'zod';
 import { actionSchema, engine, isQuickPracticeAction, JournalConflict, openJournal } from '../journal.ts';
 import { extensionAuthorized, extensionImport, extensionImportPath } from '../reading/extension-import.ts';
 import { jsonBodyLimit, jsonTooLarge } from './http-response.ts';
@@ -123,6 +123,26 @@ async function body(req: JournalRequest, renderedImport = false) {
   return value;
 }
 
+const historyParams = z.strictObject({
+  after: z.string().optional(), through: z.string().optional(), open: z.string().optional(),
+  save: z.string().optional(), locate: z.string().optional(), undated: z.literal('1').optional(),
+  photo: z.string().min(1).optional(), invite: z.string().min(1).optional(),
+  note: z.string().min(1).optional(), committed: z.string().min(1).optional(),
+  progress: z.string().regex(/^\d+$/).optional(), revision: z.string().regex(/^\d+$/).optional(),
+  watch: z.string().regex(/^(?:\d+(?:,\d+)*)?$/).optional(),
+  turns: z.string().regex(/^\d+$/).optional(), words: z.string().regex(/^\d+$/).optional(),
+});
+
+function deviceZone(req: JournalRequest) {
+  const zone = req.headers['x-journal-zone'];
+  if (zone === undefined) return;
+  if (typeof zone === 'string' && zone.length <= 100) {
+    try { return new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone; }
+    catch { /* Invalid IANA name. */ }
+  }
+  throw new RequestError(400, 'Invalid time zone.');
+}
+
 export async function handle(app: ReturnType<typeof createApplication>, req: JournalRequest, res: JournalReply,
   local?: { requestOrigins: ReadonlyMap<string, string>; port: number }) {
   const { storage, notes, journal, activity, catalog, reader, imageRoutes } = app;
@@ -180,7 +200,7 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         throw new RequestError(415, 'Expected JSON.');
       const moment = learningMomentRequest.parse(await body(req));
       await activity.action(actionLabels.externalLearningMoment, moment.id, async () => {
-        await journal.act({ type: 'externalLearningMoment', ...moment });
+        await journal.actHome({ type: 'externalLearningMoment', ...moment });
       });
       await json(200, { id: moment.id });
       return;
@@ -277,8 +297,17 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
       else await json(200, view);
       return;
     }
+    if (req.method === 'GET' && route === '/api/history') {
+      const query = historyParams.parse(Object.fromEntries(new URL(req.url!, 'http://localhost').searchParams));
+      const page = journal.getHistory({ ...query, zone: deviceZone(req) });
+      if (page === null) {
+        res.writeHead(304, { 'Cache-Control': 'no-store' });
+        res.end();
+      } else await json(200, page);
+      return;
+    }
     if (req.method === 'GET' && (req.url === '/api/state' || req.url === '/api/state?view=attempt')) {
-      const state = req.url === '/api/state' ? journal.get() : journal.getForAttempt();
+      const state = journal.getHome(deviceZone(req), req.url !== '/api/state');
       res.setHeader('X-Journal-Time', Date.now());
       await json(200, state);
       return;
@@ -345,7 +374,7 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         return;
       }
       if (action.type === 'readingPosition' || action.type === 'saveReading') {
-        await json(200, await journal.act(action));
+        await json(200, await journal.actHome(action, deviceZone(req)));
         return;
       }
       await activity.action(actionLabels[action.type], action.id, async () => {
@@ -353,12 +382,12 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         if (conversation && req.headers.accept?.split(',').some(type => type.trim() === 'application/x-ndjson')) {
           res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
           res.flushHeaders();
-          const state = await journal.act(action, text => line({ type: 'delta', text }));
+          const state = await journal.actHome(action, deviceZone(req), text => line({ type: 'delta', text }));
           line({ type: 'done', state });
           res.end();
         } else if (isQuickPracticeAction(action)) {
           await json(200, await journal.actPractice(action));
-        } else await json(200, await journal.act(action));
+        } else await json(200, await journal.actHome(action, deviceZone(req)));
       });
       return;
     }

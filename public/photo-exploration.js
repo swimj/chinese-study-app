@@ -2,8 +2,8 @@ import { attachmentUrl, showScreenshot } from './images.js';
 import { createPhotoSession } from './photo-session.js';
 
 // A conversation lives on its saved photo. Leaving it releases only the view.
-// Polling and action receipts both supply new turns through the normal Home state.
-export function createPhotoExploration({ get, submit, current, canSubmit, onOpen }) {
+// Only the open photo needs its conversation on progress and action replies.
+export function createPhotoExploration({ get, submit, canSubmit, onOpen }) {
   const panel = get('photo-session');
   const done = get('photo-done');
   const back = get('photo-back');
@@ -28,9 +28,9 @@ export function createPhotoExploration({ get, submit, current, canSubmit, onOpen
     control.scrollIntoView({ block: 'nearest' });
   }
 
-  function open(id, returnTo, preview) {
-    const item = current().saved.find(s => s.id === id);
+  function open(item, returnTo, preview) {
     if (!item?.photo || active) return;
+    const { id } = item;
     onOpen();
     const image = preview?.image || document.createElement('img');
     image.alt = 'Saved photo';
@@ -50,7 +50,7 @@ export function createPhotoExploration({ get, submit, current, canSubmit, onOpen
     active = { id, view, returnTo, url: preview?.url, heading: heading.textContent };
     heading.textContent = 'Stash anything';
     form.hidden = receipt.hidden = true;
-    refresh(image);
+    refresh(item, image);
     done.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'nearest' });
     if (item.photo.revisit && canSubmit()) submit({ type: 'photoSeen', photoId: id });
@@ -61,10 +61,10 @@ export function createPhotoExploration({ get, submit, current, canSubmit, onOpen
     if (active) active.view.setBusy(busy || !!active.photo.pending || !!active.photo.failed);
   }
 
-  function refresh(image) {
-    if (!active) return;
-    const item = current().saved.find(s => s.id === active.id);
-    if (!item?.photo) return close();
+  function refresh(item, image) {
+    if (!active || item === undefined) return;
+    if (item === null) return close();
+    if (active.id !== item.id) return;
     const { photo, attachmentId, id } = item;
     const first = photo.turns[0] || photo.pending || photo.failed;
     active.photo = photo;
@@ -87,5 +87,5 @@ export function createPhotoExploration({ get, submit, current, canSubmit, onOpen
     } else status.replaceChildren();
   }
 
-  return { open, refresh, setBusy };
+  return { open, refresh, setBusy, activeId: () => active?.id };
 }

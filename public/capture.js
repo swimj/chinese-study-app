@@ -457,7 +457,7 @@ export function createCapture({ onExplore, get, submit, canSubmit, ui, persist, 
     home = !input.value;
   }
   renderComposer();
-  function kept(action, atHome) {
+  function kept(action, atHome, photoSession) {
     if (action.photoPath) {
       const explore = atHome && action.photoPath === 'explore' && !home && !form.hidden;
       // Transfer the decoded preview to the session. Its owner revokes the
@@ -474,7 +474,7 @@ export function createCapture({ onExplore, get, submit, canSubmit, ui, persist, 
       saveView();
       receipt.replaceChildren();
       if (explore) {
-        onExplore(action.id, preview);
+        onExplore(photoSession, preview);
         return;
       }
       if (atHome) get('stash-photo').focus({ preventScroll: true });
@@ -588,11 +588,10 @@ export function createCapture({ onExplore, get, submit, canSubmit, ui, persist, 
       schedule();
     }
   }
-  function watch(words, saved = [], mode) {
-    const pending = mode === 'live' && saved.findLast(item => item.dictionary?.pending)?.id;
-    if (pending !== pendingWord) dictionaryPoll = 0;
-    pendingWord = pending;
-    hasPendingProgress = words.some(item => item.status === 'pending') || saved.some(item => item.triage?.status === 'pending' || item.photo?.pending);
+  function watch(pending, dictionaryWord) {
+    if (dictionaryWord !== pendingWord) dictionaryPoll = 0;
+    pendingWord = dictionaryWord;
+    hasPendingProgress = pending;
     if (!hasPendingProgress) error.hidden = true;
     schedule();
   }

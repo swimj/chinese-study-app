@@ -1,3 +1,4 @@
+import { historyView } from '../../test/history-view.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -57,6 +58,7 @@ test('the saved note updates in place through retry and links its destinations a
   state.reading.recentIds = [];
   const actions = [];
   globals.fetch = async (path, options) => {
+    if (path === '/api/practice') return Response.json({ ...state, observations: [] });
     if (path.startsWith('/api/practice/attempt?')) {
       const id = new URL(path, window.location.href).searchParams.get('attemptId');
       const attempt = state.attempts.find(a => a.id === id);
@@ -69,7 +71,7 @@ test('the saved note updates in place through retry and links its destinations a
       if (action.type === 'retryExternalTriage') note.triage = { status: 'pending' };
       if (action.type === 'retryWord') state.wordIntakes.find(item => item.id === action.intakeId).status = 'pending';
     }
-    return Response.json(state);
+    return Response.json(historyView(state, path));
   };
   const savedGlobals = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -125,12 +127,16 @@ test('the saved note updates in place through retry and links its destinations a
   for (const [route, selector] of [
     ['#practice', '#practice-body'], ['#practice/attempt/correction', '#attempt-detail'], ['#practice/attempt/word', '#attempt-detail'],
   ]) {
+    const previous = document.querySelector('#attempt-detail [aria-controls="practice-note"]');
     window.location.hash = route;
-    const opener = await until(() => document.querySelector(selector + ' [aria-controls="practice-note"]'));
+    const opener = await until(() => {
+      const button = document.querySelector(selector + ' [aria-controls="practice-note"]');
+      return document.body.dataset.view === 'practice' && button !== previous && button;
+    });
     assert.equal(opener.textContent, 'Original tutor note');
     opener.click();
     const dialog = document.querySelector('#practice-note');
-    assert.ok(dialog.open);
+    await until(() => dialog.open);
     assert.deepEqual([...dialog.querySelector('.practice-note-body').children].map(el => el.textContent),
       [note.source, note.title, detail]);
     dialog.querySelector('button').click();

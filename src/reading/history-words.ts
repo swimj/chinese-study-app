@@ -43,7 +43,7 @@ function matches(save: Selection, row: ReaderDecisionRow) {
 // sense. Neither a later lookup nor a different occurrence is evidence of
 // what was on screen when the learner saved this selection.
 export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 'reading'>,
-  path: JournalStorage | null, historyLookup?: HistoryLookup) {
+  path: JournalStorage | null, historyLookup?: HistoryLookup, detail?: ReadonlySet<string>) {
   const previews: Record<string, Preview> = {};
   const selections = new Map<string, Selection[]>();
   function add(location: string, selection: Selection) {
@@ -58,6 +58,10 @@ export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 
     if (item.kind === 'Note' && !item.detail && !item.attachmentId && !item.triage && !item.reference)
       previews['saved:' + id] = {};
     if (!message && !practice) continue;
+    if (detail && !detail.has('saved:' + id)) {
+      previews['saved:' + id] = {};
+      continue;
+    }
     const save = { key: 'saved:' + id, at: savedAt, quote: title };
     if (message) add(occurrence(message.source, message.start, message.end), { ...save, sentence: message.sentence });
     else if (practice) add(occurrence({ kind: 'practice', ...practice }, practice.start, practice.end), { ...save, text: source });
@@ -68,6 +72,10 @@ export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 
     if (!capturedAt || surface !== 'read' || startId !== endId || !shortExpression(quote)) continue;
     const text = documents.find(doc => doc.id === ownerId)?.paragraphs.find(p => p.id === startId)?.text;
     if (text?.slice(startOffset, endOffset) !== quote) continue;
+    if (detail && !detail.has('annotation:' + id)) {
+      previews['annotation:' + id] = {};
+      continue;
+    }
     add(occurrence({ kind: 'read', documentId: ownerId, blockId: startId }, startOffset, endOffset), {
       key: 'annotation:' + id, at: capturedAt, quote, text,
       passage: { start: startOffset, end: endOffset, text },
@@ -76,17 +84,9 @@ export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 
 
   if (!selections.size) return previews;
   const lookup = historyLookup?.();
-  const rechecks = new Map<string, ReaderDecisionRow>();
+  const candidates: ReaderDecisionRow[] = [];
   if (path) for (const row of readerLedger(path).rows()) {
-    // Only a published, unflagged recheck can supersede the original receipt.
-    if (row.previousDecisionId && !row.feedback && lookup) {
-      const receipt = lookup(row.id);
-      const prior = rechecks.get(row.previousDecisionId);
-      if (receipt?.previousDecisionId === row.previousDecisionId && !receipt.flagged &&
-          (!prior || row.completedAt > prior.completedAt || (row.completedAt === prior.completedAt && row.id > prior.id))) {
-        rechecks.set(row.previousDecisionId, row);
-      }
-    }
+    if (row.previousDecisionId && !row.feedback) candidates.push(row);
     const place = location(row);
     if (!place) continue;
     const { answer } = row.result;
@@ -100,6 +100,18 @@ export function historyWords(state: Pick<State, 'saved' | 'annotationThreads' | 
           answer?.gloss !== prior.result.answer?.gloss || answer?.pinyin !== prior.result.answer?.pinyin)) {
         save.ambiguous = true;
       }
+    }
+  }
+  // Resolve published rechecks only for decisions on the open row.
+  const originals = new Set([...selections.values()].flat().map(save => save.latest?.id));
+  const rechecks = new Map<string, ReaderDecisionRow>();
+  if (lookup) for (const row of candidates) {
+    if (!row.previousDecisionId || !originals.has(row.previousDecisionId)) continue;
+    const receipt = lookup(row.id);
+    const prior = rechecks.get(row.previousDecisionId);
+    if (receipt?.previousDecisionId === row.previousDecisionId && !receipt.flagged &&
+        (!prior || row.completedAt > prior.completedAt || (row.completedAt === prior.completedAt && row.id > prior.id))) {
+      rechecks.set(row.previousDecisionId, row);
     }
   }
   for (const [place, saves] of selections) for (const save of saves) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { savedDetails, savedRows } from '../../scenarios/setup/history.mjs';
 import { eventually } from '../../scenarios/setup/journal.mjs';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { exercise, first, lesson, word } from '../../scenarios/setup/lesson.mjs';
@@ -152,7 +153,7 @@ test('an overlapping lookup never exempts Tutor, promised saves or its own dicti
   const pending = app.json('/api/reader-lookup', { ...tap, end: 3, kind: 'selection' });
   await eventually('context explanation', () => app.calls('reading_lookup').length);
   const result = await app.act(turn);
-  assert.equal(result.saved[0].title, word.title);
+  assert.equal(savedRows(result)[0].text, word.title);
   gate.resolve({ ...explanation, span: '垂着' });
   assert.equal((await pending).route, 'context');
   await eventually('growth completed', async () =>
@@ -177,7 +178,7 @@ test('grading sees the committed answer and both shadow deadlines start after th
     },
   });
   await app.act({ type: 'capture', captureKind: 'word', text: word.title });
-  await eventually('word ready', async () => (await app.state()).saved.length);
+  await eventually('word ready', async () => savedRows(await app.state()).length);
   await app.restart();
   await app.prepared();
   const { practice } = await app.act({ type: 'practice', mode: 'Daily mix' });
@@ -213,6 +214,15 @@ test('grading sees the committed answer and both shadow deadlines start after th
   for (const kind of ['feedback', 'shadow-binary', 'shadow-graded']) assert.equal(app.calls(kind).length, 1, kind);
 });
 
+// History exposes the displayed word. Verify its durable dictionary link
+// and original save time in the same learner's synthetic record.
+async function storedWord(app, learner = 'A') {
+  const { rows } = await app.pools.admin.query(
+    'select id, body from journal.saved_items where learner_id=$1', [app.ids[learner]]);
+  assert.equal(rows.length, 1);
+  return { id: rows[0].id, ...rows[0].body };
+}
+
 test('Stash survives a worker restart and shares a new sense only with this learner’s popup and intake', async t => {
   const gate = Promise.withResolvers();
   const title = '绕路';
@@ -233,17 +243,25 @@ test('Stash survives a worker restart and shares a new sense only with this lear
   await app.act(request);
   await eventually('a growth proposal', () => app.calls('reader_catalog_growth').length);
   const pending = await app.state();
-  assert.equal(pending.saved[0].dictionary.pending, true);
+  const original = await storedWord(app);
+  assert.equal(original.dictionary.pending, true);
+  assert.equal(pending.history.pendingWord, original.id);
   assert.match(pending.tutor.at(-1).text, /long way home/);
   assert.equal(app.calls('reader_catalog_growth')[0].input.context, context);
   await app.restart('worker');
   gate.resolve(add);
-  await eventually('recovered link', async () => (await app.state()).saved[0]?.dictionary.senseId);
+  await eventually('recovered link', async () => (await storedWord(app)).dictionary.senseId);
   const state = await app.act(request);
-  const senseId = state.saved[0].dictionary.senseId;
-  assert.equal(state.saved.length, 1);
-  assert.equal(state.saved[0].id, pending.saved[0].id);
-  assert.equal(state.saved[0].word.meaning, add.decision.label);
+  const senseId = (await storedWord(app)).dictionary.senseId;
+  const pieces = await savedDetails(app, state);
+  assert.equal(pieces.length, 1);
+  assert.equal(pieces[0].id, original.id);
+  assert.equal(pieces[0].meaning, add.decision.label);
+  const progress = await app.json('/api/history?' + new URLSearchParams({
+    progress: pending.history.revision, turns: pending.tutor.length, words: 1, open: savedRows(pending)[0].key,
+  }));
+  assert.equal(progress.pendingWord, undefined);
+  assert.equal(progress.detail.words[0].meaning, add.decision.label);
   assert.equal(app.calls('wordDecision').length, 1);
   assert.equal(app.calls('admission').length, 1);
   assert.equal(app.calls('reader_catalog_growth').length, 2);
@@ -255,13 +273,13 @@ test('Stash survives a worker restart and shares a new sense only with this lear
   await app.act({ ...request, id: crypto.randomUUID(), context: '明天也要绕路。' });
   await eventually('new sentence ready', async () => (await app.state()).wordIntakes[1]?.status === 'ready');
   assert.deepEqual(app.calls('wordDecision')[1].input.wordIntake.senses.map(s => s.senseId), [senseId]);
-  assert.equal((await app.state()).saved.length, 1);
+  assert.equal((await savedDetails(app, await app.state())).length, 1);
   assert.equal((await app.json('/api/operator/activity')).catalog.learnedSenses, 1);
   const other = await app.account('B');
   await other.act({ type: 'capture', captureKind: 'word', text: title });
   await eventually('other learner’s answer', async () => (await other.state()).wordIntakes[0]?.status === 'ready');
   assert.deepEqual(app.calls('wordDecision')[2].input.wordIntake.senses, []);
-  assert.equal((await other.state()).saved[0].dictionary.senseId, null);
+  assert.equal((await storedWord(app, 'B')).dictionary.senseId, null);
   assert.equal(app.calls('reader_catalog_growth').length, 2);
 });
 
@@ -272,15 +290,23 @@ test('a correction to the other v1 reading of 行 survives restart and replays a
   await eventually('v1 choice', async () => (await app.state()).wordIntakes.find(i => i.id === id)?.switchTo);
   const first = await app.state();
   const intake = first.wordIntakes.find(i => i.id === id);
-  const word = first.saved.find(item => item.id === intake.savedIds[0]);
+  const word = await storedWord(app);
+  const [piece] = await savedDetails(app, first);
+  assert.equal(piece.id, word.id);
+  assert.equal(piece.offer.id, intake.id);
+  assert.equal(piece.offer.switchTo.senseId, intake.switchTo.senseId);
   assert.equal(word.word.pinyin, 'xíng');
   assert.equal(intake.switchTo.pinyin, 'háng');
   const change = { type: 'switchWordSense', intakeId: id, senseId: intake.switchTo.senseId, id: crypto.randomUUID() };
   await app.act(change);
   await app.restart();
   const after = await app.act(change);
-  const corrected = after.saved.find(item => item.id === word.id);
-  assert.equal(after.saved.length, first.saved.length);
+  const corrected = await storedWord(app);
+  assert.equal(corrected.id, word.id);
+  const [updated] = await savedDetails(app, after);
+  assert.equal(updated.id, word.id);
+  assert.equal(updated.offer, undefined);
+  assert.equal(updated.pinyin, 'háng');
   assert.equal(corrected.savedAt, word.savedAt);
   assert.equal(corrected.dictionary.senseId, change.senseId);
   assert.equal(corrected.word.meaning, intake.switchTo.meaning);
