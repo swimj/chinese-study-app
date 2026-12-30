@@ -55,6 +55,14 @@ const unaccent = (text: string) => text.toLowerCase().normalize('NFD').replace(/
 
 export type ReadSource = { text?: string; start?: number };
 
+// A brand or a stray English word can be part of Mandarin prose. Count a
+// foreign word as a unit so its spelling alone cannot outweigh a short line.
+function mainlyMandarin(text: string) {
+  const han = text.match(/\p{Script=Han}/gu)?.length ?? 0;
+  const other = text.replace(/\p{Script=Han}/gu, ' ').match(/\p{L}+/gu)?.length ?? 0;
+  return other <= 1 || han > 2 * other;
+}
+
 export function sentenceFor(form: string, meaning: string, pinyin: string | undefined, sources: ReadSource[]) {
   const reading = unaccent(pinyin ?? '').replace(/[^a-z]/g, '');
   const pronunciation = reading && new RegExp("\\b" + [...reading].join("[\\s'’-]*") + "\\b");
@@ -67,11 +75,12 @@ export function sentenceFor(form: string, meaning: string, pinyin: string | unde
       if (ambiguous && start === undefined) continue;
       const at = start === undefined ? text.indexOf(form) : start - index - (segment.length - segment.trimStart().length);
       // Explanations and save commands may name the word in isolation.
-      if (at < 0 || !text.startsWith(form, at) || !/\p{Script=Han}/u.test(text.replaceAll(form, ''))) continue;
+      if (at < 0 || !text.startsWith(form, at) || !mainlyMandarin(text) || !/\p{Script=Han}/u.test(text.replaceAll(form, ''))) continue;
       const command = text.replace(/[\s。！]/gu, '');
       if (command === '记住' + form || command === '收藏' + form) continue;
       // A definition or pronunciation can appear inline on a prior practice card.
       const after = text.slice(at + form.length);
+      if (/^[”」』"']?\s*(?:这个词|这个字)?(?:在这里|这里)?(?:的意思是|意为|是指|指的是|读作|读音是|用来表示|表示的是)/u.test(after)) continue;
       if ((gloss && text.toLowerCase().includes(gloss)) || (pronunciation && pronunciation.test(unaccent(text))) ||
           /^\s*(?:[（(][^）)]*\p{Script=Latin}|(?:[=:：]|[—–])\s*\p{Script=Latin}|means\b)/iu.test(after)) continue;
       return { context: text, ...(ambiguous && { contextStart: at }) };

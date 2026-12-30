@@ -34,7 +34,7 @@ export const recallResults = {
     author: 'message author', reference, savedAt: 'when saved' },
 };
 
-const recall = { prompt: 'visible task, one expression for recall', hint: 'cloze meaning', translation: 'translation disclosure',
+const recall = { prompt: 'one situation shown once, one expression for recall', hint: 'cloze meaning', translation: 'translation disclosure',
   accepted: 'individually valid alternatives', explanation: 'answer review' };
 const action = {
   kind: 'action dispatch', title: 'item or card title', detail: 'saved practice card rationale',
@@ -212,7 +212,7 @@ export const modelCalls = {
     purpose: 'Teach a distinction anchored in an encounter and check it later in a new situation.',
     input: { forms: 'ordered pair', onlyFirstMet: 'anchor the comparison in the first expression', focus: 'specific distinction', encounter: 'original context', previousPrompts, preparationRetry },
     output: { contrastLesson: { first: contrastExample, second: contrastExample, overlap: 'shared uses',
-      quiz: { prompt: 'choice card', firstFits: 'answer and ambiguity check', secondFits: 'answer and ambiguity check',
+      quiz: { prompt: 'one situation shown once for choice', firstFits: 'answer and ambiguity check', secondFits: 'answer and ambiguity check',
         explanation: 'answer review' } } },
   },
   correctionLesson: {
@@ -230,7 +230,7 @@ export const modelCalls = {
   wordVariant: {
     purpose: 'Retry a missed word in a different sentence.',
     input: { target: { form: 'answer', gloss: 'sense', pinyin: 'reading', original: { ...cue, explanation: 'original usage' }, previousPrompts } },
-    output: { wordVariant: { sentence: 'local blanking', hint: 'card cue', translation: 'translation disclosure',
+    output: { wordVariant: { sentence: 'one situation shown once for local blanking', hint: 'card cue', translation: 'translation disclosure',
       pinyin: 'reading check', accepted: 'individually valid alternatives', explanation: 'answer review' } },
   },
   curate: {

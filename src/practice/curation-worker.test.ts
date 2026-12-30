@@ -22,7 +22,7 @@ import { demoCuration } from '../tools/demo-curation.ts';
 import { openJournal, practicePriorities } from '../journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { readerLedger } from '../reading/reader-ledger.ts';
-import { addJudgment, appendEvent, upsertTarget } from '../storage/record.ts';
+import { addJudgment, appendEvent, events, upsertTarget } from '../storage/record.ts';
 import { newSession } from './session.ts';
 import { promptVersions, situations } from '../tutor/situations/index.ts';
 import { cleanRecall, preparePair, reviewWriter, scheduledWord } from '../../test/preparation-run.ts';
@@ -2319,4 +2319,141 @@ test('legacy writing evidence follows exact accepted runs, including a retained 
   checkWriting(path, followUp.id, 'not recorded', '2026-11-01T12:00:03.000Z');
   db.exec("UPDATE curation_preparations SET attempts='[]'");
   checkWriting(path, followUp.id, 'not recorded', 'not recorded');
+});
+
+const twice = '明晚能帮我顶一下班吗？明晚能帮我顶一下班吗？不帮就是不够朋友。这是在____。';
+const list = '注册、备案';
+
+test('a list in a recall draft goes back to the same writer once', async t => {
+  const calls: TurnContext[] = [];
+  const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
+    const reply = demoTutor(ctx);
+    if (ctx.trigger === 'practice' && reply.action?.exercise) {
+      calls.push(ctx);
+      if (!ctx.preparationRetry) reply.action.exercise.answer = list;
+    }
+    return reply;
+  } });
+  seedTargets(db);
+  await idle(j);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].preparationRetry!.reason, /one expression/);
+  assert.equal(db.prepare("SELECT status FROM curation_preparations").get()?.status, 'ready');
+});
+
+test('one deal passes several broken preparations without recording practice or dropping a usable older cue', async t => {
+  const { db, j } = fixture(t, demo);
+  seedTargets(db, 4);
+  await idle(j);
+  const ids = db.prepare("SELECT decision FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
+  assert.equal(ids.length, 4);
+  const change = db.prepare('UPDATE curation_preparations SET card=json_patch(card,?) WHERE decision=?');
+  for (const [i, patch] of [{ answer: list }, { prompt: twice }, { accepted: [list] },
+    { prompt: 'A ticket. 这张____。', hint: null, translation: null }].entries())
+    change.run(JSON.stringify(patch), ids[i].decision);
+  const before = practicePriorities(db).states();
+  const view = await start(j);
+  assert.equal(view.practice.card?.prompt, 'A ticket. 这张____。');
+  assert.deepEqual(view.attempts, []);
+  assert.deepEqual(practicePriorities(db).states(), before);
+  assert.deepEqual(events(db), []);
+  assert.deepEqual(db.prepare("SELECT status FROM curation_preparations ORDER BY rowid").all().map(row => row.status),
+    ['invalidated', 'invalidated', 'invalidated', 'assigned']);
+});
+
+test('a waiting review with a copied passage is replaced at the same due date on restart', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const backend = { ...demo, compare: async () => [] };
+  const { db, j, path } = fixture(t, backend);
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  const before = practicePriorities(db).states();
+  const old = JSON.parse(String(reviewRows(db)[0].card));
+  j.close();
+  db.prepare("UPDATE curation_preparations SET card=json_set(card,'$.prompt',?)").run(twice);
+  const resumed = openJournal(path, backend);
+  t.after(() => resumed.close());
+  await idle(resumed);
+  assert.deepEqual(reviewRows(db).map(r => r.status), ['invalidated', 'ready']);
+  const view = await start(resumed);
+  assert.notEqual(view.practice.card?.id, old.id);
+  assert.equal(view.practice.card?.id, JSON.parse(String(reviewRows(db)[1].card)).id);
+  assert.deepEqual(view.attempts, []);
+  assert.deepEqual(practicePriorities(db).states(), before);
+});
+
+test('an invalid first recall on a completed lesson still gets a new first recall', async t => {
+  const { db, j } = fixture(t, { ...demo, compare: async () => [] });
+  const at = new Date().toISOString();
+  const firstRecall = { kind: 'recall', id: 'old', prompt: twice, answer: '有所', choices: [], targets: ['有所'], source: '' };
+  upsertTarget(db, { form: '有所', origin: 'noticed', at, gloss: 'somewhat' });
+  appendEvent(db, { kind: 'lesson', id: 'lesson', ref: 'lesson-card', surface: 'practice', text: '', at, targets: ['有所'],
+    context: { graduation: { policy: 'A', version: 'graduation-v1' }, sentences: ['情况有所改善。'], firstRecall } });
+  await idle(j);
+  await start(j);
+  await idle(j);
+  const view = j.get();
+  assert.equal(view.practice.card?.purpose, 'settle');
+  assert.equal(db.prepare("SELECT practice->>'$.cards[0].stage' AS stage FROM practice_state").get()?.stage, 'first');
+  assert.notEqual(view.practice.card?.id, firstRecall.id);
+  assert.deepEqual(view.attempts, []);
+});
+
+test('a learner can finish the current card while broken cards behind it disappear', async t => {
+  const { db, j, path } = fixture(t, demo);
+  const recall = { kind: 'recall' as const, prompt: 'Register.', answer: '注册', explanation: 'Register.', choices: [] };
+  seedQueued(db, [recall, { ...recall, id: 'later' }, { ...recall, id: 'good', prompt: 'To file.', answer: '备案' }]);
+  const current = (await start(j)).practice.card!;
+  j.close();
+  db.prepare("UPDATE practice_state SET practice=json_set(practice,'$.cards[0].prompt',?,'$.cards[1].answer',?)").run(twice, list);
+  const resumed = openJournal(path, demo);
+  t.after(() => resumed.close());
+  assert.equal(resumed.get().practice.card?.prompt, twice);
+  const answer = await resumed.act({ type: 'answer', id: randomUUID(), cardId: current.id, answer: '注册' });
+  assert.equal(answer.practice.result?.correct, true);
+  const after = await resumed.act({ type: 'next', id: randomUUID(), cardId: current.id });
+  assert.equal(after.practice.card?.id, 'good');
+  assert.equal(after.attempts.length, 1);
+});
+
+test('a waiting lesson with a broken paired recall stays available for fresh preparation', async t => {
+  const { db, j } = fixture(t, demo);
+  await prepareWord(j);
+  const old = db.prepare("SELECT decision FROM curation_preparations WHERE card->>'kind'='lesson'").get()!;
+  db.prepare("UPDATE curation_preparations SET card=json_set(card,'$.followUp.prompt',?) WHERE decision=?").run(twice, old.decision);
+  await j.curate();
+  assert.equal(db.prepare('SELECT status FROM curation_preparations WHERE decision=?').get(old.decision)?.status, 'invalidated');
+  assert.equal((await start(j)).practice.card?.kind, 'lesson');
+  assert.deepEqual(j.get().attempts, []);
+});
+
+test('rejecting a waiting requested exercise releases the request for another card', async t => {
+  const { j, db } = fixture(t, demo);
+  await idle(j);
+  await j.act(ask('Queue practice for 被认为是.'));
+  await idle(j);
+  const old = JSON.parse(String(requestRows(db)[0].card));
+  db.prepare("UPDATE curation_preparations SET card=json_set(card,'$.answer',?) WHERE card->>'id'=?").run(list, old.id);
+  await j.curate();
+  const [fresh] = requestRows(db);
+  assert.equal(fresh.status, 'ready');
+  assert.notEqual(JSON.parse(String(fresh.card)).id, old.id);
+});
+
+test('a copied recall on a completed correction lesson is still owed and closes on its new answer', async t => {
+  const { db, j } = fixture(t, { ...demo, compare: async () => [] });
+  const correction = { form: '又', relatedForms: [], eventId: 'chat', line: '昨天再下雨了。', flawedForm: '再', note: 'Past repetition.' };
+  appendEvent(db, { kind: 'lesson', id: 'lesson', ref: 'opener', surface: 'practice', at: new Date().toISOString(), text: '',
+    context: { correction, recall: { id: 'closer', answer: correction.form, prompt: twice } } });
+  await idle(j);
+  await start(j);
+  await idle(j);
+  const replacement = j.get().practice.card!;
+  assert.equal(replacement.kind, 'recall');
+  assert.notEqual(replacement.prompt, twice);
+  const result = await j.act({ id: randomUUID(), type: 'answer', cardId: replacement.id, answer: correction.form });
+  assert.equal(result.practice.result?.correct, true);
+  await j.act({ id: randomUUID(), type: 'next', cardId: replacement.id });
+  await idle(j);
+  assert.equal(j.get().practice.card, null);
 });

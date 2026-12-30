@@ -293,3 +293,33 @@ test('an open-answer callback takes the place of an already prepared Read on its
   assert.equal(recalled.practice.result?.correct, true);
   assert.equal(await next(nextCard.id), null, 'the earlier Read cannot follow its callback in this sitting');
 });
+
+const explanation = 'Here 荤 adds a risqué tone to the otherwise neutral word 段子.';
+
+test('an English explanation counts as a lookup but an earlier Mandarin use supplies the read check', async t => {
+  const { tap, start } = setup(t, undefined, undefined, true);
+  const context = '他在 Zoom 上讲了个荤段子。';
+  tap('荤', 'story', context, 'off-color', 'hūn');
+  tap('荤', 'note', explanation, 'off-color', 'hūn');
+  assert.deepEqual((await start())?.readCheck, { form: '荤', context });
+});
+
+test('a waiting read check drops the stored explanation and can still reveal and record a response', async t => {
+  const { tap, j, db, reveal } = setup(t, undefined, undefined, true);
+  tap('荤', 'first', '这里的“荤”是指低俗的内容。', 'off-color', 'hūn');
+  tap('荤', 'second', explanation, 'off-color', 'hūn');
+  await j.curate();
+  const ready = db.prepare("SELECT card FROM curation_preparations WHERE status='ready' AND card->>'kind'='read'").get()!;
+  const saved = JSON.parse(String(ready.card));
+  assert.equal(saved.readCheck.context, undefined);
+  db.prepare("UPDATE curation_preparations SET card=json_set(card,'$.readCheck.context',?,'$.readCheck.contextStart',?,'$.source',?) WHERE card=?")
+    .run(explanation, explanation.indexOf('荤'), explanation, ready.card);
+  const card = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
+  assert.equal(card.id, saved.id);
+  assert.deepEqual(card.readCheck, { form: '荤', context: undefined });
+  assert.doesNotMatch(JSON.stringify(card), /risqué/);
+  assert.equal((await reveal(card.id)).practice.card?.readCheck?.meaning, 'off-color');
+  const result = await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: known });
+  assert.equal(result.attempts.at(-1)?.answer, known);
+  assert.equal(events(db).find(e => e.kind === 'answer')?.context.recognition, 'known');
+});

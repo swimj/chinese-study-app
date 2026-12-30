@@ -329,6 +329,11 @@ test('recall writers share construction boundaries while only flexible formats o
 
 test('recall checks individual answers without splitting punctuation in the cue or a single thought', () => {
   const cue = { prompt: 'Mild nausea; a tiny crack.', explanation: 'Degree and size.', accepted: [] };
+  assert.match(recallCueError('注册、备案', cue) ?? '', /one expression/);
+  assert.match(recallCueError('登记', { ...cue, accepted: ['注册、备案'] }) ?? '', /one expression/);
+  assert.equal(recallCueError('登记', { ...cue, accepted: ['注册', '备案'] }), undefined);
+  assert.equal(recallCueError('把姓名、地址都写清楚', cue), undefined);
+  assert.equal(recallCueError('衣、食、住、行', cue), undefined);
   for (const separator of ['；', '; ', '\n']) {
     const list = '轻微的恶心感' + separator + '微小的裂纹';
     assert.match(recallCueError(list, cue) ?? '', /one expression/);
@@ -863,4 +868,15 @@ test('adjacent English words can coincide with a complete reading', () => {
   assert.equal(recallCueError('幽暗', recall), undefined);
   for (const leak of ['yōu àn', 'you1 an4', 'youan', 'you’an'])
     assert.match(recallCueError('幽暗', { ...recall, translation: recall.translation + ' (' + leak + ')' }) ?? '', /reading/);
+});
+
+test('recall and choice reject a copied clause inside one cue, allowing ordinary repetition', () => {
+  const prompt = '你能替我上明天的晚班吗？你能替我上明天的晚班吗？不帮就是不够朋友。这是在____。';
+  const cue = { prompt, hint: 'guilt-tripping', translation: 'This is guilt-tripping.', explanation: 'Pressure.', accepted: [] };
+  assert.match(recallCueError('道德绑架', cue) ?? '', /repeats a passage/);
+  assert.throws(() => validateTurn('practiceGen', { action: { kind: 'practice', title: 'Pressure', detail: 'Pick one.',
+    exercise: { ...cue, kind: 'choice', choices: ['请求', '道德绑架'], answer: '道德绑架' } } },
+  { ...base, trigger: 'practice' }), /repeats a passage/);
+  for (const natural of ['小明想试一试，小明说他会越来越____。', '试一试，再试一试，总会____的。'])
+    assert.equal(recallCueError('熟练', { ...cue, prompt: natural }), undefined);
 });

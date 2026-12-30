@@ -13,9 +13,10 @@ export { storedZone };
 import { initializePractice, invalidatePractice, practiceContext, readPracticeStorage,
   writePractice, type StorageSnapshot } from './storage/practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, retireUnsupportedPractice, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
-  type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './practice/curation-worker.ts';
+  waitingCardError, type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './practice/curation-worker.ts';
 import { requested, scheduled, scheduledTarget, type Stock } from './practice/curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice/practice-requests.ts';
+import { exerciseError } from './practice/cue-content.ts';
 import type { CardWriting } from './practice/card-writing.ts';
 import type { ExerciseAction } from './tutor/situations/core.ts';
 import { demoCuration } from './tools/demo-curation.ts';
@@ -87,7 +88,7 @@ import { openReaderCatalog, type ReaderCatalogStore } from './reading/reader-cat
 import { stashDecision } from './reading/reader-growth.ts';
 import type { startReaderGrowth } from './reading/reader-growth-queue.ts';
 import { historyWords, type HistoryLookup } from './reading/history-words.ts';
-import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './reading/lookup-encounters.ts';
+import { lookupEncounters, readingEvidence, sentenceFor, type LookupEncounter, type ReadingSense } from './reading/lookup-encounters.ts';
 import {
   admittedWithLookups, retiredAdmissionForms, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
   storeLookupReview, type LookupOutcome, type LookupReview,
@@ -922,6 +923,7 @@ function exerciseCard(a: ExerciseAction | null, encounter: string): QueuedCard |
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin' | 'senseId'>;
 /** key is the session identity. Only encounter can become card text. */
 type PracticeSource = {
+  replaceReservation?: string;
   replacement?: { followUpTo: string; sourceAnswerId?: string; retryOf?: string };
   passage?: boolean; savedExpression?: { form: string; documentId?: string };
   key: string; encounter?: string; externalNoteId?: string; difficulty?: string; purpose: TutorPurpose;
@@ -1214,8 +1216,16 @@ function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
   const wrapping = wrappingUp(p);
   const open = openWork(p);
   return pendingWork(p.cards).filter(hasExpression)
-    .filter(w => !w.reservation && w.opener.kind === 'lesson' && (wrapping ? open.some(o => o.opener === w.opener) : sparse || w.ready))
-    .map(({ opener, form }) => {
+    .filter(w => wrapping ? open.some(o => o.opener === w.opener) : sparse || w.ready)
+    .filter(w => w.reservation ? exerciseError(reservedCard(w)!) : w.opener.kind === 'lesson')
+    .map(({ opener, form, reservation }): PracticeSource => {
+      if (reservation) {
+        const prior = opener[reservation]!;
+        return { key: 'replace:' + prior.id, replaceReservation: prior.id,
+          purpose: opener.kind === 'lesson' ? 'settle' : 'review', stage: prior.stage,
+          target: { form, gloss: opener.kind === 'lesson' ? opener.explanation : null, pinyin: prior.readingSense?.pinyin ?? null },
+          readingSense: prior.readingSense, encounter: cardEncounter(prior), taughtWith: taughtSentences(opener.teaching ?? []) };
+      }
       const target = { form, gloss: opener.explanation || null, pinyin: opener.readingSense?.pinyin ?? null, senseId: opener.savedSenseId };
       return { readingSense: opener.readingSense, key: describeTarget(target),
         encounter: opener.sourceIsEncounter ? opener.source : undefined,
@@ -1734,12 +1744,34 @@ function duplicateCard(s: State, card: QueuedCard) {
   // Even untargeted material can produce a new cue for an expression already reinforced here.
   const forms = new Set(expressionForms(card));
   if (forms.size && cardsInPracticeDay(s.practice).some(c =>
-    (c.kind === 'lesson' && card.stage !== 'first' && matchesForms(c, forms)) ||
+    (c.kind === 'lesson' && c.id !== card.followUpTo && card.stage !== 'first' && matchesForms(c, forms)) ||
     reservationSlots.some(slot => c[slot] && matchesForms(c[slot], forms)))) return true;
   const previous = recentPracticePrompts(s);
   return repeatsCard(card, previous) || !!(card.followUp && repeatsCard(card.followUp, previous)) ||
     !!(card.correctionRecall && repeatsRecall(card.correctionRecall.answer, card.correctionRecall, previous));
 }
+// An owed exercise may share its target with the lesson that opened it.
+function targetInPlay(p: Practice, outcome: QueuedCard) {
+  return outcome.targets?.some(form => cardsInPracticeDay(p).some(c => {
+    if (c.id === outcome.followUpTo) return false;
+    if (outcome.kind === 'lesson' && outcome.correction)
+      return c.kind === 'lesson' && c.correction?.form === outcome.correction.form;
+    if (outcome.stage === 'first')
+      return c.kind === 'recall' && c.purpose === 'settle' && c.targets?.includes(form);
+    return cardForms(c).includes(form);
+  }));
+}
+
+function replaceReservedExercise(p: Practice, priorId: string, outcome: QueuedCard) {
+  // Preserve the obligation and spacing, changing only its unserved exercise.
+  const work = pendingWork(p.cards).find(w => reservedCard(w)?.id === priorId);
+  if (!work?.reservation) throw new Error('Missing practice reservation');
+  const prior = work.opener[work.reservation]!;
+  const { id, kind, prompt, hint, translation, answer, accepted, choices, explanation, writing } = outcome;
+  const closer = { ...prior, id, kind, prompt, hint, translation, answer, accepted, choices, explanation, writing };
+  p.cards[p.cards.indexOf(work.opener)] = { ...work.opener, [work.reservation]: closer };
+}
+
 /**
  * Applies one generation to the current session: a new card at the end, a note
  * that a source gave nothing, or a failure. Appending never touches the card in
@@ -1752,6 +1784,7 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
   const session = p.session;
   if (!session) throw new Error('No practice session to prepare for');
   session.attempts++;
+  const replace = pick && pick.purpose !== 'read' ? pick.replaceReservation : undefined;
   if (!pick) session.stopped = 'exhausted';
   else if (outcome && 'failed' in outcome) {
     noteFailure(session, outcome.failed, now);
@@ -1761,18 +1794,14 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
       s.notice = 'The tutor could not prepare more practice this time.';
     }
   } else if (!outcome || inputs.exerciseSkips().prompts.has(outcome.prompt) ||
-      retiredCard(outcome, inputs) || duplicateCard(s, outcome) ||
+      retiredCard(outcome, inputs) ||
       restsToday(outcome, inputs.skippedForms()) || blockedByCorrection(outcome, inputs.corrections()) ||
-      // A target already in play may return for the first recall after teaching.
-      outcome.targets?.some(form => cardsInPracticeDay(p).some(c => outcome.kind === 'lesson' && outcome.correction
-        ? c.kind === 'lesson' && c.correction?.form === outcome.correction.form
-        : outcome.stage === 'first'
-        ? c.kind === 'recall' && c.purpose === 'settle' && c.targets?.includes(form)
-        : cardForms(c).includes(form)))) {
+      !replace && (duplicateCard(s, outcome) || targetInPlay(p, outcome))) {
     session.skipped.push(pick.key);
     session.empties = (session.empties ?? 0) + 1;
   } else {
-    if (wrappingUp(p) && !currentCard(p) && openWork(p).some(w => closesWork(w, outcome))) p.cards.splice(p.index, 0, outcome);
+    if (replace) replaceReservedExercise(p, replace, outcome);
+    else if (wrappingUp(p) && !currentCard(p) && openWork(p).some(w => closesWork(w, outcome))) p.cards.splice(p.index, 0, outcome);
     else p.cards.push(outcome);
     session.failures = 0;
     session.empties = 0;
@@ -1827,7 +1856,7 @@ function eligibleQueued(s: State, inputs: PracticeInputs): QueuedCard | undefine
   if (!s.pending.length) return;
   const p = s.practice;
   const unavailable = unavailableCard(inputs);
-  const eligible = s.pending.filter(card => !inputs.exerciseSkips().ids.has(card.id) && !restsToday(card, inputs.skippedForms()) &&
+  const eligible = s.pending.filter(card => !waitingCardError(card) && !inputs.exerciseSkips().ids.has(card.id) && !restsToday(card, inputs.skippedForms()) &&
     !unavailable(card) && supportedQueuedSense(card, inputs));
   const first = eligible.find(firstRecall);
   if (first) return first;
@@ -1838,7 +1867,7 @@ function eligibleQueued(s: State, inputs: PracticeInputs): QueuedCard | undefine
 }
 
 function hasValidQueued(s: State, inputs: PracticeInputs) {
-  return s.pending.some(card => !retiredCard(card, inputs) && !inputs.retiredChoice(card) && supportedQueuedSense(card, inputs));
+  return s.pending.some(card => !waitingCardError(card) && !retiredCard(card, inputs) && !inputs.retiredChoice(card) && supportedQueuedSense(card, inputs));
 }
 
 function moveQueued(s: State, card: QueuedCard, now: Date) {
@@ -2598,7 +2627,7 @@ function availableLessonRecalls(p: Practice, inputs: PracticeInputs) {
   const progress = inputs.corrections();
   const outOfMaterial = p.session?.stopped && !p.cards.slice(p.index).some(c => !blockedByCorrection(c, progress));
   return progress.waiting.filter(({ card, ready }) => {
-    if (inputs.exerciseSkips().ids.has(card.id) || restsToday(card, skipped)) return false;
+    if (exerciseError(card) || inputs.exerciseSkips().ids.has(card.id) || restsToday(card, skipped)) return false;
     if (ready) return true;
     if (p.session?.wrapRequested)
       return p.cards.some((lesson, i) => i < p.index && (lesson.correctionRecall?.id ?? lesson.contrastQuiz?.id) === card.id);
@@ -2640,13 +2669,19 @@ function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs
   const next = currentCard(p);
   if (p.result || (next && next.id === formerlyShown)) return;
   // A retired comparison can still owe a retry, which switches to recall below.
-  if (next && discardUnattempted(p, p.index, (c, work) => !work && inputs.retiredChoice(c))) {
+  if (next && discardUnattempted(p, p.index, (c, work) => !!waitingCardError(c) || !work && inputs.retiredChoice(c))) {
+    if (p.session?.stopped === 'exhausted' && sessionRecalls(p, true).length) delete p.session.stopped;
     scheduleReserved(p);
     if (p.session) p.session.shownAt = currentCard(p) ? p.session.shownAt ?? new Date().toISOString() : null;
   }
   placeLessonRecall(s, inputs, finishingWrap);
 
   const card = currentCard(p);
+  if (card?.kind === 'read' && card.readCheck.context) {
+    const { form, meaning, pinyin, context, contextStart } = card.readCheck;
+    if (sentenceFor(form, meaning, pinyin, [{ text: context, start: contextStart }])?.context !== context)
+      p.cards[p.index] = { ...card, ...fromEncounter(), readCheck: { form, meaning, pinyin } };
+  }
   if (!card || (card.kind !== 'choice' && card.kind !== 'recall') || !card.retryOf) return;
   const [work] = skippableWork(p, card);
   if (work?.reservation !== 'retry') return;
@@ -2657,6 +2692,7 @@ function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs
   const fallback = retired ? recallOfRetiredChoice(s, original, inputs) : original;
   const served = p.cards.slice(0, p.index).map(c => c.prompt);
   const { kind, prompt, hint, translation, answer, choices, explanation, accepted, writing } = lapse ? rotatingExercise(lapse, fallback, served) : fallback;
+  if (exerciseError({ kind, prompt, answer, accepted })) return;
   const shown: QueuedCard = { ...card, kind, prompt, hint, translation, answer, choices, explanation, accepted, writing,
     wordVariant: prompt !== fallback.prompt ? true : undefined,
     retryOf: original.retryOf ?? original.id, reinforcedForms: workForms(work) };
@@ -4647,6 +4683,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const session = p.session;
     if (!session || session.ended) return;
     const shown = currentCard(p)?.id;
+    s.pending = s.pending.filter(card => !waitingCardError(card));
     const bypassed: { decision: string; reason: string }[] = [];
     if (!p.result && !p.pendingRecall) {
       if (!currentCard(p)) {
@@ -4665,7 +4702,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
             p.cards.push(ready.card);
             const key = ready.card.purpose === 'material' && writingMaterial(ready.plan)?.source;
             if (key) session.uses[key] = (session.uses[key] ?? 0) + 1;
-          } else if (!sessionRecalls(p, true).some(source => !session.skipped.includes(source.key))) {
+          } else if (!owedRecall(s, inputs, true)) {
             session.stopped = 'exhausted';
             scheduleReserved(p);
             placeLessonRecall(s, inputs, false);
@@ -4677,7 +4714,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       // let a reserved recall take the next position once the gap is filled.
       for (let card = nextQueued(s, inputs); card; card = nextQueued(s, inputs)) moveQueued(s, card, now);
     }
-    if (currentCard(p)?.id !== shown && currentCard(p)?.retryOf) presentPracticeCard(s, shown, inputs);
+    const dealt = currentCard(p);
+    if (dealt && dealt.id !== shown && (dealt.retryOf || dealt.kind === 'read')) presentPracticeCard(s, shown, inputs);
     const current = currentCard(p);
     if (!current) {
       if (wrappingUp(p) && !legacySlot(s, inputs)) {
@@ -4693,19 +4731,20 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     });
   }
 
-  // A skipped closer leaves its obligation, never its old cue. Reuse the
+  // A skipped or unusable closer leaves its obligation, never its old cue. Reuse the
   // original writers in the same background slot as an unprepared first recall.
-  function owedRecall(s: State, inputs: PracticeInputs) {
+  function owedRecall(s: State, inputs: PracticeInputs, sparse = false) {
     const p = s.practice;
-    const local = sessionRecalls(p).find(x => !p.session?.skipped.includes(x.key));
+    const local = sessionRecalls(p, sparse).find(x => !p.session?.skipped.includes(x.key));
     if (local) return { pick: local };
     if (wrappingUp(p)) return;
     const inPlay = new Set(cardsInPracticeDay(p).flatMap(cardForms));
     const { ids, owed } = inputs.exerciseSkips();
     const available = (key: string, form: string) => !p.session?.skipped.includes(key) &&
       !inputs.skippedForms().has(normalized(form)) && !inPlay.has(form);
-    for (const { card } of inputs.corrections().waiting) {
-      if (!ids.has(card.id) || restsToday(card, inputs.skippedForms()) ||
+    for (const { card, ready } of inputs.corrections().waiting) {
+      const needsNewCue = ids.has(card.id) || ((ready || sparse) && exerciseError(card));
+      if (!needsNewCue || restsToday(card, inputs.skippedForms()) ||
           p.cards.slice(p.index).some(c => c.followUpTo === card.followUpTo)) continue;
       const key = 'lesson:' + card.followUpTo;
       if (p.session?.skipped.includes(key)) continue;
@@ -4726,7 +4765,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       const switched = lesson?.context.savedSenseId && lesson.context.savedSenseId !== row.target.senseId;
       const card = switched ? undefined : lesson?.context.firstRecall as QueuedCard | undefined;
       if (card && restsToday(card, inputs.skippedForms())) continue;
-      return { pick, card: card && !ids.has(card.id) && !retiredCard(card, inputs) ? card : undefined };
+      return { pick, card: card && !exerciseError(card) && !ids.has(card.id) && !retiredCard(card, inputs) ? card : undefined };
     }
     for (const { form, encounter, readingSense, ...replacement } of owed.values()) {
       const key = 'deferred:' + form;
@@ -4740,9 +4779,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   }
   function legacySlot(s: State, inputs: PracticeInputs) {
     if (!needsCard(s.practice)) return;
-    const owed = owedRecall(s, inputs);
-    if (owed) return owed.card ? undefined : owed.pick;
-    if (!currentCard(s.practice)) return sessionRecalls(s.practice, true).find(x => !s.practice.session?.skipped.includes(x.key));
+    const owed = owedRecall(s, inputs, !currentCard(s.practice));
+    return owed?.card ? undefined : owed?.pick;
   }
 
   async function preparePractice() {

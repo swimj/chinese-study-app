@@ -2532,3 +2532,22 @@ for (const layout of ['journal body', 'practice tables']) {
     });
   }
 }
+
+test('wrap-up keeps the visible lesson and replaces its broken reservation without a skip', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, lessonTutor());
+  t.after(() => { j.close(); box.done(); });
+  const lesson = await startWithLesson(j, box.path);
+  using db = new DatabaseSync(box.path);
+  db.exec(`UPDATE practice_state SET practice=json_set(practice,'$.cards[0].followUp.accepted',json_array('注册、备案')), revision=revision+1`);
+  assert.deepEqual((await wrapPractice(j)).practice.card, lesson);
+  await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+  await settle(j);
+  const recall = j.get().practice.card!;
+  assert.equal(recall.kind, 'recall');
+  assert.equal(recall.purpose, 'settle');
+  assert.equal(db.prepare("SELECT practice->'$.cards[1].accepted' AS accepted FROM practice_state").get()?.accepted, '[]');
+  const answered = await j.act({ id: randomUUID(), type: 'answer', cardId: recall.id, answer: '透透气' });
+  assert.equal(answered.practice.result?.correct, true);
+  assert.equal(answered.attempts.length, 1);
+});

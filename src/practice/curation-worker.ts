@@ -1,3 +1,5 @@
+import { pairedExercise } from './card-writing.ts';
+import { exerciseError } from './cue-content.ts';
 import { atomic } from '../storage/journal-repository.ts';
 import type { JournalStorage } from '../storage/journal-storage.ts';
 import { materialOnly, openWritingEnabled } from './open-writing.ts';
@@ -151,6 +153,13 @@ function orderedPool(db: Store, preferReview: boolean) {
   });
 }
 
+// Waiting pairs enter the deck together. Check the cue even when the lesson
+// itself asks nothing, before it can claim a review slot or a request.
+export function waitingCardError(card: QueuedCard) {
+  const paired = pairedExercise(card);
+  return exerciseError(card) ?? (paired && exerciseError(paired));
+}
+
 function change(db: Store, id: string, status: string, detail: string, card?: QueuedCard) {
   storage.changeStatus(db, id, status, detail, card);
   if (status === 'failed' || status === 'invalidated') {
@@ -251,8 +260,9 @@ export function curationWorker(options: Options) {
     const rows: Row[] = [];
     const zone = options.zone();
     const today = learningDay(new Date(), zone);
-    for (const { row, reason, wait } of inspectPool(db, options.retirement(), options.checks())) {
+    for (const { row, reason, wait, releaseRequest } of inspectPool(db, options.retirement(), options.checks())) {
       if (reason) {
+        if (releaseRequest) storage.releaseRequests(db, row.plan.id);
         change(db, row.plan.id, 'invalidated', reason);
         continue;
       }
@@ -417,7 +427,7 @@ export function curationWorker(options: Options) {
     const retired = options.retirement();
     const rows = pool(db).filter(({ plan, card }) => {
       if (!scheduled(plan, card)) return true;
-      const reason = retired(plan);
+      const reason = retired(plan) ?? (card && waitingCardError(card));
       if (reason) change(db, plan.id, 'invalidated', reason);
       return !reason;
     });
@@ -656,16 +666,19 @@ export function* inspectPool(db: Store, retired: ReturnType<Options['retirement'
   preferReview = true) {
   for (const row of orderedPool(db, preferReview)) {
     const { plan, card } = row;
-    const reason = retired(plan) ?? (card && check.invalid(plan, card)?.gap);
+    const retiredReason = retired(plan);
+    const defect = !retiredReason && card && waitingCardError(card);
+    const reason = retiredReason ?? (defect || (card && check.invalid(plan, card)?.gap));
     const wait = !reason && card ? check.hold(plan, card) : undefined;
-    yield { row, reason, wait };
+    yield { row, reason, wait, releaseRequest: !!defect && requested(plan) };
   }
 }
 
 type Bypass = { decision: string; reason: string };
 export function takeReady(db: Store, retired: ReturnType<Options['retirement']>,
   check: ReturnType<Options['checks']>, bypassed: Bypass[], preferReview: boolean) {
-  for (const { row: { plan, card }, reason, wait } of inspectPool(db, retired, check, preferReview)) {
+  for (const { row: { plan, card }, reason, wait, releaseRequest } of inspectPool(db, retired, check, preferReview)) {
+    if (releaseRequest) storage.releaseRequests(db, plan.id);
     if (reason) change(db, plan.id, 'invalidated', reason);
     if (reason || wait || !card) {
       bypassed.push({ decision: plan.id, reason: reason ?? wait ?? 'Still preparing' });
