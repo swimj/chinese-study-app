@@ -96,6 +96,17 @@ export const modelCalls = {
     photo: { input: { ...photo.input, captureTask },
       output: { capture: { imageEvidence: { transcription: 'word grounding and history', description: 'screenshot context' } } } },
   },
+  photoExplore: {
+    purpose: 'Explore a photo and optionally offer one expression to open.',
+    input: { message: 'note or follow-up', source: 'photo context', photoTurns: {
+      role: 'speaker', text: 'recent exchange about this photo', focus,
+    } },
+    photo: { input: { image: 'photo under discussion', focus } },
+    output: { reply: 'Tutor observation or answer', suggestion: 'optional follow-up question',
+      imageEvidence: { transcription: 'quoted wording', description: 'visual context' },
+      word: { form: 'link in reply', pinyin: 'reading', meaning: 'contextual gloss', example: 'example sentence',
+        translation: 'example meaning' } },
+  },
   guidedAsk: {
     purpose: 'Answer the chosen Stash question.',
     input: { captureTask, message: 'phrase or photo note', source: 'supplied context' }, photo,

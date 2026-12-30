@@ -85,6 +85,37 @@ test('a guided answer requires a reply and cannot produce an effect', () => {
   assert.throws(() => validateTurn('guidedAsk', { reply: 'Queued.', action: practice }, ctx), /cannot change/);
 });
 
+test('a photo can introduce a word absent from the picture without authorizing any action', () => {
+  const ctx: TurnContext = { ...base, trigger: 'photoExplore', image: Buffer.from('fixture'), message: '' };
+  const imageEvidence = { transcription: '', description: 'A red coat in a shop window.' };
+  const word = { form: '橱窗', pinyin: 'chúchuāng', meaning: 'display window', example: '看橱窗里那件大衣。',
+    translation: 'Look at that coat in the window.' };
+  const result = { reply: 'The shop window with the red coat is called a 橱窗.', imageEvidence, word,
+    suggestion: 'How would I say “window shopping”?' };
+  const validate = (turn: TutorResult) => validateTurn('photoExplore', turn, ctx);
+  assert.deepEqual(validate(result), result);
+  for (const bad of [{ form: '衣服' }, { example: '那件大衣很好看。' }, { meaning: ' ' }])
+    assert.equal(validate({ ...result, word: { ...word, ...bad } }).word, undefined);
+  const uncertain = { reply: 'I can see the bottle but can’t read the grape variety.',
+    imageEvidence: { transcription: '', description: 'A bottle with a blurry label.' } };
+  assert.deepEqual(validate({ ...uncertain, word: null, suggestion: null }), uncertain);
+  assert.throws(() => validate({ ...result, action: practice }), /cannot change/);
+  assert.throws(() => validate({ ...result, imageEvidence: undefined }));
+  assert.throws(() => validate({ ...result, reply: ' ' }), /Incomplete/);
+  assert.throws(() => validateTurn('ask', result, base), /Unexpected photo/);
+  assert.throws(() => situations.photoExplore.buildInput(base), /requires an image/);
+});
+
+test('the offline photo example opens a word and answers a follow-up without requiring a new photo', () => {
+  const ctx: TurnContext = { ...base, trigger: 'photoExplore', image: Buffer.from('fixture'), message: '' };
+  const first = validateTurn('photoExplore', demoTutor(ctx), ctx);
+  assert.equal(first.word?.form, '预算');
+  assert.equal(first.imageEvidence.transcription, '本月预算');
+  assert.ok(first.suggestion);
+  const follow = { ...ctx, message: first.suggestion };
+  assert.match(validateTurn('photoExplore', demoTutor(follow), follow).reply, /超过预算/);
+});
+
 test('screenshot words are grounded in the note or transcribed characters, including after clarification', () => {
   const ctx: TurnContext = { ...base, trigger: 'capture', image: Buffer.from('fixture'), message: '', source: '存款' };
   const imageEvidence = { transcription: '本月预算', description: 'A heading for 存款.' };

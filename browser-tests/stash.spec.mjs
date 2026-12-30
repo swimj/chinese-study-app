@@ -48,28 +48,22 @@ test('five equal choices, a resumable word draft and an explicit save', async ({
   await expect(page.locator('#tutor-history .selected-exchange')).toContainText('透透气');
 });
 
-test('point at a photo and reopen the original from History and the legacy address', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
+test('defer a photo, reopen its original from History and return to Explore on the next visit', { tag: '@chrome-phone' }, async ({ page, fixtureURL }, info) => {
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#stash-photo').press('Enter');
   await (await chooser).setFiles('test/river-postcard.jpg');
-  const point = page.locator('.photo-point');
-  await expect(point).toBeVisible();
-  await point.press('Enter');
-  await point.press('ArrowRight');
-  await point.press('Shift+ArrowDown');
-  await expect(page.locator('#photo-focus .photo-mark')).toBeVisible();
-  await page.locator('.capture').evaluate(element => element.scrollIntoView({ block: 'center' }));
+  await expect(page.locator('#word-text')).toHaveAttribute('placeholder', 'Anything to add?');
+  await expect(page.locator('.photo-point')).toBeHidden();
   await page.screenshot({ path: info.outputPath('photo.png'), scale: 'css' });
   const saved = await submit(page, page.locator('#stash-keep'));
-  expect(saved.action).toMatchObject({ captureKind: 'photo', text: '', focus: {
-    x: expect.closeTo(.44), y: expect.closeTo(.41), width: expect.closeTo(.16), height: expect.closeTo(.18),
-  } });
+  expect(saved.action).toMatchObject({ captureKind: 'photo', text: '', photoPath: 'later' });
+  await expect(page.locator('.photo-return')).toHaveCount(0);
   await page.addStyleTag({ content: ':root { font-size: 125% }' });
   await page.locator('#stash-receipt a').click();
   const path = '/api/attachments/' + saved.action.attachmentId;
   const photo = page.locator('.history-photo');
   const row = page.locator('.history-entry[aria-expanded="true"]');
-  await expect(photo.locator('.photo-mark')).toBeVisible();
+  await expect(photo.locator('.photo-mark')).toBeHidden();
   await expect(row).toBeFocused();
   await expect(photo).toBeInViewport();
 
@@ -91,19 +85,64 @@ test('point at a photo and reopen the original from History and the legacy addre
   await expect(photo.locator('img')).toHaveAttribute('src', path);
   await photo.click();
   await expect(page.locator('.history-viewer img')).toHaveAttribute('src', path);
+  await page.locator('.history-viewer').press('Escape');
+  await row.click();
+  await expect(page.locator('.history-entry:focus')).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  const invitation = page.locator('.photo-return');
+  await expect(invitation).toContainText('预算');
+  await expect(page.locator('.history-entry[data-history-key="saved:' + saved.action.id + '"]')).toHaveCount(0);
+  await invitation.locator('.photo-resume').click();
+  await expect(page.locator('.photo-session')).toContainText('预算');
+  await expect(invitation).toHaveCount(0);
+  await page.locator('#photo-done').click();
+  await expect(page.locator('.history-entry[data-history-key="saved:' + saved.action.id + '"]')).toBeFocused();
 });
 
-test('point and ask about the situation in the whole picture', async ({ page }) => {
-  const chooser = page.waitForEvent('filechooser');
-  await page.locator('#stash-photo').click();
-  await (await chooser).setFiles('test/river-postcard.jpg');
-  await page.locator('.photo-point').click();
+test('a steady photo submission, marked follow-up and word link survive reopening', { tag: '@chrome-phone' }, async ({ page, isMobile }, info) => {
+  await page.locator('#capture-file').setInputFiles('test/river-postcard.jpg');
   await page.locator('#word-text').fill('Found by the road');
+  const gate = Promise.withResolvers();
+  await page.route('**/api/action', async route => {
+    if (route.request().postDataJSON().photoPath) await gate.promise;
+    await route.continue();
+  });
+  const original = await page.locator('#capture-image').getAttribute('src');
+  const frame = await page.locator('#capture-preview').boundingBox();
   await page.locator('#capture-submit').click();
-  await expect(page.getByText('Help me read this')).toBeVisible();
-  const sent = await submit(page, page.getByText('Help me make sense of this'));
-  expect(sent.action).toMatchObject({ captureKind: 'photo', captureIntent: 'sense', focus: expect.any(Object) });
-  expect(sent.result.kind).toBe('tutor');
+  try {
+    await expect(page.locator('#word-form')).toHaveAttribute('data-waiting', 'explore');
+    await expect(page.locator('.turn-progress')).toHaveCount(0);
+    expect(await page.locator('#capture-preview').boundingBox()).toEqual(frame);
+    await expect(page.locator('.capture-body img:visible')).toHaveCount(1);
+  } finally { gate.resolve(); }
+  const session = page.locator('#photo-session');
+  await expect(session.locator('.photo-pencil img')).toHaveAttribute('src', original);
+  await expect(session.locator('.photo-term')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('explore.png'), scale: 'css' });
+  await session.locator('.photo-pencil').click();
+  await expect(session.locator('img:visible')).toHaveCount(1);
+  const point = session.locator('.photo-point');
+  if (isMobile) await point.tap();
+  else {
+    await point.press('ArrowRight');
+    await point.press('Shift+ArrowDown');
+    await point.press('Enter');
+  }
+  await expect(session.locator('.photo-attachment .photo-mark')).toBeVisible();
+  await session.getByRole('button', { name: 'Send follow-up' }).click();
+  await expect(session.locator('.photo-marked .photo-mark')).toBeVisible();
+  await session.locator('.photo-term').last().click();
+  await session.getByRole('button', { name: 'Learn 预算 with this photo' }).click();
+  await expect(session.getByRole('button', { name: 'Unlink' })).toBeVisible();
+  await page.locator('#photo-done').click();
+  await page.reload();
+  await page.locator('.history-entry').filter({ hasText: '预算' }).first().click();
+  await expect(page.locator('.history-words .history-photo .photo-mark')).toBeVisible();
+  await page.locator('.history-entry').filter({ hasText: 'Found by the road' }).click();
+  await page.getByRole('button', { name: 'Open 预算 with this photo' }).click();
+  await expect(session.locator('.photo-marked .photo-mark')).toBeVisible();
+  await expect(session.getByRole('button', { name: 'Unlink' })).toBeVisible();
 });
 
 test.describe('correcting a bare word', () => {

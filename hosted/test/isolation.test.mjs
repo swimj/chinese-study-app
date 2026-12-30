@@ -740,3 +740,34 @@ test('an operator who signs out during the Clerk check cannot complete the acces
   assert.equal((await pending).status, 403);
   assert.equal((await visit(app, 'B')).status, 200);
 });
+
+test('a saved photo outlives the tutor call and its conversation and linked word stay with the owner', async t => {
+  const gate = Promise.withResolvers();
+  const a = await hostedJournal(t, { photoExplore: () => gate.promise,
+    admission: { admission: { decisions: [{ form:'橱窗', admit:true, reason:'Chosen by learner.' }] } } });
+  const b = await a.account('B');
+  const attachmentId = await upload(a, image(7));
+  const id = randomUUID();
+  const save = { type:'capture', id, captureKind:'photo', photoPath:'later', attachmentId, text:'my window' };
+  const first = await a.act(save);
+  assert.equal(first.saved[0].photo.pending.id, id);
+  const link = { type:'photoLink', photoId:id, turnId:id, linked:true };
+  try {
+    await b.act({ ...save, id:randomUUID() }, 404);
+    await b.act(link, 409);
+    await b.act({ type:'photoReply', photoId:id, after:id, text:'which one?' }, 409);
+    assert.equal((await a.state()).saved[0].photo.revisit, true);
+  } finally {
+    gate.resolve({ reply:'That shop window is called a 橱窗.', suggestion:null,
+      imageEvidence:{ description:'Shop window', transcription:'' },
+      word:{ form:'橱窗', pinyin:'chúchuāng', meaning:'display window', example:'我在看橱窗。', translation:'I’m looking at the shop window.' } });
+  }
+  await eventually('photo ready', async () => (await a.state()).saved[0].photo.turns.length === 1);
+  await a.act({ type:'photoSeen', photoId:id });
+  await a.act(link);
+  await a.restart();
+  const state = await a.state();
+  assert.equal(state.saved[0].photo.revisit, false);
+  assert.equal(state.saved[0].photo.turns[0].wordId, state.saved.find(item => item.title === '橱窗').id);
+  assert.deepEqual((await b.state()).saved, []);
+});

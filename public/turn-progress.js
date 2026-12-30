@@ -72,6 +72,12 @@ export function createTurnProgress({ get, retryPending }) {
     switch (action?.type) {
       case 'capture': {
         const form = get('word-form');
+        // The photo stays in its original form until the receipt arrives.
+        if (action.photoPath) {
+          if (pending.busy) break;
+          show(form.parentElement, { before: form }, pending);
+          return;
+        }
         show(form.parentElement, {
           before: form, text: action.text, context: action.context, attachmentId: action.attachmentId, label: 'Sending…',
         }, pending);

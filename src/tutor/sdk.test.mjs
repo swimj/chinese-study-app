@@ -336,6 +336,28 @@ test('real SDK runs each situation with its own schema and instructions, uses re
       captureTask, source: guided.source, ...(photo ? { focus } : { message: guided.message }),
     });
   }
+  const photoExplore = {
+    ...input, trigger: 'photoExplore', image: Buffer.from('fixture image'), message: '',
+    source: '', focus: { x: .3, y: .4, width: .2, height: .35 },
+    tutorHistory: [
+      { role: 'user', text: 'What is this called?', id: 'private', source: 'private' },
+      { role: 'assistant', text: 'A shop window is a 橱窗.' },
+    ],
+  };
+  const detail = { reply: 'The red coat is a 大衣.', imageEvidence: { transcription: '', description: 'Coat in a display.' },
+    word: { form: '大衣', pinyin: 'dàyī', meaning: 'overcoat', example: '我想试试那件大衣。', translation: 'I’d like to try on that coat.' } };
+  replies = [structured({ ...detail, suggestion: null })];
+  const beforePhoto = requests.length;
+  assert.deepEqual(validateTurn('photoExplore', await tutorTurn(photoExplore), photoExplore), detail);
+  assert.equal(requests.length, beforePhoto + 1);
+  const photoRequest = requests.at(-1);
+  assert.deepEqual(photoRequest.tools ?? [], []);
+  assert.deepEqual(required(photoRequest), ['imageEvidence', 'reply', 'suggestion', 'word']);
+  const photoContent = photoRequest.input.find(item => item.role === 'user').content;
+  assert.equal(photoContent.length, 2);
+  assert.equal(photoContent[1].image_url, 'data:image/jpeg;base64,' + photoExplore.image.toString('base64'));
+  assert.deepEqual(JSON.parse(photoContent[0].text), { focus: photoExplore.focus,
+    photoTurns: photoExplore.tutorHistory.map(({ role, text }) => ({ role, text })) });
   replies = [plain('嗯。')];
   assert.equal(await friendTurn(input), '嗯。');
   assert(!JSON.stringify(requests.at(-1)).includes('sample observation'));

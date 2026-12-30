@@ -7,8 +7,8 @@ and how this round builds on the [arrival study](https://github.com/swimj/chines
 ## What the learner sees
 
 **First visit.** “What’s come up in your Chinese lately?” sits above
-**Stash anything**. Someone on the train can photograph a notice, point to
-one character and keep the whole picture. A reader can bring an article.
+**Stash anything**. Someone on the train can photograph a notice, save it and
+come back to a single character later. A reader can bring an article.
 History appears with the first entry.
 
 **Bringing something in.** A learner saves 透透气 and starts typing another
@@ -94,7 +94,7 @@ stuck there. Collecting whole passages for enjoyment is a separate idea.
 
 | Area | On Home |
 | --- | --- |
-| Stash anything | Lead with **Photo or screenshot**, **A word**, **A phrase or line**, **Ask a question** and **Actually anything**. Preserve pointing, optional context, guided choices, **Just keep it**, receipts and [quiet previews](stash-anything.md). |
+| Stash anything | Lead with **Photo or screenshot**, **A word**, **A phrase or line**, **Ask a question** and **Actually anything**. Offer photo exploration now or later. Keep optional context, guided choices for lines, receipts and [quiet previews](stash-anything.md). |
 | Practice | Keep a short invitation when ready. A save carries no promise of practice. |
 | Read | Show the title, place and **Continue reading**. Keep Library and importing within reach. |
 | Chats | **New chat** and chat tabs stay along the bottom. **Resume chat** in History opens the window at the exchange. |
@@ -103,7 +103,14 @@ stuck there. Collecting whole passages for enjoyment is a separate idea.
 
 ## History
 
-Read from the newest day down. **Earlier entries** adds another 15 rows.
+**One invitation before the dates.** Choose at most one photo marked
+**Come back to this** from the previous visit. Show a thumbnail, a short
+tutor observation when available and **Explore**. The learner can ignore
+it. Opening or dismissing it restores its original dated position. Keep
+a direct link to that date working, and never list the same photo twice.
+A new save cannot promote itself on the page that made it.
+
+Read the dated entries from the newest day down. **Earlier entries** adds another 15 rows.
 Calendar days follow the device time zone, including when the learner travels.
 
 - **Read** shows each visited reading once, at its last recorded visit.
@@ -164,6 +171,11 @@ Open the row to see the whole photo with the [marked detail](stash-anything.md#a
 and its caption. **View full size** opens it over Home.
 **Actual size** lets the learner pan across a large picture. **Close** or
 Escape returns to the open row, keeping the learner’s place and Stash draft.
+
+**Explore this photo** reopens the [photo conversation](stash-anything.md#a-photograph-can-come-first)
+in Stash’s place. **Done** restores the draft. Open a linked word in its
+day’s saved words to see the picture with the oval used for that word.
+Older photos keep their original marks and full-size view.
 
 Only visible rows request thumbnails. The Journal makes each one from the
 learner’s original on demand, including older photos. Opening a row requests

@@ -4,7 +4,7 @@ import { demoCapture, requestsCaptureNote } from '../tutor/situations/capture.ts
 import type { NoticedCorrection, RecordedEvent } from '../storage/record.ts';
 import { choiceForms } from './contrast.ts';
 import { correctionForms } from './noticed-lessons.ts';
-import { demoIntake, demoStashGlosses, isDemoWord } from '../tools/word-intake-demo.ts';
+import { demoBudgetSign, demoIntake, demoStashGlosses, isDemoWord, screenshotWord } from '../tools/word-intake-demo.ts';
 import { demoWordVariant } from '../tools/demo-word-variant.ts';
 import { demoContrastLesson } from '../tutor/situations/contrast-lesson.ts';
 import { demoCorrectionLesson } from '../tutor/situations/correction-lesson.ts';
@@ -990,6 +990,16 @@ function demoTurn(input: TurnContext): TutorResult {
         return response('Think of 分心 as your attention splitting between two things.');
       if (kind === 'recall') return response('Try recalling “' + expected + '” from this cue.');
       return response('');
+    }
+    case 'photoExplore': {
+      // The offline tutor always sees the same synthetic budget label.
+      const { title: form, ...entry } = screenshotWord;
+      const imageEvidence = demoBudgetSign;
+      if (text.includes('over budget')) return { imageEvidence, reply: '超过预算 means “go over budget”, as in 这个月我们超过预算了。' };
+      const reply = /pinyin|pronounc|read/i.test(text) ? '预算 is pronounced yùsuàn.'
+        : input.focus ? 'In the offline example, 预算 is the budget, the amount set aside for spending.'
+        : 'In the offline example, the heading 本月预算 means “this month’s budget.”';
+      return { reply, imageEvidence, word: { form, ...entry }, suggestion: 'How do I say “over budget”?' };
     }
     case 'guidedAsk': {
       if (!input.captureTask) throw new Error('Missing guided question');

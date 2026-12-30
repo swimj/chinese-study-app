@@ -65,6 +65,7 @@ export type JournalReply = {
 };
 
 const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer' | 'readingPosition' | 'saveReading'>, string> = {
+  photoReply: 'Ask about photo', retryPhoto: 'Retry photo', photoLink: 'Link word and photo', photoSeen: 'Return to photo',
   capture: 'Home capture', tutor: 'Ask the tutor', chat: 'Send chat message', reflect: 'Reflect on chat',
   externalLearningMoment: 'Save tutoring moment from ChatGPT', retryExternalTriage: 'Retry external tutor review',
   practice: 'Prepare practice', wrapPractice: 'Wrap up practice', next: 'Next practice card',

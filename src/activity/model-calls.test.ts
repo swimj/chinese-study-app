@@ -302,6 +302,10 @@ test('serialized SDK messages, tools and selected schemas', async t => {
   for (const name of Object.keys(situations) as SituationName[]) {
     const trigger = name === 'practiceGen' ? 'practice' : name === 'feedback' ? 'answer' : name;
     const input: TurnContext = { ...base, trigger, captureTask: name === 'guidedAsk' ? captureTask : undefined };
+    if (name === 'photoExplore') {
+      await inspect(name, runSituation(name, { ...input, image, focus }), 'photo');
+      continue;
+    }
     await inspect(name, runSituation(name, input));
     if (name === 'ask' || name === 'guidedAsk' || name === 'capture')
       await inspect(name, runSituation(name, { ...input, image, focus, captureTask: name === 'ask' ? undefined : captureTask }), 'photo');

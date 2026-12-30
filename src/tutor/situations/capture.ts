@@ -37,14 +37,15 @@ const clarify = z.object({ kind: z.literal('clarify'), question: z.string() });
 const decision = z.union([word, tutor, clarify]);
 const schema = z.object({ capture: decision });
 
-const imageEvidence = z.object({
+export const imageEvidenceSchema = z.object({
   transcription: z.string().max(4000),
   description: z.string().max(500),
 });
-export type ImageEvidence = z.infer<typeof imageEvidence>;
+export type ImageEvidence = z.infer<typeof imageEvidenceSchema>;
 export type CaptureDecision = z.infer<typeof decision> & { imageEvidence?: ImageEvidence };
 const screenshotDecision = z.union([
-  word.extend({ imageEvidence }), tutor.extend({ imageEvidence }), clarify.extend({ imageEvidence }),
+  word.extend({ imageEvidence: imageEvidenceSchema }), tutor.extend({ imageEvidence: imageEvidenceSchema }),
+  clarify.extend({ imageEvidence: imageEvidenceSchema }),
 ]);
 export const screenshotCaptureSchema = z.object({ capture: screenshotDecision });
 
