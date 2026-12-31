@@ -164,7 +164,37 @@ save. **Photo or screenshot** keeps its own small ellipsis.
 If an upload fails or the journal hasn't confirmed the submission, keep
 the entry and offer **Retry** beside it. Retry checks the same submission
 even after a reload. If the journal rejects the entry, let the learner
-edit it and send again. A new entry can start once the first is settled.
+edit it and send again.
+
+### Keep stashing
+
+Once the wait is noticeable and the entry has been sent, offer **Keep
+stashing** in the navigation row. Leave the submitted entry in place
+until the learner chooses it or the result arrives.
+
+**Keep stashing** returns focus to the five choices. The learner can send
+another entry straight away. Each time they choose **Keep stashing**, move
+that entry to the top of History while it waits. When the tutor answers,
+show the answer with its question in History. The learner can reopen it
+there to reply. Leave a link ready for **Import reading** and a picture
+ready to explore there too. Keep the current draft, cursor and scroll
+position steady. Skip the receipt and preview by Stash for these entries.
+
+On reload, restore the current draft, including its photo, in the same
+tab. Check each outstanding submission against the journal before showing
+**Retry**. A missing receipt never sends the entry automatically.
+
+Shade the History row pale green when a result arrives. Clear the shade
+when the learner opens the row or after four hours, including across a
+reload in the same tab. Opening a day's words clears the shade for the
+whole group. A later result can highlight it again.
+
+Keep an unconfirmed entry at the top of History as **Not saved** with its
+text, context and photo. **Retry** checks the same submission, even after
+a reload. **Edit** opens the text in that row so a newer draft stays in
+Stash. Sending a change starts a new submission.
+
+### When the learner waits
 
 A receipt answers “Did the journal get it?” A [preview](../public/tutor-previews.js)
 shows what the tutor had to say without taking focus from the next draft.

@@ -1,3 +1,4 @@
+import { readDraft, writeDraft } from './session.js';
 import { createPhotoFocus } from './photo-focus.js';
 import { createCaptureChoices } from './capture-choices.js';
 import { setComposerValue } from './composers.js';
@@ -27,7 +28,7 @@ function offersContext(text) {
   return /\p{Script=Han}/u.test(text) && !isReadingLink(text);
 }
 
-export function createCapture({ onExplore, get, submit, retryPending, holdPreview, canSubmit, ui, persist, refresh, openReading, uploadScreenshot, guide, savedPieceHref }) {
+export function createCapture({ keepStashing, onExplore, get, submit, retryPending, holdPreview, canSubmit, ui, persist, refresh, openReading, uploadScreenshot, guide, savedPieceHref }) {
   const form = get('word-form');
   const document = form.ownerDocument;
   const input = get('word-text');
@@ -47,6 +48,9 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
   const imageStatus = get('capture-image-status');
   const handoffImages = new WeakMap();
   let handoffs;
+  // Keep the one current JPEG separate from the text saved on every keystroke.
+  // Once sent, the action itself carries the uploaded attachment ID.
+  const imageKey = document.body.dataset.uiKey + '.stash-image';
   let screenshot;
   let previewUrl;
   let preparing = false;
@@ -64,6 +68,8 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
 
   const choices = get('stash-choices');
   const switcher = get('stash-free');
+  const nextSlot = get('stash-next');
+  const more = get('keep-stashing');
   const waitStatus = get('stash-wait');
   const failure = get('stash-failure');
   const retry = failure.querySelector('button');
@@ -142,10 +148,16 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
     nav.hidden = home || picture;
     // Use the same header slot for Back while composing and Done after saving.
     if (!home && picture) {
-      if (goBack.parentElement === nav) heading.after(goBack);
+      if (goBack.parentElement === nav) {
+        heading.after(nextSlot);
+        nextSlot.prepend(goBack);
+      }
       if (attach.parentElement !== preview) preview.insertBefore(attach, remove);
     } else {
-      if (goBack.parentElement !== nav) nav.prepend(goBack);
+      if (goBack.parentElement !== nav) {
+        nav.append(nextSlot);
+        nav.prepend(goBack);
+      }
       if (attach.parentElement === preview) keep.before(attach);
     }
     goBack.disabled = switcher.disabled = busy;
@@ -154,7 +166,7 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
     if (handoffs) handoffs.inert = !!chosen;
     // A previous receipt must not look like confirmation of this entry.
     receipt.style.visibility = chosen ? 'hidden' : '';
-    switcher.hidden = free;
+    switcher.hidden = free || picture;
     get('stash-kind').textContent = get('stash-' + kind).textContent;
     get('photo-focus').inert = busy;
     input.hidden = home || takingNote;
@@ -354,18 +366,37 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
   function progress(path) {
     clearTimeout(waitTimer);
     delete form.dataset.waiting;
+    delete nextSlot.dataset.ready;
     if (chosen) delete chosen.dataset.waiting;
     waitStatus.textContent = '';
     form.setAttribute('aria-busy', String(!!path));
     if (chosen) holdPreview?.(!!path);
     if (path) waitTimer = setTimeout(() => {
       form.dataset.waiting = path;
+      offerNext();
       if (!chosen) return;
       chosen.dataset.waiting = '';
       waitStatus.textContent = kind === 'word' ? 'Saving word…'
         : kind === 'question' ? 'Waiting for the tutor…' : 'Saving…';
     }, 220);
   }
+  // Only a sent action has a receipt ID and an uploaded image to take
+  // with it. The waiting cue can start earlier, during upload.
+  function offerNext() {
+    if (form.dataset.waiting && ui.pending?.type === 'capture') nextSlot.dataset.ready = '';
+  }
+  more.onclick = () => {
+    if (!nextSlot.hasAttribute('data-ready') || !keepStashing()) return;
+    if (photoPath) photoProgress();
+    else release();
+    setDraft({ text: '', captureKind: kind });
+    home = true;
+    imageMessage('');
+    receipt.replaceChildren();
+    saveView();
+    setBusy(false, false);
+    activeField().focus();
+  };
   function photoProgress(path) {
     photoPath = path;
     progress(path);
@@ -393,7 +424,13 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
     for (const button of [send, keep, get('stash-confirm'), get('stash-suggestion'), ...get('stash-actions').children])
       button.disabled = (waiting || !!chosen) && button !== chosen;
     const action = ui.pending;
-    if (action?.type !== 'capture' || action.photoPath) return;
+    if (action?.type !== 'capture') return;
+    if (busy) offerNext();
+    else delete nextSlot.dataset.ready;
+    if (action.photoPath) {
+      if (!busy) clearTimeout(waitTimer);
+      return;
+    }
     if (busy) {
       if (document.activeElement === retry) (chosen || activeField()).focus({ preventScroll: true });
       failure.hidden = true;
@@ -433,11 +470,9 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
       }
       if (!canSubmit()) throw new Error('Photo ready. Try again when the current request finishes.');
       const source = !context.hidden && context.value.trim();
-      const saved = await submit({ type: 'capture', captureKind: 'photo', photoPath: path,
+      await submit({ type: 'capture', captureKind: 'photo', photoPath: path,
         attachmentId: ui.wordAttachmentId, text: input.value.trim(), ...(source && { context: source }),
         ...(ui.stashFocus && { focus: ui.stashFocus }) });
-      // An unconfirmed submission owns the existing Retry control and this draft.
-      if (!saved && !ui.pending && photoPath) photoProgress();
     } catch (err) {
       photoProgress();
       imageMessage(err.message || 'Could not save the photo. Try again.', true);
@@ -484,6 +519,17 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
     photo.set(focus);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = blob && URL.createObjectURL(blob);
+    if (!blob || screenshot !== blob) {
+      try { writeDraft(imageKey, ''); } catch { /* Storage may be unavailable. */ }
+      if (blob && !id) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (screenshot !== blob) return;
+          try { writeDraft(imageKey, reader.result.split(',')[1]); } catch { /* Keep the in-memory draft. */ }
+        };
+        reader.readAsDataURL(blob);
+      }
+    }
     screenshot = blob;
     if (id) ui.wordAttachmentId = id;
     else delete ui.wordAttachmentId;
@@ -509,6 +555,17 @@ export function createCapture({ onExplore, get, submit, retryPending, holdPrevie
     }
   }
   if (ui.wordAttachmentId) setScreenshot(ui.wordAttachmentId, undefined, ui.stashFocus);
+  else if (ui.stashKind) {
+    try {
+      const data = readDraft(imageKey);
+      if (data) {
+        const bytes = Uint8Array.from(atob(data), char => char.charCodeAt(0));
+        screenshot = new Blob([bytes], { type: 'image/jpeg' });
+        setScreenshot(undefined, screenshot, ui.stashFocus);
+        home = ui.stashHome;
+      }
+    } catch { /* A missing image must not prevent restoring the text. */ }
+  }
   if (kind === 'photo' && !hasScreenshot()) {
     delete ui.stashFocus;
     home = !input.value;

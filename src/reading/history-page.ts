@@ -7,6 +7,7 @@ type Item = State['saved'][number];
 type Note = State['annotationThreads'][number] & { firstMessageIndex?: number };
 type Destination = Pick<Item, 'id' | 'title'>;
 type Links = {
+  stashIds?: string[];
   photos?: { key: string; text: string; photo: { path?: string; focus?: Item['focus']; oval: true } }[];
   offer?: Pick<State['wordIntakes'][number], 'id' | 'switchTo'>;
   externalNotes?: Destination[];
@@ -35,6 +36,11 @@ function saveLinks(visibleSaved: Map<string, Item & Links>, wordIntakes: State['
   const intakes = new Map((wordIntakes || []).map(intake => [intake.id, intake]));
   const externalNotesByWord = new Map<string, Set<Item>>();
   for (const intake of intakes.values()) {
+    // An intake can reuse an earlier save or prepare more than one word.
+    for (const id of intake.savedIds || []) {
+      const saved = visibleSaved.get(id);
+      if (saved) (saved.stashIds ??= []).push(intake.id);
+    }
     if (intake.switchTo && intake.savedIds?.length === 1) {
       const word = visibleSaved.get(intake.savedIds[0]);
       if (word) word.offer = { id: intake.id, switchTo: intake.switchTo };
@@ -140,6 +146,8 @@ export function homeEntries(state: HistorySource) {
     const save: Save = { key, title: item.title, word: !item.attachmentId && (item.kind === 'Word' || Boolean(lookup)),
       ...lookup, ...item.word, offer: item.offer, attachmentId: item.attachmentId, focus: item.focus,
       triage: item.triage, wordDestinations: item.wordDestinations, externalNotes: item.externalNotes, id: item.id };
+    // Short notes kept as words already carry their submission ID.
+    if (save.word) save.stashIds = item.kind === 'Note' && !item.message && !item.practice ? [item.id] : item.stashIds;
     if (item.photos) save.photos = item.photos;
     if (item.photo) {
       save.exploration = { revisit: item.photo.revisit, opening: item.photo.turns[0]?.reply,
@@ -255,7 +263,9 @@ function excerpt(text: string) {
 function header({ key, time, href, label, text, more, photo, words, threadId }: Row) {
   // The complete title belongs in the open row, including long photo captions.
   if (label === 'Saved' || label === 'Noted') text = excerpt(text);
-  return { key, time, href, label, text, more, photo, wordCount: words?.length, threadId };
+  const stashIds = words && [...new Set(words.flatMap(word => word.stashIds ?? []))];
+  return { key, time, href, label, text, more, photo, wordCount: words?.length, threadId,
+    ...(stashIds?.length && { stashIds }) };
 }
 
 const batch = 15;

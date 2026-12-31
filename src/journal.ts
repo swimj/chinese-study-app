@@ -5697,7 +5697,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       if (!attempt) return null;
       return { revision, attempt: cardView(s).publicAttempt(attempt) };
     }),
-    hasReceipt: (id: string) => Boolean(repository.receiptFor(db, id)),
+    // A reload can arrive while a submitted action is still waiting its turn.
+    hasReceipt: (id: string) => enqueue(() => Boolean(repository.receiptFor(db, id))),
     getPractice: (knownRevision?: number, attemptId?: string) => reconciled('practice', snapshot =>
       knownRevision === snapshot.practiceRevision ? null : recentPracticeView(snapshot, attemptId)),
     importFromExtension(input: ExtensionImport) {

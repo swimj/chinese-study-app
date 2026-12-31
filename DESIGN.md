@@ -57,6 +57,13 @@ the submission. After a short wait, show progress on the chosen action.
 Go straight to the receipt, tutor preview or reading import. If the
 journal can't confirm a save, offer **Retry** beside the entry.
 
+During a longer wait, **Keep stashing** returns to the five choices.
+The learner can send the next entry immediately. History shows the
+outstanding entry, then the result. A tutor reply appears there without
+opening a preview. A soft green shade marks a new result until the learner
+opens the row or four hours pass. **Not saved** stays at the top of History with
+**Retry** and **Edit**. Editing there leaves the new draft in place.
+
 The [design spec](design/stash-anything.md) follows one sentence and one
 photo through these decisions.
 

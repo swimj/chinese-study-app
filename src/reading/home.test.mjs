@@ -412,6 +412,21 @@ test('History cursors survive new arrivals and refresh through a deleted boundar
   assert.equal(historyPage(state, { save: 'saved:29' }).detail, null);
 });
 
+test('a daily row links back to each stash, including repeats, split words and short kept notes', () => {
+  const savedAt = '2026-03-08T07:00:00Z';
+  const state = journal({
+    saved: [
+      { id: 'a', kind: 'Word', title: '散场', savedAt },
+      { id: 'b', kind: 'Word', title: '透透气', savedAt },
+      { id: 'kept', kind: 'Note', title: '下次', savedAt },
+    ],
+    historyWords: { 'saved:kept': {} },
+    wordIntakes: [{ id: 'both', savedIds: ['a', 'b'] }, { id: 'again', savedIds: ['a'] }],
+  });
+  const row = historyPage(state, {}).entries.find(entry => entry.wordCount === 3);
+  assert.deepEqual(row.stashIds, ['both', 'again', 'kept']);
+});
+
 test('the device calendar groups both sides of spring and fall clock changes, independent of the server', () => {
   const state = journal({ saved: [
     '2026-03-08T04:59Z', '2026-03-08T05:00Z', '2026-03-09T03:59Z', '2026-03-09T04:00Z',

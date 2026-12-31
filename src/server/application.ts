@@ -289,7 +289,7 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
       const committed = params.get('committed');
       if (committed !== null) {
         if (!committed || params.size !== 1) throw new RequestError(400, 'Expected one action ID.');
-        await json(200, { committed: journal.hasReceipt(committed) });
+        await json(200, { committed: await journal.hasReceipt(committed) });
         return;
       }
       const revision = params.get('revision');
