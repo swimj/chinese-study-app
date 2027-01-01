@@ -39,7 +39,7 @@ export function routeExternalMoment(
 ): Extract<NoteTriage, { status: 'done' }> {
   const intent = moment.explicitSave ? 'save' : 'ask';
   const context = [
-    'Learner in ChatGPT · ' + moment.learnerQuote, 'Difficulty · ' + moment.difficulty,
+    'Learner in ChatGPT · ' + moment.learnerQuote, 'Learning point · ' + moment.difficulty,
     ...(moment.tutorFeedback ? ['ChatGPT feedback · ' + moment.tutorFeedback] : []),
   ].join('\n');
   const words = decision.words.map(form => {

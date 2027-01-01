@@ -229,6 +229,18 @@ A regular start leaves wire logging off.
 
 [Connect the Mini to the hosted Journal](hosted/RUNBOOK.md#connect-chatgpt-from-the-mini)
 for study. Leave the local server and its paired tunnel stopped.
+After a tool change, [restart the hosted adapter and refresh ChatGPT](hosted/RUNBOOK.md#update-the-chatgpt-plugin).
+
+<a id="plugin-description"></a>
+
+Use this description for the private plugin.
+
+> Saves questions about Mandarin and things you tried to say in Chinese to your Mandarin Journal, even during everyday chats.
+
+In a chat about any topic, the plugin asks ChatGPT to save up to three
+points on its own without pausing for permission. Look for language questions
+and slips or gaps in the learner’s own words. A term ChatGPT introduces
+on its own should leave no note.
 
 <a id="connect-the-live-journal-if-justin-chooses"></a>
 
@@ -303,13 +315,10 @@ Its single tool, `save_learning_moment`, writes to the fixture on
 3. In [ChatGPT Plugins](https://chatgpt.com/plugins) on the web, open the
    existing private plugin and refresh its tools. If you need to configure the
    plugin, choose **Add custom MCP server**, set **Connection** to **Tunnel**,
-   and select the same tunnel. Set the plugin description to this wording.
+   and select the same tunnel. Use the [plugin description above](#plugin-description).
 
-   > Saves learning moments from your ChatGPT conversations to your Mandarin Journal, including what you asked or tried to say and any feedback you received.
-
-   The description tells learners what connecting the plugin adds. The server’s
-   initialize instructions and tool description deliberately use different
-   wording to tell ChatGPT when to save or skip a moment.
+   The plugin description tells learners what connecting adds. The server
+   instructions and tool description tell ChatGPT when to save a point.
 
    After the refresh, start a fresh chat on ChatGPT web or iOS and select
    the plugin once. Ask for a synthetic
@@ -324,7 +333,7 @@ Its single tool, `save_learning_moment`, writes to the fixture on
 
 4. On the fixture’s Home page, open the note in **History**. Look for
    **External tutor · ChatGPT**. The note contains the
-   learner’s wording, the difficulty, and any feedback ChatGPT already gave.
+   learner’s wording, the learning point and any feedback ChatGPT already gave.
    The tool confirms the save after the journal commits it. The journal then
    reviews the new note. For the rain example, look for **Noticed correction · 又**
    and an explanation on the note. Daily mix can teach the corrected wording

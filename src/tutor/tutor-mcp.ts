@@ -11,10 +11,21 @@ import { learningMomentPath, learningMomentSchema } from './external-learning-mo
 
 const receiptPrefix = '✅ Saved to Mandarin Journal ·';
 
+// Keep the Journal wire format stable and accept calls from cached tool listings.
+const toolInput = learningMomentSchema.omit({ difficulty: true }).extend({
+  learningPoint: learningMomentSchema.shape.difficulty,
+});
+const acceptedInput = z.union([
+  toolInput.transform(({ learningPoint, ...fields }) => ({ ...fields, difficulty: learningPoint })),
+  learningMomentSchema,
+]);
+
+const guidance = `Use Mandarin Journal in conversations about any topic. Save when the learner asks. Also save proactively when their own words show curiosity about Mandarin or a clear slip or gap in their Chinese, even if neither of you mentions it. A question about meaning, wider usage, register, nuance, cultural associations or how an idea carries between Mandarin and English is enough. Be generous with good points, up to three proactive saves across the whole chat. Save each point once. Many chats need none. Do not save a word simply because you introduced it. Keep talking naturally without asking permission to save.`;
+
 const tool = {
   name: 'save_learning_moment',
-  description: "Save once when the learner describes a specific Mandarin difficulty in their own words or explicitly asks to record a point. Quote their wording and identify what they wanted to learn. Include feedback only if you already gave it. Skip tutor-only examples, turns without learner evidence or a save request, and revisits of a moment already saved in this chat. Continue the tutoring conversation naturally.",
-  inputSchema: z.toJSONSchema(learningMomentSchema, { io: 'input' }),
+  description: guidance,
+  inputSchema: z.toJSONSchema(toolInput, { io: 'input' }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
 };
 
@@ -73,7 +84,7 @@ async function save(moment: z.infer<typeof learningMomentSchema>, { endpoint, to
     if (response.status === 200) {
       const receipt = z.strictObject({ id: z.literal(id) }).safeParse(await response.json());
       if (receipt.success) {
-        const placement = moment.explicitSave ? 'at the start of your reply' : 'after your tutoring answer';
+        const placement = moment.explicitSave ? 'at the start of your reply' : 'after your answer';
         const text = `Show this exact line ${placement}.\n${receiptPrefix} ${moment.title}`;
         return { content: [{ type: 'text', text }] };
       }
@@ -104,7 +115,8 @@ async function reply(line: string, target: Target, send: typeof fetch) {
       return result({
         protocolVersion: '2025-06-18',
         capabilities: { tools: {} },
-        instructions: "Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat."
+        instructions: guidance
+          + " Quote the learner exactly. For example, keep a question about whether a word sounds formal among friends, or a missing expression in 我老是 get distracted. Only attribute a slip to the learner when the wording is theirs and their meaning is clear. Respect casual speech, deliberate code-switching and self-corrections. Skip likely typos. Include only feedback already given."
           + ` After a confirmed save, show “${receiptPrefix} <moment title>” on its own line, first in your reply for an explicit save or after your answer for a proactive save.`,
         serverInfo: { name: 'mandarin-journal', version: '1.0.0' },
       });
@@ -114,8 +126,8 @@ async function reply(line: string, target: Target, send: typeof fetch) {
       return result({ tools: [tool] });
     case 'tools/call': {
       if (params?.name !== tool.name) return rpcError(id, -32602, 'Unknown tool');
-      const moment = learningMomentSchema.safeParse(params.arguments);
-      if (!moment.success) return rpcError(id, -32602, 'Expected a title, forms, learner quote, difficulty and explicit-save flag. Feedback is optional.');
+      const moment = acceptedInput.safeParse(params.arguments);
+      if (!moment.success) return rpcError(id, -32602, 'Expected title, forms, verbatim learnerQuote, learningPoint (what the learner wondered about, meant or asked to keep) and explicitSave. tutorFeedback is optional.');
       return result(await save(moment.data, target, send));
     }
     default:

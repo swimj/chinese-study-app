@@ -5,9 +5,9 @@ export const learningMomentPath = '/api/tutor-mcp/moments';
 export const learningMomentFields = {
   title: z.string().trim().min(1).max(120).describe('A short title for this moment.'),
   forms: z.array(z.string().trim().min(1).max(200)).max(16).describe('The Mandarin words, phrases or constructions involved. Use [] if no specific form applies.'),
-  learnerQuote: z.string().min(1).max(2000).regex(/\S/u).describe('Quote the learner verbatim. If a save request refers back, quote the earlier learner wording that identifies the moment.'),
-  difficulty: z.string().trim().min(1).max(2000).describe('What the learner found difficult, or the point they explicitly wanted to keep.'),
-  explicitSave: z.boolean().describe('True when the learner explicitly asked to record this moment.'),
+  learnerQuote: z.string().min(1).max(2000).regex(/\S/u).describe('Copy a short exact excerpt of the learner’s own words, keeping any slip or gap intact. If a save request refers back, quote the earlier learner wording that identifies the moment.'),
+  difficulty: z.string().trim().min(1).max(2000).describe('What the learner was curious about, was trying to say or asked to keep.'),
+  explicitSave: z.boolean().describe('True only for an explicit request to record this point. Use false for proactive saves.'),
   tutorFeedback: z.string().trim().min(1).max(2000).optional().describe('Any explanation or correction ChatGPT already gave for this point. Omit if none.'),
 };
 

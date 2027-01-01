@@ -72,8 +72,8 @@ test('the tunnel command negotiates its protocol and lists one documented write 
   const initialized: { protocolVersion: string; capabilities: unknown; instructions: string } = replies[0].result;
   assert.equal(initialized.protocolVersion, '2025-06-18');
   assert.deepEqual(initialized.capabilities, { tools: {} });
-  assert.match(initialized.instructions, /Use Mandarin Journal during tutoring/);
-  assert.match(initialized.instructions, /the learner asks.*their own wording reveals/);
+  assert.match(initialized.instructions, /Use Mandarin Journal in conversations about any topic/);
+  assert.match(initialized.instructions, /the learner asks.*their own words show curiosity.*slip or gap/);
   assert.match(initialized.instructions, /confirmed save.*✅ Saved to Mandarin Journal · <moment title>/);
   assert.match(initialized.instructions, /first.*explicit.*after your answer.*proactive/);
   assert.deepEqual(replies[1].result, {});
@@ -82,12 +82,13 @@ test('the tunnel command negotiates its protocol and lists one documented write 
   assert.equal(tools[0].name, 'save_learning_moment');
   assert.equal(tools[0].annotations.readOnlyHint, false);
   assert.equal(tools[0].inputSchema.additionalProperties, false);
-  assert.deepEqual(tools[0].inputSchema.required.sort(), ['difficulty', 'explicitSave', 'forms', 'learnerQuote', 'title']);
+  assert.deepEqual(tools[0].inputSchema.required.sort(), ['explicitSave', 'forms', 'learnerQuote', 'learningPoint', 'title']);
   const { properties } = tools[0].inputSchema;
   assert.equal(properties.learnerQuote.maxLength, 2000);
   assert.equal(properties.forms.type, 'array');
   assert.equal(properties.forms.items?.type, 'string');
-  assert.equal(properties.difficulty.type, 'string');
+  assert.equal(properties.learningPoint.type, 'string');
+  assert.ok(!('difficulty' in properties));
   assert.equal(properties.explicitSave.type, 'boolean');
   assert.equal(properties.tutorFeedback.type, 'string');
 });
@@ -114,12 +115,31 @@ test('confirmed calls return the titled receipt and its placement for proactive 
   }
   assert.equal(ids.size, 2);
   const expectedTexts = [
-    `Show this exact line after your tutoring answer.\n✅ Saved to Mandarin Journal · ${moment.title}`,
+    `Show this exact line after your answer.\n✅ Saved to Mandarin Journal · ${moment.title}`,
     `Show this exact line at the start of your reply.\n✅ Saved to Mandarin Journal · ${explicitMoment.title}`,
   ];
   assert.deepEqual(replies, expectedTexts.map((text, index) => ({
     jsonrpc: '2.0', id: index + 1, result: { content: [{ type: 'text', text }] },
   })));
+});
+
+test('a proactive question reaches existing Journals without client metadata', async () => {
+  const learningPoint = 'Can the brand name refer to the whole category?';
+  const fields = {
+    title: '王中王', forms: ['王中王'], explicitSave: false,
+    learnerQuote: '王中王也能泛指这一类火腿肠吗？',
+  };
+  const request = call(1, { ...fields, learningPoint });
+  const sent: unknown[] = [];
+  const [reply] = await exchange(lines([{
+    ...request, params: { ...request.params, _meta: { 'openai/session': 'synthetic' } },
+  }]), async (_, init) => {
+    const { id, ...body } = JSON.parse(String(init?.body));
+    sent.push(body);
+    return Response.json({ id });
+  });
+  assert.deepEqual(sent, [{ ...fields, difficulty: learningPoint }]);
+  assert.match(reply.result!.content[0].text, /✅ Saved to Mandarin Journal · 王中王/);
 });
 
 test('malformed input, notifications and unknown or invalid calls never reach the journal', async () => {
@@ -137,11 +157,13 @@ test('malformed input, notifications and unknown or invalid calls never reach th
     call(19, { ...moment, forms: [17] }),
     call(20, { ...moment, difficulty: '  ' }),
     call(21, { ...moment, explicitSave: 'true' }),
+    call(22, { ...moment, learningPoint: 'Another point' }),
+    call(23, { ...moment, difficulty: undefined, learningPoint: ' ' }),
   ]), async () => { writes++; throw new Error('Unexpected request'); });
   assert.equal(writes, 0);
   assert.deepEqual(replies.map(r => [r.id, r.error?.code]), [
     [null, -32700], [null, -32600], [12, -32602], [13, -32602], [14, -32602], [15, -32602], [16, -32601], [17, undefined],
-    [18, -32602], [19, -32602], [20, -32602], [21, -32602],
+    [18, -32602], [19, -32602], [20, -32602], [21, -32602], [22, -32602], [23, -32602],
   ]);
 });
 
