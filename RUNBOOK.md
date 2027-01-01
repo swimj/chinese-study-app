@@ -237,10 +237,11 @@ Use this description for the private plugin.
 
 > Saves questions about Mandarin and things you tried to say in Chinese to your Mandarin Journal, even during everyday chats.
 
-In a chat about any topic, the plugin asks ChatGPT to save up to three
-points on its own without pausing for permission. Look for language questions
-and slips or gaps in the learner’s own words. A term ChatGPT introduces
-on its own should leave no note.
+ChatGPT can save points throughout a chat about any topic without pausing
+for permission. There’s no limit for the thread. Many replies need no save.
+Usually expect at most one proactive save per reply, with more when several
+points stand out. Look for language questions and slips or gaps in the
+learner’s own words. A term ChatGPT introduces on its own should leave no note.
 
 <a id="connect-the-live-journal-if-justin-chooses"></a>
 

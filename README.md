@@ -42,7 +42,7 @@ To try the editor on the fixture, start with `JOURNAL_DEV_NOTES=1 npm start` and
 
 For hosted study, [connect the Mini to the hosted Journal](hosted/RUNBOOK.md#connect-chatgpt-from-the-mini) and leave the local app stopped.
 
-Select the Mandarin Journal plugin in a ChatGPT chat about anything. ChatGPT can save up to three learning points on its own as you talk. Wondering whether 王中王 can refer to a whole category of products counts. So does a slip in your Chinese that neither of you stops to discuss. A new word in ChatGPT’s reply alone doesn’t count. Many chats leave no notes. If a point matters, ask “please record this in my Mandarin journal.”
+Select the Mandarin Journal plugin in a ChatGPT chat about anything. ChatGPT can keep saving learning points throughout the conversation. Many replies need no save. Usually it saves at most one point per reply, but it can save more when several stand out. Wondering whether 王中王 can refer to a whole category of products counts. So does a slip in your Chinese that neither of you stops to discuss. A new word in ChatGPT’s reply alone doesn’t count. Many chats leave no notes. If a point matters, ask “please record this in my Mandarin journal.”
 
 Each save sends a short quote from you, the learning point, its title, relevant expressions, whether you asked to save it and any feedback already given. Look for **External tutor · ChatGPT** in History.
 

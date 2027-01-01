@@ -20,7 +20,7 @@ const acceptedInput = z.union([
   learningMomentSchema,
 ]);
 
-const guidance = `Use Mandarin Journal in conversations about any topic. Save when the learner asks. Also save proactively when their own words show curiosity about Mandarin or a clear slip or gap in their Chinese, even if neither of you mentions it. A question about meaning, wider usage, register, nuance, cultural associations or how an idea carries between Mandarin and English is enough. Be generous with good points, up to three proactive saves across the whole chat. Save each point once. Many chats need none. Do not save a word simply because you introduced it. Keep talking naturally without asking permission to save.`;
+const guidance = `Use Mandarin Journal in conversations about any topic. Save when the learner asks. Also save proactively when their own words show curiosity about Mandarin or a clear slip or gap in their Chinese, even if neither of you mentions it. A question about meaning, wider usage, register, nuance, cultural associations or how an idea carries between Mandarin and English is enough. Keep saving points that stand out as the conversation goes on. There is no limit for the thread. Many replies need no save. Usually make at most one proactive save per reply, but save more when several distinct points stand out. Save each point once. Do not save a word simply because you introduced it. Keep talking naturally without asking permission to save.`;
 
 const tool = {
   name: 'save_learning_moment',
