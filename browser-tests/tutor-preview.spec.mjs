@@ -6,7 +6,7 @@ async function home(page, url) {
   await expect(page.locator('#new-quick-chat')).toBeEnabled();
 }
 
-test('the first preview stays with its exchange while the learner writes and sends another question', async ({ page, fixtureURL }, info) => {
+test('the first preview stays with its exchange while the learner writes and sends another question', { tag: ['@chrome-phone', '@webkit-phone'] }, async ({ page, fixtureURL, isMobile }, info) => {
   await home(page, fixtureURL);
   await page.locator('#stash-question').click();
   const field = page.locator('#word-text');
@@ -25,16 +25,65 @@ test('the first preview stays with its exchange while the learner writes and sen
   await expect(page.locator('#tutor-history .message').last()).toContainText('散场');
   await expect(preview).toContainText('透透气');
   await expect(field).toBeFocused();
-  await preview.click();
+  if (isMobile) await preview.tap();
+  else await preview.click();
   const highlighted = page.locator('#tutor-history .selected-exchange');
   await expect(highlighted).toContainText('透透气');
   await expect(highlighted).toBeInViewport();
+  if (isMobile) {
+    const top = (await highlighted.boundingBox()).y;
+    expect(top).toBeGreaterThanOrEqual((await page.locator('#tutor-messages').boundingBox()).y);
+  }
+  await expect(isMobile ? highlighted : page.locator('#tutor-draft')).toBeFocused();
   await expect(preview).toBeHidden();
   await highlighted.getByRole('button', { name: 'Follow up' }).click();
   await expect(page.locator('#tutor-context-label')).toContainText('How do I use 透透气?');
   await expect(page.locator('#tutor-draft')).toBeFocused();
   await page.locator('#tutor-back').click();
   await expect(page.locator('#tutor')).toBeHidden();
+});
+
+test('read waiting questions before tapping to answer the older one', {
+  tag: ['@phone-only', '@chrome-phone', '@webkit-phone'],
+}, async ({ page, fixtureURL }) => {
+  await home(page, fixtureURL);
+  await page.locator('#stash-anything').tap();
+  const field = page.locator('#word-text');
+  const selected = page.locator('#tutor-history .selected-exchange');
+  const draft = page.locator('#tutor-draft');
+  const questions = page.locator('#tutor-questions');
+  const toggle = page.locator('#tutor-toggle');
+  const back = page.locator('#tutor-back');
+  async function stash(text) {
+    await field.fill(text);
+    const saved = page.waitForRequest(req => req.url().endsWith('/api/action') && req.postDataJSON().type === 'capture');
+    await field.press('Enter');
+    await expect(page.locator('#tutor-preview')).toContainText('particular expression');
+    return (await saved).postDataJSON().id;
+  }
+  const first = await stash('A fragment of an old song');
+  await toggle.tap();
+  await expect(selected).toBeFocused();
+  await expect(questions).toHaveText('View question');
+  await questions.tap();
+  await expect(selected).toBeFocused();
+  await back.tap();
+  await expect(toggle).toBeFocused();
+
+  await stash('A fragment of a poem');
+  await page.locator('#tutor-preview').tap();
+  await expect(selected).toBeFocused();
+  await expect(draft).toHaveAccessibleName(/poem/);
+  await expect(questions).toHaveText('Next question');
+  await questions.tap();
+  await expect(selected).toBeFocused();
+  await expect(draft).toHaveAccessibleName(/old song/);
+  await draft.tap();
+  await expect(draft).toBeFocused();
+  await draft.fill('The last line');
+  const sent = page.waitForRequest(req => req.url().endsWith('/api/action') && req.postDataJSON().type === 'tutor');
+  await page.locator('#tutor-form button[type=submit]').tap();
+  expect((await sent).postDataJSON().captureQuestionId).toBe(first);
 });
 
 test('a question remains reachable after its preview fades, with no permanent badge', async ({ page, fixtureURL }) => {

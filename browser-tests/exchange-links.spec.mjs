@@ -44,6 +44,7 @@ test('Tutor links select the original, preserve a draft and close with Back', { 
     await expect(page.locator('#tutor-history .message:visible')).toHaveCount(2);
   }
   await expect(exchange).toBeInViewport();
+  await expect(isMobile ? exchange : draft).toBeFocused();
   await expect(draft).toHaveAttribute('placeholder', 'Message tutor…');
   await page.screenshot({ path: info.outputPath('exchange.png') });
   await draft.fill('A draft for later');
@@ -58,6 +59,7 @@ test('Tutor links select the original, preserve a draft and close with Back', { 
   const top = await page.evaluate(() => window.scrollY);
   await reopen.press('Enter');
   await expect(exchange).toContainText('A fragment');
+  await expect(isMobile ? exchange : draft).toBeFocused();
   await expect(draft).toHaveValue('A draft for later');
   await page.reload();
   await expect(exchange).toContainText('A fragment');
