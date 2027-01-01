@@ -25,9 +25,10 @@ test('external triage reads only the captured moment and can route two independe
     learnerQuote: 'I wrote 昨天再下雨了. What does 报备 mean?', forms: ['又', '报备', '图书馆'],
     tutorFeedback: 'Use 又 for past repetition. 报备 often involves notifying a manager.',
   });
-  const { explicitSave, ...evidence } = ctx.externalMoment!;
+  const { forms, learnerQuote, difficulty, tutorFeedback, explicitSave } = ctx.externalMoment!;
+  const evidence = { forms, learnerQuote, learningPoint: difficulty, tutorFeedback };
   assert.deepEqual(situations.externalTriage.buildInput(ctx), evidence);
-  assert.deepEqual(situations.externalTriage.buildInput(context({ ...evidence, explicitSave: !explicitSave })), evidence);
+  assert.deepEqual(situations.externalTriage.buildInput(context({ ...ctx.externalMoment, title: 'Other title', explicitSave: !explicitSave })), evidence);
   const route = validateTurn('externalTriage', demoTutor(ctx), ctx);
   assert.deepEqual(route.words, ['报备']);
   assert.deepEqual(route.corrections.map(({ form, flawedForm, evidence }) => ({ form, flawedForm, evidence })),

@@ -430,6 +430,19 @@ one started by `npm run start:live`, could send notes to the wrong journal.
    npm run journal:tutor-tunnel -- --hosted
    ```
 
+<a id="update-the-chatgpt-plugin"></a>
+
+**Update the ChatGPT plugin.** For an existing connection, deploy the hosted
+Journal through the usual release process to update note review. On the Mini,
+stop the standalone tunnel with Ctrl-C and wait for it to exit. In its clean
+checkout on `main`, run `git pull --ff-only`, `npm ci`, then
+`npm run journal:tutor-tunnel -- --hosted`. Leave that terminal running.
+In [ChatGPT Plugins](https://chatgpt.com/plugins) on the web, open the existing
+private plugin, update its [description](../RUNBOOK.md#plugin-description)
+and refresh its tools. Start a fresh chat and select the plugin. Cached tools
+can still send `difficulty`. Refresh only after restarting the adapter so it
+can accept `learningPoint`. The connection token stays the same.
+
 **Check the first note.** In a fresh ChatGPT web or iPhone chat with the
 plugin selected, ask “What does 散场 mean after a movie? Please save this
 to my Mandarin Journal.” After the ✅ receipt, refresh the hosted Journal

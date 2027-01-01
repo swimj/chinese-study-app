@@ -138,9 +138,9 @@ test('an external correction teaches the exact wording and schedules fresh recal
   assert.deepEqual(result.corrections, ['又']);
   assert.deepEqual(result.words, []);
   const review = judgments(f.db).find(j => j.eventId === moment.id)!;
-  assert.equal(review.source, 'demo/external-triage-v3');
+  assert.equal(review.source, 'demo/external-triage-v4');
   const byId = new Map(events(f.db).map(event => [event.id, event]));
-  for (const source of ['demo/external-triage-v1', 'demo/external-triage-v2', review.source]) {
+  for (const source of ['demo/external-triage-v1', 'demo/external-triage-v2', 'demo/external-triage-v3', review.source]) {
     const signals = signalsFrom([{ ...review, source }], byId);
     assert.deepEqual(signals.map(s => [s.form, s.role]), [['又', 'needed']]);
   }
