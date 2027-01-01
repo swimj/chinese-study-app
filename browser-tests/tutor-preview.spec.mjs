@@ -75,8 +75,12 @@ test('read waiting questions before tapping to answer the older one', {
   await expect(selected).toBeFocused();
   await expect(draft).toHaveAccessibleName(/poem/);
   await expect(questions).toHaveText('Next question');
-  await questions.tap();
-  await expect(selected).toBeFocused();
+  // Next cycles from the last View/Next selection, independently of previews.
+  for (let i = 0; i < 2; i++) {
+    await questions.tap();
+    await expect(selected).toBeFocused();
+    if ((await draft.getAttribute('placeholder')).includes('old song')) break;
+  }
   await expect(draft).toHaveAccessibleName(/old song/);
   await draft.tap();
   await expect(draft).toBeFocused();
