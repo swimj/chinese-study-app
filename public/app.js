@@ -440,6 +440,7 @@ function wordSwitch({ id, switchTo }, updated) {
 
 // Keep the same composer, selection and pending turn when moving between
 // the Home page, a chat window, and a full-screen phone conversation.
+const touch = window.matchMedia('(pointer: coarse)');
 const desktop = window.matchMedia('(min-width: 761px)');
 function inlineQuestion() { return desktop.matches && page === 'home'; }
 function placeQuestion() {
@@ -462,7 +463,7 @@ desktop.addEventListener('change', () => {
 });
 function labelTutorToggle() {
   const open = tutorToggle.getAttribute('aria-expanded') === 'true';
-  const waiting = page !== 'read' && (tutorPreviews.hasForegroundQuestion() || tutorToggle.classList.contains('needs-reply'));
+  const waiting = page !== 'read' && (tutorPreviews.foregroundQuestion() || tutorToggle.classList.contains('needs-reply'));
   const draft = hasTutorDraft();
   const pending = ui.pending?.type === 'tutor' || ui.tutorRetry;
   tutorToggle.classList.toggle('resume', Boolean(waiting || draft || pending || ui.tutorContext));
@@ -662,7 +663,7 @@ function foldQuestion() {
   flight.onfinish = flight.oncancel = () => line.remove();
   dest.animate([{ backgroundColor: '#ede9ff' }, { backgroundColor: 'transparent' }], { duration: 850, delay: 280 });
 }
-function setTutor(open, focus = false, remember = true, opener = document.activeElement) {
+function setTutor(open, focusTarget = false, remember = true, opener = document.activeElement) {
   if (remember) {
     if (!open && ui.tutorOpen) {
       foldQuestion();
@@ -675,7 +676,7 @@ function setTutor(open, focus = false, remember = true, opener = document.active
     persist();
     if (!open && location.hash.startsWith('#home/exchange/')) {
       // A linked exchange is a panel over Home. A pasted link has no Home entry to pop.
-      if (focus && history.state?.fromHome) history.back();
+      if (focusTarget && history.state?.fromHome) history.back();
       else history.replaceState(null, '', location.href.split('#')[0]);
     }
   }
@@ -695,14 +696,18 @@ function setTutor(open, focus = false, remember = true, opener = document.active
   displayPendingError();
   if (open) {
     if (changed) get('tutor-messages').scrollTop = get('tutor-messages').scrollHeight;
-    if (focus) {
+    if (focusTarget) {
       focusBeforeTutor = opener;
       if (inlineQuestion()) get('tutor').scrollIntoView({ block: 'nearest' });
-      tutorDraft.focus({ preventScroll: true });
+      focusTarget.focus({ preventScroll: true });
     }
-  } else if (focus) {
+  } else if (focusTarget) {
     const fallback = inlineQuestion() ? get('word-form').querySelector('textarea:not([hidden])') || get('stash-question') : tutorToggle;
-    (focusBeforeTutor?.offsetParent && !body.contains(focusBeforeTutor) ? focusBeforeTutor : fallback).focus({ preventScroll: true });
+    const target = focusBeforeTutor?.offsetParent && !body.contains(focusBeforeTutor) ? focusBeforeTutor : fallback;
+    // A dismissed preview can leave the Stash field as the return target.
+    const safeFallback = inlineQuestion() ? get('word-heading') : tutorToggle;
+    const editable = target.matches('textarea, input, [contenteditable]');
+    (touch.matches && editable ? safeFallback : target).focus({ preventScroll: true });
   }
 }
 function captureContext(turn, reply) {
@@ -721,7 +726,7 @@ function clarifies(turn, index, id) {
 // exchange. The next ordinary Ask in Read returns to this article.
 function showReadingQuestions(opener) {
   renderTutor(true);
-  setTutor(true, true, true, opener);
+  setTutor(true, tutorDraft, true, opener);
   followTutor();
 }
 function openExchange(id) {
@@ -737,28 +742,29 @@ function openExchange(id) {
   // Previews link an answer. History links the learner's original.
   const question = turn.role === 'user' ? state.tutor.findLast((item, i) => clarifies(item, i, id)) : turn;
   const reply = replyTarget(state, question);
-  if (reply && !hasTutorDraft()) chooseReply(reply);
-  else {
-    if (turn.role === 'user' && !hasTutorDraft()) {
-      delete ui.tutorReply;
-      expireUnusedAbout();
-      renderTutorContext();
-    }
-    setTutor(true, true);
+  if (reply && !hasTutorDraft()) selectReply(reply);
+  else if (turn.role === 'user' && !hasTutorDraft()) {
+    delete ui.tutorReply;
+    expireUnusedAbout();
+    renderTutorContext();
   }
   const history = get('tutor-history');
   const target = history.children[index];
   history.querySelector('.selected-exchange')?.classList.remove('selected-exchange');
   target.classList.add('selected-exchange');
+  // Read an existing exchange without summoning the touch keyboard.
+  if (touch.matches) target.tabIndex = -1;
+  setTutor(true, touch.matches ? target : tutorDraft);
   const messages = get('tutor-messages');
   messages.scrollTop += target.getBoundingClientRect().top - messages.getBoundingClientRect().top - 16;
   return true;
 }
 tutorToggle.onclick = event => {
   if (page === 'read' && get('tutor-body').inert && state) return showReadingQuestions(event.currentTarget);
-  if (get('tutor-body').inert && !hasTutorDraft() && tutorToggle.classList.contains('needs-reply')) {
-    openExchange(ui.newTutorQuestions.at(-1));
-  } else setTutor(get('tutor-body').inert, true, true, event.currentTarget);
+  const waiting = ui.newTutorQuestions?.at(-1) || (touch.matches && tutorPreviews.foregroundQuestion());
+  if (get('tutor-body').inert && !hasTutorDraft() && waiting) {
+    openExchange(waiting);
+  } else setTutor(get('tutor-body').inert, tutorDraft, true, event.currentTarget);
 };
 get('tutor-back').onclick = () => setTutor(false, true);
 get('tutor').addEventListener('click', e => {
@@ -820,9 +826,13 @@ function primeTutor(context, opener) {
   delete ui.tutorReply;
   ui.tutorContext = context;
   renderTutorContext();
-  setTutor(true, true, true, opener);
+  setTutor(true, tutorDraft, true, opener);
 }
 function chooseReply(reply) {
+  selectReply(reply);
+  setTutor(true, tutorDraft);
+}
+function selectReply(reply) {
   delete ui.pendingTutorContext;
   delete ui.tutorContext;
   ui.tutorReply = reply;
@@ -833,7 +843,6 @@ function chooseReply(reply) {
     setComposerValue(tutorDraft, legacyDraft.text);
   }
   renderTutorContext();
-  setTutor(true, true);
 }
 function clearTutorTarget() {
   delete ui.tutorContext;
@@ -1944,7 +1953,7 @@ async function navigate(initial = false) {
         delete ui.tutorReply;
         renderTutorContext();
       }
-      setTutor(true, true);
+      setTutor(true, tutorDraft);
     }
   }
   const note = routeAnnotation(target);
